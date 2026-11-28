@@ -9584,6 +9584,55 @@ function initializeAppUI() {
   handleUrlChange();
   window.addEventListener('popstate', handleUrlChange);
 
+  window.resolveGipWordById = function (gipId, dialect, han) {
+    const idStr = String(gipId || '').trim();
+    if (!idStr || !indexedDataCache) return '';
+    const DIALECT_KEY_TO_NAME = {
+      xiien: '四縣',
+      namxiian: '南四縣',
+      hoiliug: '海陸',
+      taibu: '大埔',
+      ngiaupin: '饒平',
+      zhioon: '詔安',
+    };
+    const dialectName = dialect ? (DIALECT_KEY_TO_NAME[dialect] || dialect) : '';
+    const targetSource = dialectName ? `${dialectName}教典` : '';
+    const toCjk = (s) =>
+      String(s || '')
+        .replace(/%%.*?%%/g, '')
+        .replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/gu, '');
+    const targetHanCjk = toCjk(han);
+
+    let firstMatch = '';
+    for (const list of Object.values(indexedDataCache)) {
+      if (!Array.isArray(list)) continue;
+      for (const e of list) {
+        if (
+          !e ||
+          !e.audioDetails ||
+          e.audioDetails.fullSourceName !== 'gip' ||
+          !e.audioDetails.lineData ||
+          String(e.audioDetails.lineData.編號 || '').trim() !== idStr
+        ) {
+          continue;
+        }
+        if (targetSource && e.source !== targetSource) continue;
+        const word = String(e.originalTerm || e.audioDetails.lineData.客家語 || '').trim();
+        if (!word) continue;
+        if (!firstMatch) firstMatch = word;
+        if (targetHanCjk) {
+          const exCjk = toCjk(e.audioDetails.lineData.例句);
+          if (exCjk && (exCjk === targetHanCjk || exCjk.includes(targetHanCjk) || targetHanCjk.includes(exCjk))) {
+            return word;
+          }
+        } else {
+          return word;
+        }
+      }
+    }
+    return firstMatch;
+  };
+
   window.jumpToHakSpringEntry = function (ref) {
     if (!ref) return false;
     const DIALECT_KEY_TO_NAME = {
@@ -9671,16 +9720,9 @@ function initializeAppUI() {
     }
 
     // GIP 跳轉（不重整頁面，維持工作台開啟）
-    let word = String(ref.word || '').trim();
-    if (!word && ref.id && indexedDataCache) {
-      for (const list of Object.values(indexedDataCache)) {
-        if (!Array.isArray(list)) continue;
-        const hit = list.find((e) => e.sourceType === 'gip' && e.編號 === ref.id);
-        if (hit && hit.客家語) {
-          word = hit.客家語;
-          break;
-        }
-      }
+    let word = ref.id ? window.resolveGipWordById(ref.id, ref.dialect, ref.han) : '';
+    if (!word) {
+      word = String(ref.word || '').trim();
     }
     if (!word) return false;
 
@@ -11077,6 +11119,16 @@ function toggleAccordion(event, line, dialectInfo) {
 function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   const item = document.createElement('tr');
   item.className = dialectInfo.腔名; // Add dialect class for styling
+  if (isGip && line && line.編號) {
+    item.dataset.gipId = String(line.編號).trim();
+    item.dataset.sourceType = 'gip';
+  } else if (!isGip && line && line.編號) {
+    item.dataset.lineNo = String(line.編號).trim();
+    item.dataset.sourceType = 'cert';
+    if (dialectInfo && (dialectInfo.級名 || dialectInfo.級)) {
+      item.dataset.level = dialectInfo.級名 || dialectInfo.級;
+    }
+  }
 
   // Audio setup using unified helpers
   let fullSourceName = '';

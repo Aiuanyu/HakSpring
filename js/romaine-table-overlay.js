@@ -195,8 +195,8 @@
 
     let level = '';
     const levelHint = isComparisonRow
-      ? srcText
-      : srcText + ' ' + (document.getElementById('summary-text-content')?.textContent || '');
+      ? `${row.dataset.level || ''} ${srcText}`
+      : `${row.dataset.level || ''} ${srcText} ${document.getElementById('summary-text-content')?.textContent || ''}`;
     for (const lvl of ['基礎級', '初級', '中級', '中高級', '高級']) {
       if (levelHint.includes(lvl)) {
         level = lvl;
@@ -205,16 +205,14 @@
     }
 
     let rowId = '';
-    if (!isComparisonRow) {
-      if (row.dataset.lineNo) {
-        rowId = row.dataset.lineNo.trim();
-      } else if (row.dataset.gipId) {
-        rowId = row.dataset.gipId.trim();
-      } else {
-        const bmBtn = row.querySelector('td[data-label="編號"] .bookmarkBtn');
-        if (bmBtn) {
-          rowId = (bmBtn.textContent || '').trim();
-        }
+    if (row.dataset.lineNo) {
+      rowId = row.dataset.lineNo.trim();
+    } else if (row.dataset.gipId) {
+      rowId = row.dataset.gipId.trim();
+    } else if (!isComparisonRow) {
+      const bmBtn = row.querySelector('td[data-label="編號"] .bookmarkBtn');
+      if (bmBtn) {
+        rowId = (bmBtn.textContent || '').trim();
       }
     }
     if (!rowId) {
@@ -235,9 +233,10 @@
     }
 
     const sourceType =
-      row.dataset.gipId || srcText.includes('教典')
+      row.dataset.sourceType ||
+      (row.dataset.gipId || srcText.includes('教典')
         ? 'gip'
-        : (level || row.dataset.lineNo || srcText.includes('認證') ? 'cert' : '');
+        : (level || row.dataset.lineNo || srcText.includes('認證') ? 'cert' : ''));
 
     return { dialect, level, rowId, sourceType };
   }
@@ -245,8 +244,22 @@
   function extractCleanCellWord(row) {
     const td2 = row.querySelector('td[data-label="詞彙"]');
     if (!td2) return '';
+    const firstVariantRuby = td2.querySelector('.vocab-variants .variant ruby');
+    if (firstVariantRuby) {
+      return extractCleanRubyBase(firstVariantRuby);
+    }
     const clone = td2.cloneNode(true);
-    clone.querySelectorAll('rt, rp, rtc, audio, button, .variant-label, .source-tag, .cert-context-btn').forEach((el) => el.remove());
+    // 僅取 <br> 之前的詞目本體，排除 Chinese 釋義、audio 與各類按鈕標籤
+    const br = clone.querySelector('br');
+    if (br) {
+      let cur = br;
+      while (cur) {
+        const next = cur.nextSibling;
+        cur.remove();
+        cur = next;
+      }
+    }
+    clone.querySelectorAll('rt, rp, rtc, audio, button, .variant-label, .source-tag, .cert-context-btn, .borrowed-note').forEach((el) => el.remove());
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -338,12 +351,17 @@
   function extractBaseToneHppList(el) {
     if (!el) return [];
     const clone = el.cloneNode(true);
-    // 移除變調 <ruby class="sandhi-..."> 內的 <rt>，只保留本調拼寫
-    clone.querySelectorAll('ruby > rt, rp').forEach((r) => r.remove());
+    // 移除變調 <ruby class="sandhi-..."> 內的 <rt>、上標變調 .sandhi-sup > sup、教典讀音註記 .phonetic-note-label
+    clone.querySelectorAll('ruby > rt, rp, .phonetic-note-label, .sandhi-sup > sup').forEach((r) => r.remove());
     let txt = (clone.textContent || '').replace(/\s+/g, ' ').trim();
     if (!txt) return [];
-    // 移除括號補充說明
-    txt = txt.replace(/[（(][^（）()]*[）)]/g, ' ').replace(/\s+/g, ' ').trim();
+    // 移除括號補充說明、殘餘【...】標記與任何漢字註記（如未包 span 的 又讀／特／文／白）
+    txt = txt
+      .replace(/[（(][^（）()]*[）)]/g, ' ')
+      .replace(/【[^】]*】/g, ' ')
+      .replace(/[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!txt) return [];
 
     // 展開單音節內斜線（如 "ǎng/áng láng" -> ["ǎng láng", "áng láng"]）

@@ -448,12 +448,14 @@
     const DROP_NOTES_RE = /(?:小稱變調讀本調為|小稱變調讀|後字變調又讀|後字變調讀|為後字變調|後字變調為|後字變調|為新調值|之合音|合音讀|合音|本調為|詞目刪除|七層|分佢|為)/g;
     const s = raw
       .replace(/【.*?】/g, '')
+      .replace(/「[^」]*」/g, ' ')
       .replace(/[（]/g, '(')
       .replace(/[）]/g, ')')
       .replace(/([^\s(]+)\(([^()\s]+)\)/g, '$1/$2')
       .replace(/[()]/g, ' / ')
       .replace(DROP_NOTES_RE, ' ')
-      .replace(/(?:^|\s)\d+\.\s*/g, ' ');
+      .replace(/[，。；：、！？]/g, ' ')
+      .replace(/(?:^|\s)\d+\.?\s*/g, ' ');
     const results = [];
 
     // 展開單音節內斜線（如 "hím/hiún sòng" -> ["hím sòng", "hiún sòng"]）
@@ -1253,6 +1255,9 @@
       const exactCands = this.lexicon.get(fullHan) || [];
 
       let hppParts = [];
+      let nanParts = [];
+      let hasAnyNan = false;
+      let nanHpp = null;
       let worstTrust = 'official';
       let label = '強制連詞';
       let anyOov = false;
@@ -1261,6 +1266,9 @@
       if (!hasEq && exactCands.length > 0) {
         const picked = this._pickDefault(fullHan);
         hppParts = picked.hpp.split(/\s+/);
+        if (!picked.oov) {
+          nanHpp = this._lookupNanHpp(fullHan, picked.hpp);
+        }
         worstTrust = picked.trust;
         label = picked.label;
         partsMeta.push({
@@ -1278,12 +1286,22 @@
             }
             const segSyls = picked.hpp.split(/\s+/);
             hppParts.push(...segSyls);
+            const segNan = !picked.oov ? this._lookupNanHpp(seg, picked.hpp) : null;
+            if (segNan) {
+              hasAnyNan = true;
+              nanParts.push(...segNan.split(/\s+/));
+            } else {
+              nanParts.push(...segSyls);
+            }
             partsMeta.push({
               han: seg,
               sylCount: Array.from(seg).length,
               candidates: picked.candidates,
             });
           }
+        }
+        if (hasAnyNan) {
+          nanHpp = nanParts.join(' ');
         }
       }
 
@@ -1303,6 +1321,9 @@
       if (!anyOov && needCap && hpp) {
         hpp = hpp.charAt(0).toUpperCase() + hpp.slice(1);
       }
+      if (nanHpp) {
+        nanHpp = this._syncCaseWithHpp(nanHpp, hpp);
+      }
 
       const hasSubPoly = partsMeta.some((pm) => pm.candidates && pm.candidates.length > 1);
 
@@ -1310,6 +1331,7 @@
         han: fullHan,
         displayHan: expr,
         hpp,
+        nanHpp,
         candidates: exactCands,
         partsMeta,
         isPolyphone: exactCands.length > 1 || hasSubPoly,
@@ -1444,17 +1466,7 @@
               } else if (!picked.oov) {
                 needCap = false;
               }
-              let nanHpp = null;
-              if (!inParen && !picked.oov && this.dialect === 'xiien' && this.nanLexicon.size > 0) {
-                const nanCands = this.nanLexicon.get(w);
-                if (nanCands && nanCands.length > 0) {
-                  const baseLower = hpp.toLowerCase();
-                  if (!nanCands.some((c) => c.hpp.toLowerCase() === baseLower)) {
-                    nanHpp = nanCands[0].hpp;
-                    if (wasCap) nanHpp = nanHpp.charAt(0).toUpperCase() + nanHpp.slice(1);
-                  }
-                }
-              }
+              const nanHpp = !inParen && !picked.oov ? this._lookupNanHpp(w, hpp) : null;
               const tok = {
                 han: w,
                 hpp,
@@ -1744,6 +1756,39 @@
       }
     }
 
+    _lookupNanHpp(han, hpp) {
+      if (this.dialect !== 'xiien' || this.nanLexicon.size === 0 || !han || !hpp) return null;
+      const nanCands = this.nanLexicon.get(han);
+      if (!nanCands || nanCands.length === 0) return null;
+      const baseLower = hpp.toLowerCase();
+      if (nanCands.some((c) => c.hpp.toLowerCase() === baseLower)) return null;
+      return this._syncCaseWithHpp(nanCands[0].hpp, hpp);
+    }
+
+    _syncCaseWithHpp(subHpp, mainHpp) {
+      if (!subHpp || !mainHpp) return subHpp;
+      const mainSyls = mainHpp.trim().split(/\s+/).filter(Boolean);
+      const subSyls = subHpp.trim().split(/\s+/).filter(Boolean);
+      if (mainSyls.length > 0 && mainSyls.length === subSyls.length) {
+        return subSyls
+          .map((s, i) => {
+            const m = mainSyls[i];
+            if (m && m === m.toUpperCase() && m !== m.toLowerCase()) {
+              return s.toUpperCase();
+            }
+            const mFirst = m.charAt(0);
+            const isUpper = Boolean(mFirst && mFirst !== mFirst.toLowerCase());
+            const sFirst = s.charAt(0);
+            return (isUpper ? sFirst.toUpperCase() : sFirst.toLowerCase()) + s.slice(1);
+          })
+          .join(' ');
+      }
+      const mainFirst = mainHpp.charAt(0);
+      const isUpper = Boolean(mainFirst && mainFirst !== mainFirst.toLowerCase());
+      const subFirst = subHpp.charAt(0);
+      return (isUpper ? subFirst.toUpperCase() : subFirst.toLowerCase()) + subHpp.slice(1);
+    }
+
     /** 依目前連詞模式格式化單一詞條或候選讀音 */
     formatWordHpp(hppStr, joiningMode = 'none', sylBoundaries = null) {
       const join = root.romaineJoin;
@@ -1803,7 +1848,8 @@
         } else {
           out += this.formatWordHpp(tok.hpp, joiningMode, tok.sylBoundaries);
           if (tok.nanHpp) {
-            out += ' (' + this.formatWordHpp(tok.nanHpp, joiningMode, tok.sylBoundaries) + ')';
+            const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
+            out += ' (' + this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries) + ')';
           }
         }
         prevWasWord = true;
@@ -1998,9 +2044,10 @@
             stream.push({ type: 'syl', text: syls[i], noSandhi: Boolean(tok.noSandhi && tok.noSandhi[i]) });
           }
           if (tok.nanHpp) {
+            const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
             stream.push({ type: 'word-space' });
             stream.push({ type: 'open-paren', text: '(' });
-            stream.push({ type: 'block', text: this.formatWordHpp(tok.nanHpp, joiningMode, tok.sylBoundaries) });
+            stream.push({ type: 'block', text: this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries) });
             stream.push({ type: 'punct', text: ')' });
           }
         }

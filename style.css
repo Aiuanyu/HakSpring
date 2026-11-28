@@ -7213,7 +7213,7 @@ body.romaine-trust-underline .romaine-status-icon {
   ruby-position: over;
 }
 .romaine-auto-hpp ruby[class^="sandhi-"] rt {
-  font-size: 0.65em !important;
+  font-size: 0.4em !important;
   color: inherit;
 }
 .romaine-auto-hpp ruby.sandhi-none { color: inherit; }
@@ -7339,6 +7339,9 @@ tr.romaine-row-editing td[data-label="例句"] {
   box-sizing: border-box;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
+.romaine-workbench-pane > * {
+  flex-shrink: 0;
+}
 .romaine-workbench-pane.is-saved {
   background: #edf5e4;
   border-color: #84a95c;
@@ -7411,6 +7414,22 @@ tr.romaine-row-editing td[data-label="例句"] {
   border-radius: 999px;
   background: #e2e8f0;
   color: #1e293b;
+}
+.wb-detach-btn {
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+.wb-detach-btn:hover {
+  border-color: #ef4444;
+  color: #dc2626;
+}
+.wb-detach-btn[hidden] {
+  display: none;
 }
 .wb-header-actions {
   display: flex;
@@ -7488,7 +7507,10 @@ tr.romaine-row-editing td[data-label="例句"] {
   flex-wrap: wrap;
   gap: 6px;
   min-height: 40px;
-  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 6px 6px;
   border-radius: 8px;
   border: 1px dashed var(--border-color, #cbd5e1);
 }
@@ -7554,6 +7576,9 @@ tr.romaine-row-editing td[data-label="例句"] {
   font-size: 1rem;
   line-height: 1.85;
   min-height: 44px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -7597,6 +7622,18 @@ tr.romaine-row-editing td[data-label="例句"] {
   background: #0f766e;
   border-color: #0f766e;
   color: #ffffff;
+}
+.wb-btn-danger {
+  background: transparent;
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+.wb-btn-danger:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+.wb-btn-danger[hidden] {
+  display: none;
 }
 .wb-local-badge {
   margin-left: auto;
@@ -7772,7 +7809,10 @@ tr.romaine-row-editing td[data-label="例句"] {
     color: #f1f5f9;
     border-color: #334155;
   }
-  .romaine-workbench-pane.is-saved {
+  .romaine-workbench-pane > * {
+  flex-shrink: 0;
+}
+.romaine-workbench-pane.is-saved {
     background: #1f2e1c;
     border-color: #678d3f;
   }

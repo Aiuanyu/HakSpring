@@ -69,6 +69,8 @@
   let prevPureCjk = [];
   let manualCharOverrides = new Map();
   let activeCertRef = null;
+  let activeLoadedHan = '';
+  let activeFreeTextIdentity = '';
   let activeRowEl = null;
   let activeOpenBookMap = null;
   let inputDebounceTimer = null;
@@ -111,10 +113,18 @@
         if (!it) continue;
         const ref = it.cert_ref;
         const isCert = Boolean(ref && (ref.sourceType === 'cert' || (!ref.sourceType && ref.level)));
+        const isGip = Boolean(ref && (ref.sourceType === 'gip' || (!ref.level && (ref.id || ref.word))));
         if (isCert && normDialect(ref.dialect || it.dialect) === 'namxiian') {
           it.dialect = 'xiien';
           ref.dialect = 'xiien';
           changed = true;
+        }
+        if (isGip && ref.id && typeof window.resolveGipWordById === 'function') {
+          const cleanWord = window.resolveGipWordById(ref.id, ref.dialect || it.dialect, it.han);
+          if (cleanWord && ref.word !== cleanWord) {
+            ref.word = cleanWord;
+            changed = true;
+          }
         }
         const k = buildItemIdentity(it);
         const prev = byKey.get(k);
@@ -173,8 +183,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'wb-pending-item';
-      btn.disabled = !canJump;
-      btn.title = canJump ? `跳轉至 ${metaLabel}` : '自由輸入項目（無 CERT／GIP 對應連結）';
+      btn.title = canJump ? `跳轉至 ${metaLabel}` : '載入此自由輸入至工作台';
 
       const metaSpan = document.createElement('span');
       metaSpan.className = 'wb-pending-meta';
@@ -187,11 +196,12 @@
       textSpan.textContent = `${wordPrefix}${it.han || ''}`;
       btn.appendChild(textSpan);
 
+      const jumpSpan = document.createElement('span');
+      jumpSpan.className = 'wb-pending-jump';
+      jumpSpan.textContent = canJump ? '↗' : '✎';
+      btn.appendChild(jumpSpan);
+
       if (canJump) {
-        const jumpSpan = document.createElement('span');
-        jumpSpan.className = 'wb-pending-jump';
-        jumpSpan.textContent = '↗';
-        btn.appendChild(jumpSpan);
         btn.addEventListener('click', () => {
           if (typeof window.jumpToHakSpringEntry === 'function') {
             const ok = window.jumpToHakSpringEntry({
@@ -205,6 +215,10 @@
               setStatus(`找不到對應條目（${metaLabel}）`);
             }
           }
+        });
+      } else {
+        btn.addEventListener('click', () => {
+          loadFreeTextItem(it);
         });
       }
       pendingListEl.appendChild(btn);
@@ -251,6 +265,7 @@
         <div class="wb-title-row">
           <span class="wb-title">🌿 蘿蔓生菜工作台</span>
           <span class="wb-cert-badge" id="wbCertBadge">自由輸入</span>
+          <button type="button" class="wb-detach-btn" id="wbDetachBtn" title="解除例句關聯，切回自由輸入" hidden>&times; 自由輸入</button>
         </div>
         <div class="wb-header-actions">
           <button type="button" class="wb-icon-btn wb-expand-btn" id="wbExpandBtn" title="展開／收合高度" aria-label="展開或收合工作台">⇕</button>
@@ -282,6 +297,7 @@
         <textarea id="wbInputHan" rows="3" placeholder="輸入客話漢字，或點左側例句「✎」載入校對…&#10;控制符：- 強制連詞 / = 加連字號 / + 斷開 / ~ 或 # 不變調 / %%註解%%"></textarea>
         <div class="wb-input-actions">
           <button type="button" id="wbConvertBtn" class="wb-btn">重新斷詞</button>
+          <button type="button" id="wbNewFreeBtn" class="wb-btn" title="清空目前內容與關聯，開始全新自由輸入">全新輸入</button>
           <span class="wb-status" id="wbStatusLine">準備就緒</span>
         </div>
       </div>
@@ -305,6 +321,7 @@
 
       <div class="wb-footer">
         <button type="button" id="wbSaveBtn" class="wb-btn wb-btn-primary">儲存／核可</button>
+        <button type="button" id="wbDeleteBtn" class="wb-btn wb-btn-danger" title="從本機暫存刪除此筆黃金語料" hidden>刪除此筆</button>
         <button type="button" id="wbExportBtn" class="wb-btn">匯出 JSON</button>
         <button type="button" id="wbImportBtn" class="wb-btn">匯入 JSON</button>
         <input type="file" id="wbImportFile" accept=".json,application/json" style="display:none" />
@@ -378,6 +395,10 @@
     }
 
     document.getElementById('wbCloseBtn').addEventListener('click', close);
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) {
+      detachBtn.addEventListener('click', detachCertRef);
+    }
     document.getElementById('wbExpandBtn').addEventListener('click', () => {
       isExpandedMobile = !isExpandedMobile;
       paneEl.classList.toggle('is-expanded', isExpandedMobile);
@@ -400,6 +421,8 @@
       manualCharOverrides.clear();
       runConvert();
     });
+    const newFreeBtn = document.getElementById('wbNewFreeBtn');
+    if (newFreeBtn) newFreeBtn.addEventListener('click', newFreeText);
 
     inputEl.addEventListener('input', () => {
       clearTimeout(inputDebounceTimer);
@@ -420,6 +443,8 @@
     });
 
     document.getElementById('wbSaveBtn').addEventListener('click', saveCurrentItem);
+    const deleteBtn = document.getElementById('wbDeleteBtn');
+    if (deleteBtn) deleteBtn.addEventListener('click', deleteCurrentItem);
     document.getElementById('wbExportBtn').addEventListener('click', exportJson);
     document.getElementById('wbImportBtn').addEventListener('click', () => importFileEl.click());
     importFileEl.addEventListener('change', handleImportFile);
@@ -537,6 +562,8 @@
       if (changed) tok.hpp = syls.join(' ');
       if (anyClearNan || (tok.nanHpp && tok.hpp && tok.hpp.toLowerCase() === tok.nanHpp.toLowerCase())) {
         tok.nanHpp = null;
+      } else if (tok.nanHpp && tok.hpp && engine && typeof engine._syncCaseWithHpp === 'function') {
+        tok.nanHpp = engine._syncCaseWithHpp(tok.nanHpp, tok.hpp);
       }
       cjkIdx += chars.length;
     }
@@ -636,9 +663,12 @@
     if (!tok || !tok.hpp) return;
     const first = tok.hpp.charAt(0);
     const isUpper = first !== first.toLowerCase();
-    tok.hpp = isUpper
-      ? first.toLowerCase() + tok.hpp.slice(1)
-      : first.toUpperCase() + tok.hpp.slice(1);
+    const nextUpper = !isUpper;
+    tok.hpp = (nextUpper ? first.toUpperCase() : first.toLowerCase()) + tok.hpp.slice(1);
+    if (tok.nanHpp) {
+      const nanFirst = tok.nanHpp.charAt(0);
+      tok.nanHpp = (nextUpper ? nanFirst.toUpperCase() : nanFirst.toLowerCase()) + tok.nanHpp.slice(1);
+    }
     recordTokenManualOverride(tokIdx, false, true);
     if (engineDialect === 'ngiaupin' && typeof engine.populateRaopingSubTokens === 'function') {
       engine.populateRaopingSubTokens([tok]);
@@ -978,6 +1008,37 @@
       return;
     }
     const dialect = dialectSel ? dialectSel.value : 'xiien';
+    if (activeCertRef && activeLoadedHan) {
+      const toPureCjk = (s) =>
+        String(s || '')
+          .replace(/%%.*?%%/g, '')
+          .replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/gu, '');
+      const origCjk = toPureCjk(activeLoadedHan);
+      const curCjk = toPureCjk(han);
+      if (origCjk && curCjk && origCjk !== curCjk && !origCjk.includes(curCjk) && !curCjk.includes(origCjk)) {
+        const origCounts = new Map();
+        for (const ch of Array.from(origCjk)) origCounts.set(ch, (origCounts.get(ch) || 0) + 1);
+        let shared = 0;
+        for (const ch of Array.from(curCjk)) {
+          const n = origCounts.get(ch) || 0;
+          if (n > 0) {
+            shared++;
+            origCounts.set(ch, n - 1);
+          }
+        }
+        const minLen = Math.min(Array.from(origCjk).length, Array.from(curCjk).length);
+        if (minLen > 0 && shared / minLen < 0.4) {
+          const badgeLabel = certBadgeEl ? certBadgeEl.textContent : '原載入例句';
+          const ok = confirm(
+            `目前輸入的文句與「${badgeLabel}」原句差異過大，繼續儲存將會覆蓋「${badgeLabel}」：\n\n原句：${activeLoadedHan}\n現句：${han}\n\n確定要覆蓋嗎？（若要存成自由輸入，請按「取消」，再點標題列的「× 自由輸入」）`
+          );
+          if (!ok) {
+            setStatus('已取消儲存；可點「× 自由輸入」解除關聯');
+            return;
+          }
+        }
+      }
+    }
     const isCertRow = activeCertRef && (activeCertRef.sourceType === 'cert' || (!activeCertRef.sourceType && activeCertRef.level));
     const certDialect =
       activeCertRef && activeCertRef.dialect
@@ -1015,16 +1076,81 @@
 
     const list = loadVerifiedList();
     const key = buildItemIdentity(item);
-    const idx = list.findIndex((existing) => buildItemIdentity(existing) === key);
+    let idx = list.findIndex((existing) => buildItemIdentity(existing) === key);
+    if (idx < 0 && !item.cert_ref && activeFreeTextIdentity) {
+      idx = list.findIndex((existing) => buildItemIdentity(existing) === activeFreeTextIdentity);
+    }
     if (idx >= 0) list[idx] = item;
     else list.push(item);
-    saveVerifiedList(list);
-
-    if (window.romaineTableOverlay && typeof window.romaineTableOverlay.upsertVerifiedItem === 'function') {
-      window.romaineTableOverlay.upsertVerifiedItem(item, activeRowEl);
+    if (!item.cert_ref) {
+      activeFreeTextIdentity = key;
+      if (certBadgeEl) certBadgeEl.textContent = '自由輸入（編輯已存）';
     }
-    if (paneEl) paneEl.classList.add('is-saved');
-    setStatus('已儲存至本機並更新左表 ✓');
+    saveVerifiedList(list);
+    if (isPendingListOpen) renderPendingList();
+    updateDeleteBtnState();
+
+    if (item.cert_ref) {
+      if (window.romaineTableOverlay && typeof window.romaineTableOverlay.upsertVerifiedItem === 'function') {
+        window.romaineTableOverlay.upsertVerifiedItem(item, activeRowEl);
+      }
+      if (paneEl) paneEl.classList.add('is-saved');
+      setStatus('已儲存至本機並更新左表 ✓');
+    } else {
+      if (paneEl) paneEl.classList.add('is-saved');
+      setStatus('已儲存自由輸入至本機 ✓');
+    }
+  }
+
+  function findCurrentLocalIndex(list) {
+    if (!Array.isArray(list) || !list.length) return -1;
+    const dialect = dialectSel ? dialectSel.value : 'xiien';
+    const isCertRow = activeCertRef && (activeCertRef.sourceType === 'cert' || (!activeCertRef.sourceType && activeCertRef.level));
+    const certDialect =
+      activeCertRef && activeCertRef.dialect
+        ? (isCertRow && activeCertRef.dialect === 'namxiian' ? 'xiien' : activeCertRef.dialect)
+        : null;
+    if (activeCertRef && (activeCertRef.id || activeCertRef.sourceType)) {
+      const refKey = buildItemIdentity({
+        dialect: certDialect || dialect,
+        han: inputEl ? inputEl.value.trim() : '',
+        cert_ref: { ...activeCertRef, dialect: certDialect || dialect },
+      });
+      return list.findIndex((existing) => buildItemIdentity(existing) === refKey);
+    }
+    if (activeFreeTextIdentity) {
+      const idx = list.findIndex((existing) => buildItemIdentity(existing) === activeFreeTextIdentity);
+      if (idx >= 0) return idx;
+    }
+    const han = inputEl ? inputEl.value.trim() : '';
+    if (!han) return -1;
+    const hanKey = buildItemIdentity({ dialect, han });
+    return list.findIndex((existing) => buildItemIdentity(existing) === hanKey);
+  }
+
+  function updateDeleteBtnState() {
+    const deleteBtn = document.getElementById('wbDeleteBtn');
+    if (!deleteBtn) return;
+    const idx = findCurrentLocalIndex(loadVerifiedList());
+    deleteBtn.hidden = idx < 0;
+  }
+
+  function deleteCurrentItem() {
+    const list = loadVerifiedList();
+    const idx = findCurrentLocalIndex(list);
+    if (idx < 0) return;
+    if (!confirm('確定要從本機暫存刪除此筆黃金語料嗎？')) return;
+    const removed = list.splice(idx, 1)[0];
+    saveVerifiedList(list);
+    activeFreeTextIdentity = '';
+    if (!activeCertRef && certBadgeEl) certBadgeEl.textContent = '自由輸入';
+    if (paneEl) paneEl.classList.remove('is-saved');
+    if (isPendingListOpen) renderPendingList();
+    updateDeleteBtnState();
+    if (removed && removed.cert_ref && window.romaineTableOverlay && typeof window.romaineTableOverlay.refreshFromStorage === 'function') {
+      window.romaineTableOverlay.refreshFromStorage();
+    }
+    setStatus('已從本機暫存刪除此筆');
   }
 
   function exportJson() {
@@ -1079,6 +1205,8 @@
         }
         const merged = Array.from(byKey.values());
         saveVerifiedList(merged);
+        if (isPendingListOpen) renderPendingList();
+        updateDeleteBtnState();
         if (window.romaineTableOverlay && typeof window.romaineTableOverlay.refreshFromStorage === 'function') {
           window.romaineTableOverlay.refreshFromStorage();
         }
@@ -1149,23 +1277,111 @@
     else open();
   }
 
-  async function openWithText(text, dialectNameOrKey) {
-    open();
-    if (paneEl) paneEl.classList.remove('is-saved');
-    const dk = normDialect(dialectNameOrKey || (dialectSel ? dialectSel.value : 'xiien'));
+  function newFreeText() {
     activeCertRef = null;
+    activeLoadedHan = '';
+    activeFreeTextIdentity = '';
     activeOpenBookMap = null;
     if (activeRowEl) {
       activeRowEl.classList.remove('romaine-row-editing');
       activeRowEl = null;
     }
     if (certBadgeEl) certBadgeEl.textContent = '自由輸入';
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) detachBtn.hidden = true;
+    if (paneEl) paneEl.classList.remove('is-saved');
+    if (inputEl) {
+      inputEl.value = '';
+      inputEl.focus();
+    }
+    if (noteEl) noteEl.value = '';
+    manualCharOverrides.clear();
+    currentTokens = [];
+    prevPureCjk = [];
+    render();
+    updateDeleteBtnState();
+    setStatus('已清空，可開始全新自由輸入');
+  }
+
+  function detachCertRef() {
+    activeCertRef = null;
+    activeLoadedHan = '';
+    activeFreeTextIdentity = '';
+    activeOpenBookMap = null;
+    if (activeRowEl) {
+      activeRowEl.classList.remove('romaine-row-editing');
+      activeRowEl = null;
+    }
+    if (certBadgeEl) certBadgeEl.textContent = '自由輸入';
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) detachBtn.hidden = true;
+    if (paneEl) paneEl.classList.remove('is-saved');
+    updateDeleteBtnState();
+    setStatus('已解除例句關聯，切為自由輸入');
+  }
+
+  async function loadFreeTextItem(it) {
+    if (!it) return;
+    open();
+    if (paneEl) paneEl.classList.remove('is-saved');
+    const dk = normDialect(it.dialect || (dialectSel ? dialectSel.value : 'xiien'));
+    activeCertRef = null;
+    activeLoadedHan = '';
+    activeFreeTextIdentity = buildItemIdentity(it);
+    activeOpenBookMap = null;
+    if (activeRowEl) {
+      activeRowEl.classList.remove('romaine-row-editing');
+      activeRowEl = null;
+    }
+    if (certBadgeEl) certBadgeEl.textContent = '自由輸入（編輯已存）';
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) detachBtn.hidden = true;
+    if (dialectSel) dialectSel.value = dk;
+    await ensureEngine(dk);
+    if (inputEl) inputEl.value = it.han || '';
+    if (noteEl) noteEl.value = it.note || '';
+    if (it.tokens && it.tokens.length) {
+      const freshTokens = engine.segmentAndConvert(inputEl.value, null);
+      seedOverridesFromTokens(it.tokens);
+      const newPure = extractPureCjkChars(freshTokens);
+      const remapped = remapOverrides(prevPureCjk, manualCharOverrides, newPure);
+      manualCharOverrides = remapped;
+      applyOverridesToTokens(freshTokens, manualCharOverrides);
+      currentTokens = freshTokens;
+      prevPureCjk = newPure;
+      render();
+      updateDeleteBtnState();
+      setStatus('已載入既有自由輸入校對');
+    } else {
+      manualCharOverrides.clear();
+      runConvert();
+      updateDeleteBtnState();
+      setStatus('已載入自由輸入');
+    }
+  }
+
+  async function openWithText(text, dialectNameOrKey) {
+    open();
+    if (paneEl) paneEl.classList.remove('is-saved');
+    const dk = normDialect(dialectNameOrKey || (dialectSel ? dialectSel.value : 'xiien'));
+    activeCertRef = null;
+    activeLoadedHan = '';
+    activeFreeTextIdentity = '';
+    activeOpenBookMap = null;
+    if (activeRowEl) {
+      activeRowEl.classList.remove('romaine-row-editing');
+      activeRowEl = null;
+    }
+    if (certBadgeEl) certBadgeEl.textContent = '自由輸入';
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) detachBtn.hidden = true;
     if (noteEl) noteEl.value = '';
     if (dialectSel) dialectSel.value = dk;
     await ensureEngine(dk);
     if (inputEl) inputEl.value = text || '';
     manualCharOverrides.clear();
     runConvert();
+    updateDeleteBtnState();
     setStatus('已載入自由輸入');
   }
 
@@ -1182,6 +1398,8 @@
     if (activeRowEl) activeRowEl.classList.add('romaine-row-editing');
 
     activeOpenBookMap = meta.openBookMap || null;
+    activeLoadedHan = meta.han || '';
+    activeFreeTextIdentity = '';
     activeCertRef = (meta.rowId || meta.sourceType)
       ? {
           dialect: dk,
@@ -1196,6 +1414,8 @@
       const parts = [DIALECT_OPTIONS.find((x) => x.key === dk)?.label || dk, meta.level, meta.rowId].filter(Boolean);
       certBadgeEl.textContent = parts.length ? parts.join(' ') : '例句校對';
     }
+    const detachBtn = document.getElementById('wbDetachBtn');
+    if (detachBtn) detachBtn.hidden = !activeCertRef;
 
     if (dialectSel) dialectSel.value = dk;
     await ensureEngine(dk);
@@ -1218,12 +1438,14 @@
       currentTokens = freshTokens;
       prevPureCjk = newPure;
       render();
+      updateDeleteBtnState();
       setStatus('已載入既有校對版本');
     } else {
       if (inputEl) inputEl.value = meta.han || '';
       if (noteEl) noteEl.value = '';
       manualCharOverrides.clear();
       runConvert();
+      updateDeleteBtnState();
       setStatus('已載入例句，待校對');
     }
   }
