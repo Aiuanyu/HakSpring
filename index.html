@@ -120,7 +120,7 @@
     ></script>
     <script
       type="text/javascript"
-      src="js/cloud-sync.js?v=4.7.6"
+      src="js/cloud-sync.js?v=4.7.7"
       defer
     ></script>
     <script
@@ -776,6 +776,14 @@
               <span data-varname="安中高"><a href="#">中高</a></span>
               <span data-varname="安高"><a href="#">高級</a></span>
             </span>
+          </p>
+          <p id="lwDialectRow" class="lw-dialect-row" style="display: none">
+            客委會外來語：
+            <span class="dialect 四縣"><span data-varname="四外"><a href="#">四縣</a></span></span>
+            <span class="dialect 海陸"><span data-varname="海外"><a href="#">海陸</a></span></span>
+            <span class="dialect 大埔"><span data-varname="大外"><a href="#">大埔</a></span></span>
+            <span class="dialect 饒平"><span data-varname="平外"><a href="#">饒平</a></span></span>
+            <span class="dialect 詔安"><span data-varname="安外"><a href="#">詔安</a></span></span>
           </p>
           <!-- 類別面板由 main.js 的 renderCategoryPanel() 動態渲染 -->
           <div id="cat-panel">再擇類別：</div>
@@ -1571,6 +1579,19 @@
               <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="zhuolan" checked /><span class="variant-label variant-label-卓">卓</span>卓蘭</label>
               <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="taoyuan" checked /><span class="variant-label variant-label-桃">桃</span>桃園</label>
             </div>
+          </div>
+          <!-- 客委會外來語（LW）資料開關，預設關閉不顯示 -->
+          <div class="setting-item" style="margin-bottom: 20px">
+            <div class="setting-info">
+              <label for="showLoanwordsToggle">顯示客委會外來語資料</label>
+              <span class="setting-description"
+                >開啟後，於主控板顯示「客委會外來語」五腔詞庫入口，並將外來語詞庫納入查詞結果</span
+              >
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="showLoanwordsToggle" />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
           <!-- 從舊摺疊面板 #infoSettingsPanel 搬過來，統一由這個設定 modal 管理 -->
           <div class="setting-item" style="margin-bottom: 20px">
