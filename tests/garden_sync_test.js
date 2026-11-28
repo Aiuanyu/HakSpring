@@ -284,5 +284,26 @@ function makeDevice(label) {
     console.log('  ✅ 9. 打子後毋使再淋水（水留在水缸）PASS');
   }
 
+  // ===== 10. 重生地圖（開發者）：換新種子、樹摎水缸照舊、另一台同步後跟上 =====
+  {
+    const F = makeDevice('F'), H = makeDevice('H'), KEYR = 'RRRRRRRR23456723RRRRRRRR234567RR';
+    assert.ok(F.setSyncKey(KEYR) && H.setSyncKey(KEYR));
+    F.setStats(60, 50); F.G().sync();
+    assert.ok(F.G().buySeed('common') && F.G().plant('common'));
+    await F.syncFromCloud(); await H.syncFromCloud();
+    const lb = F.G().getLedger(), seedBefore = lb.seed, stBefore = F.G().getState();
+    const ns = F.G().dev.rerollMap();
+    const la = F.G().getLedger(), stAfter = F.G().getState();
+    assert.ok(ns !== seedBefore && la.seed === ns, '換新種子');
+    assert.ok(la.ep > lb.ep, '用新紀元');
+    assert.strictEqual(stAfter.bank, stBefore.bank, '水缸照舊');
+    assert.deepStrictEqual(stAfter.plots.map((p) => [p.id, p.n]), stBefore.plots.map((p) => [p.id, p.n]), '樹照舊');
+    assert.strictEqual(stAfter.seeds.common, stBefore.seeds.common, '種子照舊');
+    await F.syncToCloud(); await H.syncFromCloud();
+    assert.strictEqual(H.G().getLedger().seed, ns, '另一台同步後跟著新種子（毋會被較小个舊種子贏回去）');
+    assert.strictEqual(H.G().getState().plots.length, stAfter.plots.length);
+    console.log('  ✅ 10. 重生地圖（新種子、紀元、樹水缸種子照舊、另一台跟上）PASS');
+  }
+
   console.log('✅ garden_sync_test 全部通過');
 })().catch((e) => { console.error(e); process.exit(1); });

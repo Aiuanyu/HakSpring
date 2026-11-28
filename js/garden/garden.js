@@ -215,6 +215,24 @@
     G = GD.newEpoch(G, Date.now(), fn);
     persist(true);
   }
+  // 新地圖个小溪若壓著某欉樹，就把樹沿螺旋往外挪到最近个旱地（地塊座標 0~10000，保持在 300~9700 內）
+  function nudgeOutOfWater(g, seed) {
+    var T = window.hakfaGarden3D;
+    if (!T) return;
+    function wet(px, py) { var w = T.plotToWorld(px, py); return T.isWater(seed, w.x, w.y) || T.streamD(seed, w.x, w.y) < 26; }
+    Object.keys(g.plots).forEach(function (id) {
+      var q = g.plots[id];
+      if (q.x === undefined || q.y === undefined || !wet(q.x, q.y)) return;
+      var w = T.plotToWorld(q.x, q.y);
+      for (var r = 24; r <= 480; r += 24) {
+        for (var a = 0; a < 12; a++) {
+          var ang = a / 12 * 6.2832, pp = T.worldToPlot(w.x + Math.cos(ang) * r, w.y + Math.sin(ang) * r), nx = Math.round(pp.x), ny = Math.round(pp.y);
+          if (nx < 300 || nx > 9700 || ny < 300 || ny > 9700 || wet(nx, ny)) continue;
+          q.x = nx; q.y = ny; return;
+        }
+      }
+    });
+  }
   var dev = {
     addBank: function (n) { GD.adjust(G, local.dev, n, 0); persist(true); },
     clearBank: function () { GD.adjust(G, local.dev, 0, GD.derive(G).bank); persist(true); },
@@ -229,6 +247,13 @@
       else rewrite(function (g) { g.spent[q.id] = {}; g.spent[q.id][local.dev] = target; });
     },
     addSeed: function (kind) { if (SEEDS[kind]) { GD.addSeed(G, kind, local.dev); persist(true); } },
+    // 重生地圖：換一個新个地圖種子（整座山、小溪重新長）。樹、水缸、種子都保留；落到新小溪裡个樹會自動挪到附近旱地。
+    // 種子合併取較小者，所以用新紀元（高紀元整包取代所有裝置个舊紀元資料）正確保證新種子勝出
+    rerollMap: function () {
+      var seed = randomSeed();
+      rewrite(function (g) { g.seed = seed; nudgeOutOfWater(g, seed); });
+      return seed;
+    },
     resetAll: function () {
       var t = todayStr(), c = statsCounts(t), ep = Math.max(Date.now(), G.ep + 1);
       G = GD.emptyState(t, G.seed); G.ep = ep; G.base[t] = [c[0], c[1]]; // 保留同一座山
@@ -420,6 +445,10 @@
   }
 
   // 把庭院卡畫進 el。opts.demo = true 時顯示「＋1 測試水滴」鈕（PoC 頁用）
+  // ---- 音效（js/garden/garden-sound.js，Web Audio 合成）：挖土、水滴、長大小鈴；毋會被「播完音檔換水滴」誤算 ----
+  function snd(name, delay) { try { if (window.hakfaGardenSound) window.hakfaGardenSound.play(name, delay); } catch (e) { /* 音效失敗毋影響遊戲 */ } }
+  function soundOn() { return !!(window.hakfaGardenSound && window.hakfaGardenSound.supported() && !window.hakfaGardenSound.isMuted()); }
+
   // ---- 類 3D 地形（js/garden/garden-3d.js）：模式、貼圖、色票 ----
   var GD3 = window.hakfaGarden3D;
   var allViews = [];        // 所有還活著个 3D 渲染器（面板、戰績頁各一個；每次重畫會重建，鏡頭狀態共用 saved3）
@@ -480,6 +509,7 @@
         '<button class="hg-btn ghost" data-hg="dev-today">重設今日入帳（從現在起算）</button></div>' +
         '<div class="hg-dev-row">跳到：' + stageBtns + '</div>' +
         '<div class="hg-dev-row"><button class="hg-btn ghost" data-hg="dev-all">全部重置（樹＋水滴＋今日入帳）</button>' +
+        '<button class="hg-btn ghost" data-hg="dev-map">重生地圖</button>' +
         '<button class="hg-btn ghost" data-hg="dev-off">關閉面板</button></div>' +
         '<div class="hg-note">只改 hakfaGarden，毋會動學習進度摎統計。</div></details>';
     }
@@ -610,7 +640,8 @@
 
     // 地形區：類 3D（兩層 canvas＋旋轉俯仰縮放鈕）或簡易平面（SVG）；可切換，預設類 3D
     function yardHtml(popped) {
-      var tog = '<button type="button" data-hg="mode-toggle" title="切換簡易平面／類 3D" aria-label="切換簡易平面／類 3D">' + (use3d ? '簡易' : '立體') + '</button>';
+      var tog = '<button type="button" data-hg="mode-toggle" title="切換簡易平面／類 3D" aria-label="切換簡易平面／類 3D">' + (use3d ? '簡易' : '立體') + '</button>' +
+        (window.hakfaGardenSound && window.hakfaGardenSound.supported() ? '<button type="button" data-hg="sound-toggle" title="音效開／關" aria-label="音效' + (soundOn() ? '開，按一下關閉' : '關，按一下開啟') + '">' + (soundOn() ? '🔊' : '🔇') + '</button>' : '');
       if (use3d) {
         return '<div class="hg-yard hg-3d' + (placing ? ' hg-placing' : '') + '"><canvas class="hg-base" aria-hidden="true"></canvas><canvas class="hg-ov" tabindex="0" role="img" aria-label="' + esc(gardenTitle()) + '，立體个臺灣北部丘陵。拖曳旋轉、Shift 加拖曳或右鍵拖曳平移、滾輪縮放、雙擊移到該點；鍵盤方向鍵旋轉與俯仰、加減號縮放"></canvas>' +
           '<div class="hg-zoom"><button type="button" data-hg="rot-l" aria-label="向左轉">↺</button><button type="button" data-hg="rot-r" aria-label="向右轉">↻</button>' +
@@ -693,6 +724,7 @@
         if (!r) return;
         msg = r.grew ? '長大了！' + STAGES[r.stage].name : '咕嚕咕嚕～';
         draw(r.grew);
+        snd('drop', 0.5); if (r.grew) snd('chime', 0.8); // 水滴聲對著動畫个落下，長大再加小鈴
         if (v3) v3.playDrop((selPlot() || {}).id, r.grew); // 類 3D：一大滴水落下、濺開
         var g = el.querySelector('.hg-drops');
         if (g) {
@@ -705,6 +737,11 @@
           wrap.appendChild(p);
           g.appendChild(wrap);
         }
+      } else if (b.getAttribute('data-hg') === 'sound-toggle') {
+        window.hakfaGardenSound.setMuted(soundOn());
+        msg = soundOn() ? '音效開矣' : '音效關矣';
+        if (soundOn()) snd('drop');
+        draw(false);
       } else if (b.getAttribute('data-hg') === 'mode-toggle') {
         try { localStorage.setItem('hakfaGardenMode', use3d ? 'simple' : '3d'); } catch (e) { /* 無法存就算 */ }
         msg = use3d ? '換成簡易平面（較省電）' : '換成立體';
@@ -756,6 +793,7 @@
         else if (act === 'dev-today') { dev.resetToday(); msg = '（開發）今日入帳已重設，從現在起算'; }
         else if (act === 'dev-stage') { dev.setStage(parseInt(b.getAttribute('data-i'), 10) || 0); msg = '（開發）跳階'; }
         else if (act === 'dev-all') { dev.resetAll(); msg = '（開發）全部重置'; }
+        else if (act === 'dev-map') { var ns = dev.rerollMap(); msg = '（開發）地圖重生矣（新種子 ' + ns + '）；樹、水缸、種子照舊'; }
         else if (act === 'dev-off') {
           try { localStorage.setItem('hakfaGardenDev', '0'); } catch (e) { /* 無法存就算 */ }
           devOn = false; opts.dev = false; msg = '開發者面板已關閉（網址加 ?garden-dev=1 再開）';
@@ -861,7 +899,7 @@
           else {
             var sp = plantSpot3(ev);
             if (!sp.ok) { msg = sp.why; draw(false); }
-            else if (plant(placing, { x: sp.x, y: sp.y })) { var k3 = placing; placing = null; msg = '種下去矣！第 ' + state.plots.length + ' 塊地（' + SEEDS[k3].name + '）'; draw(true); focusSel(); }
+            else if (plant(placing, { x: sp.x, y: sp.y })) { snd('dig'); var k3 = placing; placing = null; msg = '種下去矣！第 ' + state.plots.length + ' 塊地（' + SEEDS[k3].name + '）'; draw(true); focusSel(); }
             else { msg = '毋做得種'; placing = null; draw(false); }
           }
         } else if (!placing && svg) { // 點一下：選樹
@@ -871,7 +909,7 @@
           var vb = toVB(svg, ev.clientX, ev.clientY), gr = vb && groundFromVB(vb);
           if (!gr) { msg = '這位毋做得種（愛種佇前景个坡地，毋好種佇小溪）'; draw(false); }
           else if (!canPlaceAt(gr.x, gr.y)) { msg = '忒近別欉樹矣，挑較遠个位'; draw(false); }
-          else if (plant(placing, gr)) { var kk = placing; placing = null; msg = '種下去矣！第 ' + state.plots.length + ' 塊地（' + SEEDS[kk].name + '）'; draw(true); }
+          else if (plant(placing, gr)) { snd('dig'); var kk = placing; placing = null; msg = '種下去矣！第 ' + state.plots.length + ' 塊地（' + SEEDS[kk].name + '）'; draw(true); }
           else { msg = '毋做得種'; placing = null; draw(false); }
         }
       }
