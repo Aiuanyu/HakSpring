@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 庭院手動／CDP 驗證用頁面：預先塞好存檔再載入真个 garden 模組。用法見 README.md。
+     網址參數：?preset=default（11 塊地、種子充足、開發者面板）｜pour（選著 x4，差 1 滴開花）｜few（3 塊地，供種植）
+              &w=680 面板寬度（預設 680，太寬會被右側浮動 💧 鈕蓋著） -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:sans-serif;margin:0;padding:8px}</style>
+<button id="floatingStartGameBtn" style="display:none"></button>
+<div id="g"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), preset = q.get('preset') || 'default', mobile = q.get('dock') === '1';
+  document.body.style.width = (q.get('w') || (mobile ? 'auto' : '680')) + (mobile ? '' : 'px');
+  localStorage.clear();
+  localStorage.setItem('hakfaGardenDev', '1');
+  var day = new Date(), today = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
+  var stages = [0, 1, 4, 9, 15, 22];
+  var pos = [[2200, 6500], [3600, 3000], [6800, 3200], [7800, 6800], [5200, 8200], [1800, 2500], [5600, 5600], [4200, 6100], [8600, 4400], [2800, 4200]];
+  if (preset === 'few') pos = pos.slice(0, 2);
+  var plots = { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000 } }, spent = { p0: { d: 22 } };
+  pos.forEach(function (p, i) { var id = 'x' + i; plots[id] = { k: 'common', o: i + 1, x: p[0], y: p[1] }; spent[id] = { d: (preset === 'pour' && id === 'x4') ? 14 : stages[i % 6] }; });
+  var ledger = { v: 3, ep: 0, seed: 20261128, since: today, earned: {}, audio: {}, spent: spent, buys: { common: { d: [12, 0] } }, plots: plots, adj: {}, base: {} };
+  ledger.earned[today] = 500;
+  localStorage.setItem('hakfaGarden', JSON.stringify(ledger));
+  if (preset === 'pour') localStorage.setItem('hakfaGardenLocal', JSON.stringify({ dev: 'd1', seq: 0, sel: 'x4' }));
+  if (mobile) { document.getElementById('g').style.display = 'none'; localStorage.setItem('hakfaGardenDockOpen', '1'); document.getElementById('floatingStartGameBtn').style.display = 'block'; }
+  window.__errs = []; window.addEventListener('error', function (e) { window.__errs.push(e.message); });
+  var base = '../../../js/garden/';
+  ['garden-data.js', 'garden-3d.js', 'garden-sound.js', 'garden.js'].reduce(function (p, f) {
+    return p.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = base + f; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
+  }, Promise.resolve()).then(function () { if (!mobile) hakfaGarden.mount(document.getElementById('g')); window.__ready = true; });
+})();
+</script>
