@@ -5532,6 +5532,11 @@ mark {
   gap: 8px;
 }
 
+.daily-sentence-body {
+  flex: 1;
+  min-width: 0;
+}
+
 .daily-sentence-badge {
   font-size: 0.8rem;
   color: #888;
@@ -6482,13 +6487,11 @@ mark {
   font-size: 0.7em !important;
   padding: 0.1em 0.35em !important;
 }
-#dailyCrossContainer ruby[class^="sandhi-"],
 .daily-cross-pinyin ruby[class^="sandhi-"] {
   font-family: var(--roman-font) !important;
   font-size: 1em !important;
   color: inherit !important;
 }
-#dailyCrossContainer ruby[class^="sandhi-"] rt,
 .daily-cross-pinyin ruby[class^="sandhi-"] rt {
   font-family: var(--roman-font) !important;
   font-size: 50% !important;
@@ -7209,10 +7212,16 @@ body.romaine-trust-underline .romaine-status-icon {
   margin: 0;
   accent-color: var(--primary-color, #2d6a4f);
 }
-.romaine-auto-hpp ruby[class^="sandhi-"] {
+.romaine-auto-hpp ruby[class^="sandhi-"],
+.game-feedback .romaine-auto-hpp ruby[class^="sandhi-"],
+#dailyCrossContainer .romaine-auto-hpp ruby[class^="sandhi-"] {
   ruby-position: over;
+  font-family: var(--sentence-font) !important;
 }
-.romaine-auto-hpp ruby[class^="sandhi-"] rt {
+.romaine-auto-hpp ruby[class^="sandhi-"] rt,
+.game-feedback .romaine-auto-hpp ruby[class^="sandhi-"] rt,
+#dailyCrossContainer .romaine-auto-hpp ruby[class^="sandhi-"] rt {
+  font-family: var(--sentence-font) !important;
   font-size: 0.4em !important;
   color: inherit;
 }

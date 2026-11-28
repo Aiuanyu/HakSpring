@@ -732,54 +732,36 @@
     btn.setAttribute('aria-pressed', String(enabled));
   }
 
-  async function renderRowOverlay(row) {
-    const td3 = row.querySelector('td[data-label="例句"]');
-    if (!td3) return;
-    if (td3.querySelector('.romaine-interleaved')) return;
-    const sentSpan = td3.querySelector('.sentence');
-    if (!sentSpan) return;
-
-    const { dialect, level, rowId, sourceType } = detectContextInfo(row);
-    if (!dialect) return;
-
-    const hanLines = splitSentenceHtmlLines(sentSpan.innerHTML);
-    const tmpDiv = document.createElement('div');
-    const sentText = hanLines
-      .map((h) => {
-        tmpDiv.innerHTML = h;
-        return (tmpDiv.textContent || '').trim();
-      })
-      .join('\n')
-      .trim();
-    if (!sentText) return;
-
-    const cjkKey = `${dialect}|${pureCjk(sentText)}`;
-    const fullKey = rowId && level ? `${dialect}|${level}|${rowId}` : '';
-    let verifiedItem = (fullKey && verifiedByKey.get(fullKey)) || verifiedByCjk.get(cjkKey);
-    if (!verifiedItem && dialect === 'namxiian' && (sourceType === 'cert' || level)) {
-      const xiienFull = rowId && level ? `xiien|${level}|${rowId}` : '';
-      const xiienCjk = `xiien|${pureCjk(sentText)}`;
-      verifiedItem = (xiienFull && verifiedByKey.get(xiienFull)) || verifiedByCjk.get(xiienCjk);
-    }
-
+  async function buildSentenceOverlay({
+    sentText,
+    hanLines = [],
+    transLines = [],
+    dialect,
+    level = '',
+    rowId = '',
+    openBook = null,
+    includeEditBtn = false,
+    onEdit = null,
+  }) {
+    if (!sentText || !dialect || !enabled) return null;
+    const verifiedItem = getVerifiedItem(dialect, level, rowId, sentText);
     const eng = await getEngine(dialect);
-    if (!eng || !enabled) return;
-    if (td3.querySelector('.romaine-interleaved')) return;
+    if (!eng || !enabled) return null;
 
     const raopingTracks = dialect === 'ngiaupin' ? getRaopingTracksPref() : ['zhuk'];
     const useMultiRaoping =
       dialect === 'ngiaupin' &&
       (raopingTracks.length > 1 || raopingTracks[0] !== 'zhuk');
 
-    const openBook = extractRowOpenBook(row, dialect);
+    const ob = openBook || { mainMap: null, nanMap: null, zhuolanMap: null, taoyuanMap: null };
     const openBookMap = dialect === 'namxiian'
-      ? (openBook.nanMap.size > 0 ? openBook.nanMap : openBook.mainMap)
-      : openBook.mainMap;
+      ? (ob.nanMap && ob.nanMap.size > 0 ? ob.nanMap : ob.mainMap)
+      : ob.mainMap;
     let rawHppHtml = '';
     let isVerified = false;
     let rowTokens = null;
     const trackLinesMap = {};
-    let pairCount = hanLines.length;
+    let pairCount = hanLines.length || sentText.split('\n').length;
 
     if (verifiedItem) {
       isVerified = true;
@@ -810,7 +792,7 @@
         window.RomaineAutoEngine && typeof window.RomaineAutoEngine.expandRaopingSentenceVariants === 'function'
           ? window.RomaineAutoEngine.expandRaopingSentenceVariants(sentText)
           : { hasVariant: false, zhuk: sentText, zhuolan: sentText, taoyuan: sentText };
-      const zhukToks = eng.segmentAndConvert(exp.zhuk, openBook.mainMap);
+      const zhukToks = eng.segmentAndConvert(exp.zhuk, ob.mainMap);
       const zhukHtml = eng.formatTokensToSandhiHtml(zhukToks, 'none');
 
       for (const tk of raopingTracks) {
@@ -819,17 +801,17 @@
           html = zhukHtml;
         } else {
           const subText = tk === 'zhuolan' ? exp.zhuolan : exp.taoyuan;
-          const subOpenBook = tk === 'zhuolan' ? openBook.zhuolanMap : openBook.taoyuanMap;
-          const subToks = subText === exp.zhuk ? zhukToks : eng.segmentAndConvert(subText, openBook.mainMap);
+          const subOpenBook = tk === 'zhuolan' ? ob.zhuolanMap : ob.taoyuanMap;
+          const subToks = subText === exp.zhuk ? zhukToks : eng.segmentAndConvert(subText, ob.mainMap);
           if (subOpenBook && subOpenBook.size > 0) {
             for (const st of subToks) {
               if (!st.punct && !st.nonCjk && !st.isComment && subOpenBook.has(st.han)) {
                 const obRaw = subOpenBook.get(st.han);
-                const ob = Array.isArray(obRaw) ? obRaw[0] : obRaw;
-                if (!ob) continue;
+                const obItem = Array.isArray(obRaw) ? obRaw[0] : obRaw;
+                if (!obItem) continue;
                 const firstCh = (st.hpp || '').charAt(0);
                 const wasCap = firstCh && firstCh !== firstCh.toLowerCase();
-                const finalOb = wasCap ? ob.charAt(0).toUpperCase() + ob.slice(1) : ob;
+                const finalOb = wasCap ? obItem.charAt(0).toUpperCase() + obItem.slice(1) : obItem;
                 if (tk === 'zhuolan') {
                   st.zhuolanHpp = finalOb;
                   st.zhuolanTrust = 'official';
@@ -847,7 +829,7 @@
         if (lines.length > pairCount) pairCount = lines.length;
       }
     } else {
-      rowTokens = eng.segmentAndConvert(sentText, openBook.mainMap);
+      rowTokens = eng.segmentAndConvert(sentText, openBookMap);
       rawHppHtml = eng.formatTokensToSandhiHtml(rowTokens, 'none');
       trackLinesMap.zhuk = rawHppHtml.split('\n');
       if (trackLinesMap.zhuk.length > pairCount) pairCount = trackLinesMap.zhuk.length;
@@ -861,10 +843,8 @@
 
     const container = document.createElement('div');
     container.className = 'romaine-interleaved';
-
-    const transSpan = td3.querySelector('.sentence-translation');
-    const transLines = transSpan ? splitSentenceHtmlLines(transSpan.innerHTML) : [];
-    const interleaveTrans = Boolean(transSpan && pairCount > 1 && transLines.length === pairCount);
+    const interleaveTrans = Boolean(transLines.length && pairCount > 1 && transLines.length === pairCount);
+    const pairItems = [];
 
     for (let i = 0; i < pairCount; i++) {
       const pair = document.createElement('div');
@@ -875,7 +855,7 @@
         : '單純程式產生，還毋曾經過人工檢驗，請細義使用！';
       const activeTracks = useMultiRaoping ? raopingTracks : ['zhuk'];
 
-      let lastHppDiv = null;
+      const hppDivs = [];
       let noteElToAppend = null;
 
       activeTracks.forEach((tk, tIdx) => {
@@ -916,7 +896,7 @@
         });
         hppDiv.appendChild(statusIcon);
 
-        if (tIdx === 0 && i === 0) {
+        if (includeEditBtn && typeof onEdit === 'function' && tIdx === 0 && i === 0) {
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'romaine-edit-btn';
@@ -928,19 +908,7 @@
           editBtn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (window.romaineWorkbench && typeof window.romaineWorkbench.loadRow === 'function') {
-              const ctxInfo = detectContextInfo(row);
-              window.romaineWorkbench.loadRow({
-                han: sentText,
-                dialect,
-                level,
-                rowId,
-                sourceType: ctxInfo.sourceType,
-                word: extractCleanCellWord(row),
-                rowEl: row,
-                openBookMap,
-              });
-            }
+            onEdit();
           });
           hppDiv.appendChild(editBtn);
         }
@@ -981,7 +949,7 @@
         }
 
         pair.appendChild(hppDiv);
-        lastHppDiv = hppDiv;
+        hppDivs.push(hppDiv);
       });
 
       const hanDiv = document.createElement('div');
@@ -996,7 +964,87 @@
       }
       if (noteElToAppend) pair.appendChild(noteElToAppend);
       container.appendChild(pair);
+      pairItems.push({ pair, hppDivs, hanDiv, noteEl: noteElToAppend });
     }
+
+    return { container, isVerified, interleaveTrans, pairItems };
+  }
+
+  async function renderSentenceOverlay(opts = {}) {
+    const rawHan = String(opts.han || '').trim();
+    const hanLines = Array.isArray(opts.hanLines) ? opts.hanLines : (rawHan ? rawHan.split('\n') : []);
+    const sentText = rawHan || hanLines.join('\n').trim();
+    const dialect = detectDialectFromText(opts.dialect) || opts.dialect;
+    if (!sentText || !dialect) return null;
+    return buildSentenceOverlay({
+      sentText,
+      hanLines,
+      transLines: Array.isArray(opts.transLines) ? opts.transLines : [],
+      dialect,
+      level: opts.level || '',
+      rowId: opts.rowId || '',
+      openBook: opts.openBook || null,
+      includeEditBtn: Boolean(opts.includeEditBtn),
+      onEdit: opts.onEdit || null,
+    });
+  }
+
+  async function renderRowOverlay(row) {
+    const td3 = row.querySelector('td[data-label="例句"]');
+    if (!td3) return;
+    if (td3.querySelector('.romaine-interleaved')) return;
+    const sentSpan = td3.querySelector('.sentence');
+    if (!sentSpan) return;
+
+    const { dialect, level, rowId } = detectContextInfo(row);
+    if (!dialect) return;
+
+    const hanLines = splitSentenceHtmlLines(sentSpan.innerHTML);
+    const tmpDiv = document.createElement('div');
+    const sentText = hanLines
+      .map((h) => {
+        tmpDiv.innerHTML = h;
+        return (tmpDiv.textContent || '').trim();
+      })
+      .join('\n')
+      .trim();
+    if (!sentText) return;
+
+    const openBook = extractRowOpenBook(row, dialect);
+    const openBookMap = dialect === 'namxiian'
+      ? (openBook.nanMap.size > 0 ? openBook.nanMap : openBook.mainMap)
+      : openBook.mainMap;
+    const transSpan = td3.querySelector('.sentence-translation');
+    const transLines = transSpan ? splitSentenceHtmlLines(transSpan.innerHTML) : [];
+
+    const res = await buildSentenceOverlay({
+      sentText,
+      hanLines,
+      transLines,
+      dialect,
+      level,
+      rowId,
+      openBook,
+      includeEditBtn: true,
+      onEdit: () => {
+        if (window.romaineWorkbench && typeof window.romaineWorkbench.loadRow === 'function') {
+          const ctxInfo = detectContextInfo(row);
+          window.romaineWorkbench.loadRow({
+            han: sentText,
+            dialect,
+            level,
+            rowId,
+            sourceType: ctxInfo.sourceType,
+            word: extractCleanCellWord(row),
+            rowEl: row,
+            openBookMap,
+          });
+        }
+      },
+    });
+    if (!res || !enabled || td3.querySelector('.romaine-interleaved')) return;
+
+    const { container, interleaveTrans } = res;
 
     sentSpan.style.display = 'none';
     if (interleaveTrans && transSpan) {
@@ -1245,6 +1293,7 @@
     upsertVerifiedItem,
     refreshFromStorage,
     getVerifiedItem,
+    renderSentenceOverlay,
   };
 
   if (document.readyState === 'loading') {
