@@ -31,7 +31,7 @@ console.log('  ✅ 1. 目錄 PASS');
 
 // 2. 空狀態／plant／clean：新欄位
 let s = G.emptyState('2026-11-28', 5);
-assert.strictEqual(s.v, 4);
+assert.strictEqual(s.v, G.SCHEMA);
 assert.deepStrictEqual([s.harv, s.unl, s.unlD], [{}, {}, {}]);
 assert.strictEqual(s.plots.p0.t, 0);
 G.setEarned(s, '2026-11-28', 100); G.buy(s, 'common', 10, 'A');
@@ -163,11 +163,11 @@ const v3 = { v: 3, ep: 0, seed: 777, since: '2026-11-01', earned: { '2026-11-01'
   plots: { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000 }, a: { k: 'common', o: 1, x: 2000, y: 2000 }, b: { k: 'common', o: 2, x: 8000, y: 2000 }, c: { k: 'common', o: 3, x: 2000, y: 8000 } }, adj: {}, base: {} };
 const v3before = JSON.stringify(v3);
 let r = G.normalize(v3, { dev: 'A', day: '2026-11-29' });
-assert.strictEqual(r.from, 3); assert.strictEqual(r.to, 4); assert.strictEqual(r.pendingConsent, null, '升級毋使同意');
+assert.strictEqual(r.from, 3); assert.strictEqual(r.to, G.SCHEMA); assert.strictEqual(r.pendingConsent, null, '升級毋使同意');
 assert.strictEqual(JSON.stringify(v3), v3before, '原資料毋動（備份由呼叫端做）');
 assert.ok(r.steps.some((x) => x.from === 3 && x.to === 4));
 s = r.state;
-assert.strictEqual(s.v, 4);
+assert.strictEqual(s.v, G.SCHEMA);
 assert.strictEqual(s.plots.a.t, 0, '舊地 t＝0');
 assert.deepStrictEqual([s.harv, s.unl, s.unlD], [{}, {}, {}]);
 const d0 = D(s);
@@ -215,16 +215,18 @@ a.unl.plant4 = 'tung'; a.unlD.plant4 = '2026-11-20';
 b.unl.plant8 = 'tung'; b.unlD.plant8 = '2026-11-21';
 const dup = G.merge(a, b);
 assert.deepStrictEqual([dup.unl.plant4, dup.unl.plant8], ['tung', 'tung']);
-assert.strictEqual(D(dup).seeds.tung, 2, '兩個解鎖都送，重複就係多一粒');
+assert.strictEqual(D(dup).seeds.tung, 1, 'v5：每個樹種送 1 粒（重複觸發毋再多送）');
 assert.deepStrictEqual(D(dup).unlocked, ['common', 'tung']);
 assert.deepStrictEqual(G.applyUnlocks(dup, 11, '2026-11-29'), [], '之後毋再重複抽這兩個觸發');
-// 同一觸發兩台抽著無共樣：取字母序較小，另一種送个樹仁隨之消失（種著个樹毋受影響）
+// 同一觸發兩台抽著無共樣：觸發紀錄取字母序較小，但兩種樹種都算解鎖（v5：只增不收）
 a = mk(4, 31); b = mk(4, 31);
-a.unl.plant4 = 'tung'; b.unl.plant4 = 'luan';
+a.unl.plant4 = 'tung'; b.unl.plant4 = 'luan'; a.uns.tung = '2026-11-20'; b.uns.luan = '2026-11-21'; // 真實流程 applyUnlocks 會同時寫 uns
 b.plots.Z = { k: 'luan', o: 99, x: 7000, y: 7000, t: 1 };
 const conf = G.merge(a, b);
 assert.strictEqual(conf.unl.plant4, 'luan');
-assert.strictEqual(D(conf).seeds.luan, 0, '種掉个樹仁毋會變負');
+assert.deepStrictEqual(D(conf).unlocked, ['common', 'luan', 'tung'], '兩種都留');
+assert.strictEqual(D(conf).seeds.luan, 0, '送 1 粒、已種 1 棵');
+assert.strictEqual(D(conf).seeds.tung, 1);
 assert.ok(conf.plots.Z, '種著个樹還在');
 console.log('  ✅ 10. 同步後重複／分歧 PASS');
 
@@ -267,8 +269,8 @@ assert.deepStrictEqual(D(s).warehouse, { tung_flower: 1 });
 console.log('  ✅ 12. 倉庫、樹仁數量 PASS');
 
 // 13. 新版本（v5）毋讀；v4 資料正常讀
-assert.strictEqual(G.normalize({ v: 5, whatever: 1 }, {}, {}).newer, true);
-assert.strictEqual(G.normalize({ v: 5 }, {}, {}).state, null);
+assert.strictEqual(G.normalize({ v: G.SCHEMA + 1, whatever: 1 }, {}, {}).newer, true);
+assert.strictEqual(G.normalize({ v: G.SCHEMA + 1 }, {}, {}).state, null);
 r = G.normalize(clone(mk(2)), { dev: 'A', day: '2026-11-29' });
 assert.strictEqual(r.newer, false); assert.strictEqual(r.steps.length, 0);
 console.log('  ✅ 13. 比本機新个版本毋讀 PASS');

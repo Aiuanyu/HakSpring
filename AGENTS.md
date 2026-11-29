@@ -267,9 +267,11 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 3. **愛歸零抑係降階（減少）**：帳本做無到，用新紀元（`newEpoch`），高紀元會取代所有裝置个舊紀元資料；毋可偷偷做。
 4. **改版前先看測試**：`tests/garden_data_test.js`（升級、合併、紀元）摎 `tests/garden_sync_test.js`（兩台裝置、新版本保護、伺服器保留欄位）愛全過。
 5. 比本機認得个版本新个資料（`v` 較大）一律毋讀、毋改、毋推。
-6. **現行帳本 v4 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（解鎖紀錄摎日期）。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+6. **現行帳本 v5 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（觸發紀錄摎日期）、`uns`（已解鎖樹種摎首次日期，聯集；**解鎖只增不收**，兩台對同一觸發抽著無共樣就兩種都留）、`rid`（帳本代號，建立時隨機一次、永遠毋變，解鎖抽籤用它，**毋用地圖種子**）、`sv`（地圖種子版本號，大者勝）。已解鎖樹種＝`uns` ∪ `unl` 个值 ∪ 已種下个樹種。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+   - **「重生地圖」毋開新紀元**（改 `seed`＋`sv`＋1）；新紀元會整包取代別台未同步个進度，淨有「全部重置」這類本來就愛歸零个操作正用。
+   - **先同步、再解鎖**：有同步金鑰時，`garden.js` 等 `cloud-sync.js` 第一次同步結束（`hakfaGarden.syncSettled()`；成敗都呼叫，另有 8 秒保險）才判斷解鎖觸發。
 7. **所有數字（樹種、級別、價錢、階段門檻、解鎖觸發、入帳比率）淨放 `js/garden/garden-catalog.js`**，毋在別位寫死；`garden-catalog.js` 愛在 `garden-data.js` 前背載入（`index.html`、`garden-poc.html`、測試、`tests/manual/garden/fixture.html`）。樹種／物品个客話名愛另外查證，毋好手打。改數值後重跑 `node tools/guarden-economy.js` 更新 `docs/guarden-economy.md`（`--check` 可檢查有無過時）。
-8. 新樹種、解鎖規則相關測試：`tests/garden_v4_test.js`（CI 有跑）。
+8. 新樹種、收成、解鎖規則相關測試：`tests/garden_v4_test.js`、`tests/garden_v5_test.js`（CI 有跑）。
 
 ### Guarden 架構說明（`js/guarden/`、`js/garden/`）
 - **Guarden**＝產品名（Guard＋Garden）：一個共用「學習事件→入帳」核心，加上各自獨立个玩法。**garden**（庭院，`js/garden/`）係其中一個玩法；往後个政略線另有自家同步欄位摎版本號。

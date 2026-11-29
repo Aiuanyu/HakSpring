@@ -69,6 +69,19 @@
       while (keys.length > 3) localStorage.removeItem(keys.shift());
     } catch (e) { /* 備份失敗毋阻擋 */ }
   }
+  // 先同步、再解鎖：有開雲端同步，網頁一打開先等第一次同步結束（成功、失敗、離線都算）才判斷解鎖觸發，免得兩台各抽各个。
+  // 最多等 8 秒（同步卡住也毋會一直擋著）。cloud-sync.js 同步結束會呼叫 hakfaGarden.syncSettled()。
+  var unlockHold = false;
+  var UNLOCK_HOLD_MS = 8000, holdTimer = null;
+  try { unlockHold = !!localStorage.getItem('hakkaSyncKey'); } catch (e) { unlockHold = false; }
+  function releaseUnlockHold() {
+    if (!unlockHold) return;
+    unlockHold = false;
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (typeof G === 'object' && G && !newerFlag && !pending && GD.pendingTriggers(G).length) persist(false);
+    if (dock && dock.refresh) dock.refresh();
+  }
+  if (unlockHold) holdTimer = setTimeout(releaseUnlockHold, UNLOCK_HOLD_MS);
   function randomSeed() { return Math.floor(Math.random() * 2147483646) + 1; }
   function loadLedger(consented) {
     var raw = null;
@@ -80,10 +93,11 @@
     pending = null;
     G = res.state;
     var seeded = false;
+    if (!G.rid) { G.rid = 'r' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); seeded = true; } // 帳本代號：建立時隨機一次，之後永遠毋變（解鎖抽籤用）；兩台同步後收斂到字典序較小个
     if (!G.seed) { G.seed = randomSeed(); seeded = true; } // 地圖種子：新存檔隨機一個，之後同步會收斂到同一座山
     if (res.steps.length) { backupRaw(raw, res.from); persist(false); } // 升級前先備份，再寫新格式
     else if (seeded) { persist(false); }
-    else if (GD.pendingTriggers(G).length) { persist(false); } // 回溯檢查解鎖觸發（升級前已種滿棵數个人）
+    else if (!unlockHold && GD.pendingTriggers(G).length) { persist(false); } // 回溯檢查解鎖觸發（升級前已種滿棵數个人）
   }
 
   // 讀取模型：畫面用个唯讀推算結果（每次帳本有變就重算）
@@ -100,7 +114,7 @@
   }
   function persist(notify) {
     if (newerFlag || pending) return; // 讀毋懂个版本，毋寫
-    GD.applyUnlocks(G, new Date().getMonth() + 1, todayStr()); // 回溯／新達成个解鎖觸發：記進帳本（畫面提示下一步做）
+    if (!unlockHold) GD.applyUnlocks(G, new Date().getMonth() + 1, todayStr()); // 回溯／新達成个解鎖觸發：記進帳本（畫面提示下一步做）
     try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* 無法存就算 */ }
     rebuild();
     if (notify !== false) {
@@ -218,6 +232,8 @@
     if (res.newer) { newerFlag = true; return { skipped: true, pushNeeded: false }; } // 雲端係較新版本，這台毋碰
     if (res.pendingConsent) return { skipped: true, pushNeeded: false };
     var merged = GD.merge(G, res.state);
+    var seedMoved = merged.seed !== G.seed;
+    if (seedMoved) nudgeOutOfWater(merged, merged.seed); // 別台重生了地圖：落到新小溪裡个樹挪到附近旱地
     var localChanged = !GD.equal(merged, G);
     G = merged;
     if (!G.since) G.since = todayStr();
@@ -276,15 +292,17 @@
     },
     addSeed: function (kind) { if (SEEDS[kind]) { GD.addSeed(G, kind, local.dev); persist(true); } },
     // 重生地圖：換一個新个地圖種子（整座山、小溪重新長）。樹、水缸、種子都保留；落到新小溪裡个樹會自動挪到附近旱地。
-    // 種子合併取較小者，所以用新紀元（高紀元整包取代所有裝置个舊紀元資料）正確保證新種子勝出
+    // 種子帶版本號 sv（合併取 sv 較大者），毋使開新紀元，別台還無同步个進度毋會被蓋掉；帳本代號 rid 毋變，解鎖抽籤毋受影響
     rerollMap: function () {
       var seed = randomSeed();
-      rewrite(function (g) { g.seed = seed; nudgeOutOfWater(g, seed); });
+      G.seed = seed; G.sv = (G.sv | 0) + 1;
+      nudgeOutOfWater(G, seed);
+      persist(true);
       return seed;
     },
     resetAll: function () {
       var t = todayStr(), c = statsCounts(t), ep = Math.max(Date.now(), G.ep + 1);
-      G = GD.emptyState(t, G.seed); G.ep = ep; G.base[t] = [c[0], c[1]]; // 保留同一座山
+      var keepRid = G.rid, keepSv = G.sv; G = GD.emptyState(t, G.seed); G.rid = keepRid; G.sv = keepSv; G.ep = ep; G.base[t] = [c[0], c[1]]; // 保留同一座山
       local.sel = GD.STARTER; saveLocal();
       persist(true);
     }
@@ -1181,6 +1199,7 @@
     refresh: function () { if (dock.refresh) dock.refresh(); },
     dev: dev, // 開發者面板用，亦可在 Console 直接呼叫（例：hakfaGarden.dev.addBank(3)）
     pour: pour,
+    syncSettled: releaseUnlockHold, // cloud-sync.js：第一次同步結束（成功、失敗、離線都算）後呼叫，才判斷解鎖
     harvest: harvest,
     buySeed: buySeed,
     plant: plant,

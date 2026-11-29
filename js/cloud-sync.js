@@ -191,8 +191,13 @@ async function initCloudSync() {
   refreshSyncIndicator();
 
   // 有同步金鑰：開啟網頁時拉一擺（事件驅動；毋做定時輪詢）
-  if (hasSyncKey()) {
-    await syncFromCloud();
+  try {
+    if (hasSyncKey()) {
+      await syncFromCloud();
+    }
+  } finally {
+    // 庭院：先同步、再判斷解鎖觸發（成功、失敗、離線都放行，庭院自己另有 8 秒保險）
+    try { if (window.hakfaGarden && typeof window.hakfaGarden.syncSettled === 'function') window.hakfaGarden.syncSettled(); } catch (_) { /* 庭院失敗毋影響同步 */ }
   }
 
   // Supabase 登入（Google）暫時毋倚靠：Supabase 流量超額期間淨更新畫面，毋觸發同步

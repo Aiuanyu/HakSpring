@@ -9,9 +9,11 @@
 //      而且愛經使用者同意（見 MIGRATIONS 个 consent）。
 //   5. 比本機認得个版本更新（v 較大）个資料，毋讀、毋改、毋推，等使用者更新網站。
 //
-// 帳本欄位（v4；v2 起有，v3 加 seed／位置，v4 加 t／harv／unl／unlD）：
-//   v      版本號（目前 4）
-//   seed   地圖種子（整數）：地形（遠山、坡地）由它算出，毋佔儲存；合併取較小者，所有裝置會收斂到同一座山
+// 帳本欄位（v5；v2 起有，v3 加 seed／位置，v4 加 t／harv／unl／unlD，v5 加 rid／sv／uns）：
+//   v      版本號（目前 5）
+//   seed   地圖種子（整數）：地形（遠山、坡地）由它算出，毋佔儲存；合併：sv 較大者勝出，sv 一樣取較小者，所有裝置會收斂到同一座山
+//   sv     v5。地圖種子版本號（重生地圖加一）；合併取較大。重生地圖毋使開新紀元，別台未同步个進度毋會被蓋掉
+//   rid    v5。帳本代號（建立時隨機一次，之後永遠毋變，重生地圖毋會換）；解鎖抽籤用它，毋用地圖種子；合併取字典序較小者。v4 升上來个，等於當時个 seed 字串（現有玩家个抽籤結果毋變）
 //   ep     紀元（0 起；重設／大改版才增加）
 //   since  開始計算學習水滴个日期（YYYY-MM-DD；合併取較晚者，避免舊資料重複計算）
 //   earned { 日期: 該日入帳滴數 }                  合併：同日取大（只增）
@@ -23,6 +25,7 @@
 //   harv   { 地塊id: { 輪次: 收成時間（毫秒） } }       v4。收成綁「第幾輪」（1 起算）；合併：聯集，同一輪取較早个時間（兩台收同一輪＝同一個鍵，淨算一次）；每塊地上限 1000 輪
 //   unl    { 觸發id: 樹種id }                           v4。解鎖紀錄（plant4／plant8…／ripe1／harv10／harv50／harv100）；合併：聯集，同一觸發兩邊無共樣取字母序較小者
 //   unlD   { 觸發id: YYYY-MM-DD }                       v4。解鎖日期；合併：取較早个
+//   uns    { 樹種id: YYYY-MM-DD }                       v5。已解鎖个樹種摎首次日期，只增不減；合併：聯集，同一樹種取較早日期。兩台對同一觸發抽著無共樣，兩種都留（unl 个觸發紀錄淨用來記「這個觸發抽過矣」）
 //   adj    { 裝置: [加, 減] }                      開發／補償用調整，合併：逐項取大
 //   base   { 日期: [復習基準, 新詞基準] }          重設當日入帳時記下，合併：逐項取大
 //
@@ -30,7 +33,7 @@
 //   允許次數＝淋水量 P 未到打子門檻為 0，否則 floor((P − 打子門檻) / 一輪滴數) + 1；一輪滴數＝打子門檻 − 大樹門檻。
 //   淨有「目前這一輪（第 H+1 輪）」打子正准收，收个就係那一輪。
 //   成長階段用 P − H × 一輪滴數 算；打子時淋水停用，愛先收成。倉庫＝各地塊 H × 該樹種个物品。
-//   樹仁＝各種類購買數 ＋ 解鎖贈送（每個解鎖 1 粒）− 已種數。解鎖觸發由帳本推算，抽籤用 hash(地圖種子, 觸發id)，兩台裝置會抽著同一種。
+//   已解鎖樹種＝uns ∪ unl 个值 ∪ 已經種下去个樹種（種著个一定算解鎖）；樹仁＝各種類購買數 ＋ 解鎖贈送（每個已解鎖樹種 1 粒）− 已種數。解鎖觸發由帳本推算，抽籤用 hash(地圖種子, 觸發id)，兩台裝置會抽著同一種。
 //   樹種、價錢、門檻、觸發等數字全部在 garden-catalog.js。
 (function (root, factory) {
   var cat = (typeof module === 'object' && module.exports) ? require('./garden-catalog.js') : root.hakfaGardenCatalog;
@@ -41,7 +44,7 @@
   'use strict';
   if (!CAT) throw new Error('缺 garden-catalog.js（愛在 garden-data.js 前背載入）');
 
-  var SCHEMA = 4;
+  var SCHEMA = 5;
   var MAX_HARV = 1000; // 每塊地收成輪次上限
   var STARTER = 'p0';
   var MAX_PLOTS = 30;
@@ -76,7 +79,7 @@
   function emptyState(day, seed) {
     var plots = {};
     plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y, t: 0 };
-    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {}, harv: {}, unl: {}, unlD: {} };
+    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {}, harv: {}, unl: {}, unlD: {}, uns: {}, rid: '', sv: 0 };
   }
 
   // ---- 清洗：把任何來源个 v2 資料變成合法个 v2（型態、範圍、key 格式） ----
@@ -124,6 +127,9 @@
     });
     keysOf(raw.unl).forEach(function (t) { if (ID_RE.test(t) && ID_RE.test(raw.unl[t] || '')) s.unl[t] = raw.unl[t]; });
     keysOf(raw.unlD).forEach(function (t) { if (ID_RE.test(t) && DAY_RE.test(raw.unlD[t] || '')) s.unlD[t] = raw.unlD[t]; });
+    keysOf(raw.uns).forEach(function (k) { if (ID_RE.test(k) && DAY_RE.test(raw.uns[k] || '')) s.uns[k] = raw.uns[k]; });
+    s.rid = ID_RE.test(raw.rid || '') ? raw.rid : '';
+    s.sv = num(raw.sv);
     keysOf(raw.adj).forEach(function (dev) {
       var a = raw.adj[dev];
       if (ID_RE.test(dev) && Array.isArray(a)) s.adj[dev] = [num(a[0]), num(a[1])];
@@ -196,6 +202,33 @@
         s.unlD = isObj(s.unlD) ? s.unlD : {};
         return s;
       }
+    },
+    {
+      from: 4, to: 5, consent: false,
+      describe: '解鎖改成只增不收（兩台裝置抽著無共樣，兩種都留）；加帳本代號、地圖種子版本號（已經解鎖个樹種、樹仁、種个樹毋會少）',
+      run: function (raw, ctx) {
+        var s = JSON.parse(JSON.stringify(raw)), day0 = DAY_RE.test((ctx && ctx.day) || '') ? ctx.day : (DAY_RE.test(s.since || '') ? s.since : '1970-01-01');
+        s.uns = isObj(s.uns) ? s.uns : {};
+        s.buys = isObj(s.buys) ? s.buys : {};
+        var count = {};
+        keysOf(s.unl).forEach(function (t) {
+          var k = s.unl[t];
+          if (!ID_RE.test(k || '')) return;
+          var d = DAY_RE.test((s.unlD && s.unlD[t]) || '') ? s.unlD[t] : day0;
+          if (!s.uns[k] || d < s.uns[k]) s.uns[k] = d;
+          count[k] = (count[k] || 0) + 1;
+        });
+        // v4 每個解鎖紀錄送 1 粒，v5 每個樹種送 1 粒：重複个補回來（免費樹仁，固定裝置名，兩台升級結果一樣，合併取大毋會加倍）
+        Object.keys(count).forEach(function (k) {
+          if (count[k] < 2) return;
+          s.buys[k] = isObj(s.buys[k]) ? s.buys[k] : {};
+          var cur = Array.isArray(s.buys[k].mig5) ? s.buys[k].mig5 : [0, 0];
+          s.buys[k].mig5 = [Math.max(num(cur[0]), count[k] - 1), num(cur[1])];
+        });
+        s.rid = ID_RE.test(s.rid || '') ? s.rid : String(num(s.seed) || num(ctx && ctx.seed) || 1); // 現有玩家抽籤結果毋變
+        s.sv = num(s.sv);
+        return s;
+      }
     }
   ];
 
@@ -261,8 +294,12 @@
     var planted = {};
     plots.forEach(function (q) { if (!q.s) planted[q.k] = (planted[q.k] || 0) + 1; });
     // 解鎖贈送：每個解鎖紀錄送 1 粒該樹種个樹仁（同步後兩個觸發抽著同一種，就係多送一粒）
+    // 已解鎖＝uns ∪ unl 个值 ∪ 已種下去个樹種；贈送＝每個「明確解鎖」个樹種 1 粒（淨靠種著个毋送）
     var gifts = {}, unlocked = { common: 1 };
-    keysOf(s.unl).forEach(function (t) { gifts[s.unl[t]] = (gifts[s.unl[t]] || 0) + 1; unlocked[s.unl[t]] = 1; });
+    keysOf(s.uns).forEach(function (k) { gifts[k] = 1; unlocked[k] = 1; });
+    keysOf(s.unl).forEach(function (t) { gifts[s.unl[t]] = 1; unlocked[s.unl[t]] = 1; });
+    plots.forEach(function (q) { unlocked[q.k] = 1; });
+    delete gifts.common;
     var seeds = {}, kinds = {};
     [bought, gifts, planted].forEach(function (m) { Object.keys(m).forEach(function (k) { kinds[k] = 1; }); });
     Object.keys(kinds).forEach(function (k) { seeds[k] = Math.max(0, (bought[k] || 0) + (gifts[k] || 0) - (planted[k] || 0)); });
@@ -293,14 +330,14 @@
     return CAT.TRIGGERS.filter(function (t) { return !s.unl[t.id] && triggerMet(t, d); }).map(function (t) { return t.id; });
   }
   // 從「還無解鎖、且本月抽得著」个樹種裡，依級別權重抽一種；無可抽回傳 ''
-  function drawSpecies(seed, trigId, unlockedIds, month) {
+  function drawSpecies(key, trigId, unlockedIds, month) { // key：帳本代號 rid（舊測試可傳數字種子）
     var cands = Object.keys(CAT.SPECIES).sort().filter(function (id) {
       return unlockedIds.indexOf(id) < 0 && CAT.inSeason(CAT.SPECIES[id], month);
     });
     if (!cands.length) return '';
     var total = 0;
     cands.forEach(function (id) { total += CAT.TIERS[CAT.SPECIES[id].tier].weight; });
-    var r = hash32(num(seed) + ':' + trigId) / 4294967296 * total;
+    var r = hash32(String(key) + ':' + trigId) / 4294967296 * total;
     for (var i = 0; i < cands.length; i++) {
       r -= CAT.TIERS[CAT.SPECIES[cands[i]].tier].weight;
       if (r < 0) return cands[i];
@@ -314,10 +351,12 @@
     var unlocked = derive(s).unlocked.slice();
     pend.forEach(function (tid) {
       if (keysOf(s.unl).length >= MAX_KEYS) return;
-      var sp = drawSpecies(s.seed, tid, unlocked, month);
+      var sp = drawSpecies(s.rid || String(num(s.seed)), tid, unlocked, month);
       if (!sp) return; // 本月無可抽（例如淨剩限定樹）：留等，之後再抽
       s.unl[tid] = sp;
+      var dd = DAY_RE.test(day || '') ? day : '1970-01-01';
       if (DAY_RE.test(day || '')) s.unlD[tid] = day;
+      if (!s.uns[sp] || dd < s.uns[sp]) s.uns[sp] = dd;
       unlocked.push(sp);
       out.push({ trigger: tid, species: sp });
     });
@@ -355,7 +394,11 @@
     var s = emptyState('');
     s.ep = a.ep;
     s.since = a.since > b.since ? a.since : b.since;
-    s.seed = a.seed && b.seed ? Math.min(a.seed, b.seed) : (a.seed || b.seed); // 兩台个種子無共樣就取較小个，收斂到同一座山
+    // 地圖種子：sv（版本號）較大者勝出；一樣就取較小个，收斂到同一座山
+    s.sv = Math.max(a.sv || 0, b.sv || 0);
+    var sa = (a.sv || 0) === s.sv ? a.seed : 0, sb = (b.sv || 0) === s.sv ? b.seed : 0;
+    s.seed = sa && sb ? Math.min(sa, sb) : (sa || sb || a.seed || b.seed);
+    s.rid = a.rid && b.rid ? (a.rid < b.rid ? a.rid : b.rid) : (a.rid || b.rid || ''); // 帳本代號：取字典序較小者
     s.earned = {};
     [a.earned, b.earned].forEach(function (m) { keysOf(m).forEach(function (d) { s.earned[d] = Math.max(s.earned[d] || 0, m[d]); }); });
     s.audio = maxMap2(a.audio, b.audio);
@@ -388,6 +431,10 @@
     s.unl = {}; s.unlD = {};
     [a.unl, b.unl].forEach(function (m) {
       keysOf(m).forEach(function (t) { if (!s.unl[t] || m[t] < s.unl[t]) s.unl[t] = m[t]; }); // 同一觸發兩邊無共樣，取字母序較小者
+    });
+    s.uns = {};
+    [a.uns, b.uns].forEach(function (m) {
+      keysOf(m).forEach(function (k) { if (!s.uns[k] || m[k] < s.uns[k]) s.uns[k] = m[k]; }); // 聯集；同一樹種取較早日期
     });
     [a.unlD, b.unlD].forEach(function (m) {
       keysOf(m).forEach(function (t) { if (!s.unlD[t] || m[t] < s.unlD[t]) s.unlD[t] = m[t]; }); // 取較早个日期

@@ -24,6 +24,7 @@ on:
       - 'tests/cloudflare_d1_sync_test.js'
       - 'tests/garden_data_test.js'
       - 'tests/garden_v4_test.js'
+      - 'tests/garden_v5_test.js'
       - 'tests/garden_sync_test.js'
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
@@ -81,6 +82,7 @@ on:
       - 'tests/cloudflare_d1_sync_test.js'
       - 'tests/garden_data_test.js'
       - 'tests/garden_v4_test.js'
+      - 'tests/garden_v5_test.js'
       - 'tests/garden_sync_test.js'
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
@@ -148,6 +150,7 @@ jobs:
         run: |
           node tests/garden_data_test.js
           node tests/garden_v4_test.js
+          node tests/garden_v5_test.js
           node tests/garden_sync_test.js
           node tests/garden_3d_test.js
           node tests/garden_sound_test.js

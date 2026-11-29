@@ -189,7 +189,7 @@ function makeDevice(label) {
   {
     const row = () => JSON.parse([...db.rows.values()][0].data);
     const before = row().garden;
-    assert.ok(before && before.v === 4);
+    assert.ok(before && before.v === 5);
     const cur = await readJson(await call(server.onRequestGet, { db, key: KEY }));
     const r = await call(server.onRequestPost, { db, key: KEY, body: { data: { familiarity: { x: [1, 1] } }, base_updated_at: cur.updated_at } });
     assert.strictEqual(r.status, 200);
@@ -231,7 +231,7 @@ function makeDevice(label) {
     const backups = [...store.keys()].filter((k) => k.indexOf('hakfaGardenBackup-v1-') === 0);
     assert.strictEqual(backups.length, 1, '升級前原始資料有備份');
     assert.strictEqual(JSON.parse(store.get(backups[0])).bank, 12);
-    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 4);
+    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 5);
     console.log('  ✅ 7. v1→v2 升級（等值、備份原始資料）PASS');
   }
 
@@ -248,7 +248,7 @@ function makeDevice(label) {
     assert.strictEqual(backups.length, 1, '升級前 v3 原始資料有備份');
     assert.deepStrictEqual(JSON.parse(store.get(backups[0])), v3, '備份就係原始 v3');
     const led = JSON.parse(store.get('hakfaGarden'));
-    assert.strictEqual(led.v, 4);
+    assert.strictEqual(led.v, 5);
     assert.strictEqual(led.plots.a.t, 0);
     assert.ok(led.unl.plant4, '已種 4 塊地：回溯解鎖');
     const st = D.G().getState();
@@ -256,6 +256,42 @@ function makeDevice(label) {
     assert.deepStrictEqual(st.plots.map((p) => p.n), [4, 0, 0, 0]);
     assert.strictEqual(st.seeds[led.unl.plant4], 1, '解鎖送 1 粒樹仁');
     console.log('  ✅ 7b. v3→v4 升級（備份、t:0、回溯解鎖）PASS');
+  }
+
+  // ===== 7c. 先同步、再解鎖：有同步金鑰時，第一次同步結束（或 8 秒逾時）才判斷解鎖；無金鑰就馬上判斷 =====
+  {
+    const mkv4 = () => ({ v: 4, ep: 0, seed: 555, since: '2026-11-01', earned: { '2026-11-01': 50 }, audio: {}, spent: {}, buys: { common: { d1: [3, 0] } },
+      plots: { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000, t: 0 }, a: { k: 'common', o: 1, x: 2000, y: 2000, t: 0 }, b: { k: 'common', o: 2, x: 8000, y: 2000, t: 0 }, c: { k: 'common', o: 3, x: 2000, y: 8000, t: 0 } }, adj: {}, base: {}, harv: {}, unl: {}, unlD: {} });
+    const boot = (label, withKey) => {
+      const D = makeDevice(label), timers = [];
+      D.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+      D.store.clear();
+      D.store.set('hakfaGarden', JSON.stringify(mkv4()));
+      if (withKey) D.store.set('hakkaSyncKey', 'ABCDEFGH23456723ABCDEFGH234567AB');
+      for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+      return { D, timers, led: () => JSON.parse(D.store.get('hakfaGarden')) };
+    };
+    // 有金鑰：載入時先留等；同步結束（syncSettled）才抽
+    let t = boot('H1', true);
+    assert.strictEqual(Object.keys(t.led().unl).length, 0, '同步前毋判斷解鎖');
+    assert.ok(t.timers.some((x) => x.ms === 8000), '有 8 秒保險');
+    t.D.G().pour(); // 期間做別項操作（存檔）也毋會抽
+    assert.strictEqual(Object.keys(t.led().unl).length, 0, '期間存檔也毋抽');
+    t.D.G().syncSettled();
+    assert.ok(t.led().unl.plant4, '同步結束後補抽');
+    assert.ok(t.led().uns[t.led().unl.plant4], 'uns 也記著');
+    // 逾時：同步一直無結束，8 秒保險放行
+    t = boot('H2', true);
+    assert.strictEqual(Object.keys(t.led().unl).length, 0);
+    t.timers.find((x) => x.ms === 8000).fn();
+    assert.ok(t.led().unl.plant4, '逾時放行後補抽');
+    // 同步失敗（離線）一樣放行：cloud-sync 無論成敗都呼叫 syncSettled（見 cloud-sync.js 个 finally）
+    const cs = fs.readFileSync(path.join(root, 'js/cloud-sync.js'), 'utf8');
+    assert.ok(/finally\s*\{[^}]*syncSettled/.test(cs.slice(cs.indexOf('async function initCloudSync'))), 'initCloudSync 个 finally 呼叫 syncSettled');
+    // 無金鑰：馬上判斷
+    t = boot('H3', false);
+    assert.ok(t.led().unl.plant4, '無金鑰毋等');
+    console.log('  ✅ 7c. 先同步再解鎖（等、逾時放行、無金鑰免等）PASS');
   }
 
   // ===== 8. 本機測試覆寫：?sync-api= 只准官方網域，淨在 localhost／127.0.0.1 生效 =====
@@ -318,12 +354,20 @@ function makeDevice(label) {
     const ns = F.G().dev.rerollMap();
     const la = F.G().getLedger(), stAfter = F.G().getState();
     assert.ok(ns !== seedBefore && la.seed === ns, '換新種子');
-    assert.ok(la.ep > lb.ep, '用新紀元');
+    assert.strictEqual(la.ep, lb.ep, 'v5：重生地圖毋開新紀元');
+    assert.strictEqual(la.sv, (lb.sv | 0) + 1, '地圖種子版本號加一');
+    assert.strictEqual(la.rid, lb.rid, '帳本代號毋變');
     assert.strictEqual(stAfter.bank, stBefore.bank, '水缸照舊');
     assert.deepStrictEqual(stAfter.plots.map((p) => [p.id, p.n]), stBefore.plots.map((p) => [p.id, p.n]), '樹照舊');
     assert.strictEqual(stAfter.seeds.common, stBefore.seeds.common, '種子照舊');
+    const hPour = H.G().pour() && H.G().pour(); // H 還無同步，自己先淋兩滴
+    assert.ok(hPour, 'H 有淋著水');
+    const hSpent = H.G().getState().plots.reduce((t, p) => t + p.n, 0);
     await F.syncToCloud(); await H.syncFromCloud();
     assert.strictEqual(H.G().getLedger().seed, ns, '另一台同步後跟著新種子（毋會被較小个舊種子贏回去）');
+    assert.strictEqual(H.G().getState().plots.reduce((t, p) => t + p.n, 0), hSpent, 'H 未同步个淋水進度毋會被重生地圖蓋掉');
+    await F.syncFromCloud();
+    assert.strictEqual(F.G().getState().plots.reduce((t, p) => t + p.n, 0), hSpent, 'F 也收著 H 个淋水');
     assert.strictEqual(H.G().getState().plots.length, stAfter.plots.length);
     console.log('  ✅ 10. 重生地圖（新種子、紀元、樹水缸種子照舊、另一台跟上）PASS');
   }
