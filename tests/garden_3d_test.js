@@ -136,3 +136,24 @@ console.log('  ✅ 旋轉換邊（被擋著个樹轉得出來）PASS');
 }
 
 console.log('✅ garden_3d_test 全部通過');
+
+// 拖曳轉向：抓著世界拖。實測投影——向右拖（dx>0）後，指標底下个近景地面（畫面下半部）要往右走；往左拖要往左走
+{
+  const W = 800, H = 500, seed = 1, base = { yaw: 0.35, pitch: 0.5, dist: 780, tx: 0, ty: 0, w: W, h: H, seed };
+  const camAt = (yaw) => G3.camera(Object.assign({}, base, { yaw }));
+  const c0 = camAt(base.yaw);
+  for (const [px, py] of [[W / 2, H * 0.8], [W * 0.3, H * 0.75], [W * 0.7, H * 0.9]]) { // 畫面下半部、指標會碰著个位置
+    const hit = G3.groundHit(c0, seed, px, py, 5000);
+    assert.ok(hit, '下半部看得著地面');
+    const p0 = G3.project(c0, hit.x, hit.y, G3.heightAt(seed, hit.x, hit.y));
+    for (const dx of [60, -60]) {
+      const c1 = camAt(base.yaw + G3.dragYaw(dx)), p1 = G3.project(c1, hit.x, hit.y, G3.heightAt(seed, hit.x, hit.y));
+      assert.ok((p1.x - p0.x) * dx > 0, `拖 ${dx}px：指標底下地面 x ${p0.x.toFixed(1)}→${p1.x.toFixed(1)} 愛同方向`);
+    }
+  }
+  // 兩指轉動个慣例：手指（螢幕上）順時針轉＝世界順時針轉。俯視（pitch 接近垂直）右邊个點往下走＝順時針；v3.rotate(-dAng) 个 dyaw 為負
+  const top = (yaw) => G3.camera({ yaw, pitch: 1.38, dist: 780, tx: 0, ty: 0, w: W, h: H, seed }), t0 = top(0.35), tr = { x: t0.r.x * 150, y: t0.r.y * 150 };
+  const z = G3.heightAt(seed, tr.x, tr.y), q0 = G3.project(t0, tr.x, tr.y, z), q1 = G3.project(top(0.35 - 0.1), tr.x, tr.y, z);
+  assert.ok(q1.y > q0.y, '順時針手勢（dyaw<0）：畫面右邊个點往下走');
+  console.log('  ✅ 拖曳轉向（抓著世界、實測投影）PASS');
+}

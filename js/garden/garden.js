@@ -105,7 +105,7 @@
   function rebuild() {
     var d = GD.derive(G), t = todayStr();
     // n＝有效淋水量（已扣掉收成退回个滴數；沒收成過就等於累積淋水量），畫面个階段摎「已淋幾滴」都用它
-    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y }; });
+    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y, t: q.t || 0 }; });
     var sel = 0;
     for (var i = 0; i < plots.length; i++) if (plots[i].id === local.sel) sel = i;
     state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, harvTotal: d.harvTotal };
@@ -155,6 +155,17 @@
     return GD.stageOfP(CAT.species(kind || 'common'), poured);
   }
 
+  // 選著个地塊个說明：「選著第 3 塊地・柿樹・11/29 種・第 1 日」；t＝0（早期種下）就無日數。日期用本地時間，種下該日算第 1 日
+  function plantInfo(q) {
+    if (!q || !q.t) return '早期種下';
+    var d = new Date(q.t), n = new Date();
+    var days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000) + 1;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' 種・第 ' + Math.max(1, days) + ' 日';
+  }
+  function selInfo() {
+    var q = selPlot();
+    return '選著第 ' + (state.sel + 1) + ' 塊地・' + (q ? CAT.species(q.k).name : '') + '・' + plantInfo(q);
+  }
   function selPlot() { return state.plots[state.sel] || state.plots[0]; }
   function totalPoured() { return state.plots.reduce(function (a, q) { return a + q.n; }, 0); }
 
@@ -723,7 +734,8 @@
         var on = it.i === state.sel;
         out += '<g transform="' + it.tf + '">' +
           (on && state.plots.length > 1 ? '<ellipse cx="100" cy="210" rx="56" ry="10" fill="none" stroke="var(--hg-water)" stroke-width="4"/>' : '') +
-          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod, it.q.k) + '</g></g>';
+          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod, it.q.k) + '</g></g>' +
+          (on ? '<text class="hg-label" x="' + it.sx.toFixed(1) + '" y="' + Math.max(14, it.gy - 215 * it.sc - 4).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--hg-pane-text)" stroke="var(--hg-pane-bg)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' + esc(CAT.species(it.q.k).name) + '</text>' : '');
       });
       return out;
     }
@@ -793,7 +805,7 @@
       if (c.length > 1 && lastPick && Math.hypot(cx - lastPick.cx, cy - lastPick.cy) < 10 && lastPick.n === c.length) idx = (lastPick.idx + 1) % c.length; // 同一位再點：換下一欉
       lastPick = { cx: cx, cy: cy, idx: idx, n: c.length };
       selectPlot(c[idx].i);
-      msg = '選著第 ' + (state.sel + 1) + ' 塊地' + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
+      msg = selInfo() + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
       return true;
     }
     function updateGhost(svg, cx, cy) {
@@ -832,6 +844,7 @@
         seed: function () { return G.seed || 1; },
         plots: function () { return state.plots.map(function (q) { return { id: q.id, x: q.x === undefined ? 5000 : q.x, y: q.y === undefined ? 5000 : q.y, stage: stageIndex(q.n, q.k), kind: q.k }; }); },
         sel: function () { return (selPlot() || {}).id; },
+        label: function (id) { var q = state.plots.filter(function (z) { return z.id === id; })[0]; return q ? CAT.species(q.k).name : ''; },
         theme: function () { return isDark() ? THEME3.dark : THEME3.light; },
         now: function () { return window.__hakfaGardenNow ? new Date(window.__hakfaGardenNow) : new Date(); }, // 測試可指定時間；平常用當地時間
         sprite: function (st, lod, kind) { return spriteFor(st, lod, card, null, kind); },
@@ -970,13 +983,13 @@
       } else if (b.getAttribute('data-hg') === 'prev' || b.getAttribute('data-hg') === 'next') {
         var step = b.getAttribute('data-hg') === 'next' ? 1 : -1, np = state.plots.length;
         selectPlot(((state.sel + step) % np + np) % np);
-        msg = '選著第 ' + (state.sel + 1) + ' 塊地';
+        msg = selInfo();
         draw(false);
         if (use3d) focusSel();
       } else if (b.getAttribute('data-hg') === 'sel') {
         if (justDragged || placing) return; // 拖曳放手、或種植模式中，毋當作選樹
         selectPlot(parseInt(b.getAttribute('data-i'), 10) || 0);
-        msg = '選著第 ' + (state.sel + 1) + ' 塊地';
+        msg = selInfo();
         draw(false);
       } else if (b.getAttribute('data-hg') === 'buy') {
         var bk = b.getAttribute('data-k');
@@ -1029,7 +1042,7 @@
       if (c.length > 1 && lastPick3 && Math.hypot(ev.clientX - lastPick3.x, ev.clientY - lastPick3.y) < 10 && lastPick3.n === c.length) idx = (lastPick3.idx + 1) % c.length;
       lastPick3 = { x: ev.clientX, y: ev.clientY, idx: idx, n: c.length };
       selectPlot(c[idx].index);
-      msg = '選著第 ' + (state.sel + 1) + ' 塊地' + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
+      msg = selInfo() + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
       return true;
     }
     el.onpointerdown = function (ev) {
@@ -1077,7 +1090,7 @@
           if (!drag.captured) { drag.captured = true; try { host.setPointerCapture(ev.pointerId); } catch (e) { /* 無法捕捉就算 */ } } // 拖出畫面、在外背放手也收得著，毋會卡住
           var dx = ev.clientX - drag.lx, dy = ev.clientY - drag.ly;
           if (drag.pan) v3.pan(dx, dy); // 右鍵／中鍵／Shift＋拖曳：平移
-          else v3.rotate(-dx * 0.008, ev.pointerType === 'touch' ? 0 : dy * 0.006);
+          else v3.rotate(GD3.dragYaw(dx), ev.pointerType === 'touch' ? 0 : dy * 0.006); // 抓著世界拖：向右拖，近景地面向右走
           if (v3 && placing) v3.setGhost(null);
         } else if (drag.moved && !three && view.z > 1) { // 放大後才做得平移；開始拖曳正捕捉指標，拖出畫面也繼續跟
           if (!drag.captured) { drag.captured = true; try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* 無法捕捉就算 */ } }
@@ -1132,7 +1145,12 @@
         var host = ev.target.closest && ev.target.closest('canvas.hg-ov, svg.hg-svg');
         if (!host) return;
         ev.preventDefault();
-        if (is3(host)) { if (v3) v3.zoom(Math.exp(ev.deltaY * 0.0012)); }
+        if (is3(host)) {
+          if (!v3) return;
+          // 觸控板兩指橫掃：內容跟著手指（deltaX 正＝內容往左＝等於向左拖）；ctrl＋滾輪（含觸控板捏合）、直向滾輪照舊縮放
+          if (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) v3.rotate(GD3.dragYaw(-ev.deltaX), 0);
+          else v3.zoom(Math.exp(ev.deltaY * 0.0012));
+        }
         else zoomAt(host, ev.clientX, ev.clientY, view.z * Math.pow(1.0018, -ev.deltaY));
       }, { passive: false });
     }

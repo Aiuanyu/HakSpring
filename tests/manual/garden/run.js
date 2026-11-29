@@ -3,7 +3,7 @@
 // 係 headless 模擬事件測毋出來个互動問題（指標捕捉、拖曳卡住、觸控捲動…）个保險。用法見 README.md。
 //
 //   node tests/manual/garden/run.js <情境> [--scheme light|dark] [--hour 0-23] [--out 目錄]
-//   情境：select | focus | gestures | pour | mobile | audio | species | harvest | toast | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
+//   情境：select | focus | gestures | pour | mobile | audio | species | harvest | toast | rotate | label（截圖） | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
 //
 // 需要 Node 22（內建 WebSocket、fetch）。Chrome 路徑可用環境變數 CHROME 指定。
 const { spawn } = require('child_process');
@@ -294,6 +294,41 @@ const SCENARIOS = {
     R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
   },
 
+  // 拖曳轉向：抓著世界拖，向右拖，畫面下半部（近景）个樹跟著向右走；觸控板橫掃（deltaX）轉動；直向滾輪仍然縮放
+  async rotate(c, R) {
+    await c.open('?preset=default');
+    const cv = await c.center('canvas.hg-ov'), rb = await c.center('[data-hg=view-reset]'); await c.click(rb.x, rb.y);
+    const cs = (await c.centers()).filter((p) => p && visible(cv, p)).sort((a, b) => b.y - a.y), near = cs[0];
+    R.expect(near && near.y > cv.t + cv.h * 0.5, '有一棵在畫面下半部（近景）');
+    await c.drag(cv.l + cv.w * 0.5, cv.t + cv.h * 0.3, 140, 0);
+    const after = (await c.centers()).find((p) => p && p.id === near.id);
+    R.expect(after && after.x > near.x + 3, `向右拖：近景樹往右走（${near.x | 0}→${after && after.x | 0}）`);
+    const before2 = after;
+    await c.drag(cv.l + cv.w * 0.5, cv.t + cv.h * 0.3, -140, 0);
+    const back = (await c.centers()).find((p) => p && p.id === near.id);
+    R.expect(back && back.x < before2.x - 3, '向左拖：近景樹往左走');
+    const y0 = (await c.cam()).yaw, d0 = (await c.cam()).dist;
+    await c.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cv.l + cv.w / 2, y: cv.t + cv.h / 2, deltaX: 120, deltaY: 4 }); await sleep(250);
+    const y1 = (await c.cam()).yaw;
+    R.expect(y1 < y0 - 0.05 && Math.abs((await c.cam()).dist - d0) < 1, `觸控板橫掃 deltaX＞0 ＝內容往左（等於向左拖），轉動、毋縮放（yaw ${r2(y0)}→${r2(y1)}）`);
+    await c.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cv.l + cv.w / 2, y: cv.t + cv.h / 2, deltaX: 0, deltaY: 200 }); await sleep(250);
+    R.expect((await c.cam()).dist > d0 + 5, '直向滾輪照舊縮放');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // 選著个樹：樹種名標籤（淺色、暗色截圖）摎說明列（地塊、樹種、種植日、第幾日）
+  async label(c, R) {
+    for (const sch of ['light', 'dark']) {
+      await c.open('?preset=g1a', { scheme: sch });
+      const info = await c.ev('document.querySelector(".hg-msg").textContent');
+      const nb = await c.center('[data-hg=prev]'); await c.click(nb.x, nb.y, 900);
+      const info2 = await c.ev('document.querySelector(".hg-msg").textContent');
+      R.expect(/選著第 \d+ 塊地・.+・(早期種下|\d+\/\d+ 種・第 \d+ 日)/.test(info2), `說明列（${sch}）：${info2}`);
+      R.data[sch] = await c.shot(`${sch}-selected-label`);
+    }
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
   // G1a 截圖：淺色、暗色、窄螢幕（deviceScaleFactor 1），另加 4 種新樹 6 階段總覽
   async g1a(c, R) {
     for (const sch of ['light', 'dark']) {
@@ -336,7 +371,7 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio', 'species', 'harvest', 'toast'] : [scenario];
+  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio', 'species', 'harvest', 'toast', 'rotate'] : [scenario];
   let allPass = true;
   console.log('輸出目錄：' + outDir);
   for (const n of names) {

@@ -146,6 +146,9 @@
     var fpx = (c.h / 2) / Math.tan(FOV / 2);
     return { pos: pos, f: f, r: r, u: u, fpx: fpx, w: c.w, h: c.h, tz: tz };
   }
+  // 拖曳換成水平轉角：抓著世界拖。向右拖，指標底下个（近景）地面跟著向右走（用投影實測過，見 tests/garden_3d_test.js）
+  var DRAG_YAW_PER_PX = 0.008;
+  function dragYaw(dx) { return dx * DRAG_YAW_PER_PX; }
   function project(cam, x, y, z) { // 世界點 → 螢幕；zc＝景深（愈大愈遠）
     var vx = x - cam.pos.x, vy = y - cam.pos.y, vz = z - cam.pos.z;
     var zc = vx * cam.f.x + vy * cam.f.y + vz * cam.f.z;
@@ -179,7 +182,7 @@
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function rgb(c) { return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; }
 
-  // opts: { base, overlay（兩張 canvas）, seed(): 數字, plots(): [{id,x,y,n,stage,kind}], sel(): 目前選著个 id,
+  // opts: { base, overlay（兩張 canvas）, seed(): 數字, plots(): [{id,x,y,n,stage,kind}], label(id): 選著个樹旁邊个文字（無傳就毋畫）, sel(): 目前選著个 id,
   //         theme(): { dark, skyTop, skyBot, grass, grassHi, hill, rock, water, sun, fog }（皆 [r,g,b]）,
   //         sprite(stage, lod): Image|null, onSprite: 貼圖載入好後愛重繪 }
   function create(opts) {
@@ -518,6 +521,23 @@
           ring(lastCam, ghost.wx, ghost.wy, 34, ghost.ok ? rgb(th.ring) : '#c62828', !ghost.ok, 3.5);
         }
       }
+      // 選著个樹旁邊：樹種名標籤（隨 overlay 重畫，毋做動畫；淺色、暗色各有底色摎字色）
+      if (opts.label) plots.forEach(function (q) {
+        if (q.id !== selId) return;
+        var txt = opts.label(q.id), w2 = plotToWorld(q.x, q.y), p2 = txt && project(lastCam, w2.x, w2.y, hf(w2.x, w2.y) + 1.2);
+        if (!p2) return;
+        octx.save();
+        octx.font = '600 13px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+        var tw = octx.measureText(txt).width + 16, lx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, p2.x)), ly = Math.max(16, p2.y - TREE_H * p2.k - 12);
+        octx.fillStyle = th.dark ? 'rgba(30,41,59,.9)' : 'rgba(255,255,255,.9)';
+        octx.strokeStyle = th.dark ? 'rgba(224,224,224,.5)' : 'rgba(30,41,59,.35)'; octx.lineWidth = 1;
+        octx.beginPath();
+        if (octx.roundRect) octx.roundRect(lx - tw / 2, ly - 11, tw, 22, 11); else octx.rect(lx - tw / 2, ly - 11, tw, 22);
+        octx.fill(); octx.stroke();
+        octx.fillStyle = th.dark ? '#e0e0e0' : '#1e293b';
+        octx.fillText(txt, lx, ly + 0.5);
+        octx.restore();
+      });
       drawFx();
     }
     function schedule(coarse) {
@@ -614,6 +634,6 @@
     VALLEY: VALLEY, TREE_H: TREE_H, FOV: FOV,
     heightAt: heightAt, heightWithPads: heightWithPads, isWater: isWater, sunState: sunState, shadowParams: shadowParams, teaPatch: teaPatch, terraceBand: terraceBand, decorAt: decorAt, streamD: streamD, valleyMask: valleyMask,
     plotToWorld: plotToWorld, worldToPlot: worldToPlot,
-    camera: camera, project: project, groundHit: groundHit, create: create
+    camera: camera, project: project, dragYaw: dragYaw, DRAG_YAW_PER_PX: DRAG_YAW_PER_PX, groundHit: groundHit, create: create
   };
 });
