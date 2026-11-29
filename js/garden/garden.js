@@ -451,7 +451,7 @@
 
   // ---- 類 3D 地形（js/garden/garden-3d.js）：模式、貼圖、色票 ----
   var GD3 = window.hakfaGarden3D;
-  var allViews = [];        // 所有還活著个 3D 渲染器（面板、戰績頁各一個；每次重畫會重建，鏡頭狀態共用 saved3）
+  var allViews = [];        // 所有還活著个 3D 渲染器（面板；每次重畫會重建，鏡頭狀態共用 saved3）
   var saved3 = null;        // 鏡頭 { yaw, pitch, dist, tx, ty }：淨在本機、毋同步、毋存
   var spriteCache = {}, spriteLoading = {}, spriteWaiters = [];
   function mode3d() {
