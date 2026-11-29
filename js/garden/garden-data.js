@@ -20,14 +20,15 @@
 //   buys   { 種類: { 裝置: [買幾粒, 花幾滴] } }    合併：同格逐項取大
 //   plots  { 地塊id: { k: 樹種（見 garden-catalog.js，common＝相思樹）, o: 排序, s: 1 起始地, x, y: 位置（0~10000，種下去時決定，之後毋變）, t: 種下時間（毫秒；0＝早期種下，v4 前種个） } }
 //          合併：聯集；同一塊地位置無共樣時取較小者；t 取非 0 个較小者
-//   harv   { 地塊id: { 裝置: [收成時間（毫秒）, …] } }   v4。每台裝置淨往後加；合併：同格取較長个陣列；每格上限 1000 筆
+//   harv   { 地塊id: { 輪次: 收成時間（毫秒） } }       v4。收成綁「第幾輪」（1 起算）；合併：聯集，同一輪取較早个時間（兩台收同一輪＝同一個鍵，淨算一次）；每塊地上限 1000 輪
 //   unl    { 觸發id: 樹種id }                           v4。解鎖紀錄（plant4／plant8…／ripe1／harv10／harv50／harv100）；合併：聯集，同一觸發兩邊無共樣取字母序較小者
 //   unlD   { 觸發id: YYYY-MM-DD }                       v4。解鎖日期；合併：取較早个
 //   adj    { 裝置: [加, 減] }                      開發／補償用調整，合併：逐項取大
 //   base   { 日期: [復習基準, 新詞基準] }          重設當日入帳時記下，合併：逐項取大
 //
-// v4 推算（全部由帳本算出，毋存）：一塊地个「有效收成次數」H＝min(各裝置收成筆數加總, 允許次數)，
+// v4 推算（全部由帳本算出，毋存）：一塊地个「有效收成次數」H＝harv 裡輪次 ≤ 允許次數个筆數；
 //   允許次數＝淋水量 P 未到打子門檻為 0，否則 floor((P − 打子門檻) / 一輪滴數) + 1；一輪滴數＝打子門檻 − 大樹門檻。
+//   淨有「目前這一輪（第 H+1 輪）」打子正准收，收个就係那一輪。
 //   成長階段用 P − H × 一輪滴數 算；打子時淋水停用，愛先收成。倉庫＝各地塊 H × 該樹種个物品。
 //   樹仁＝各種類購買數 ＋ 解鎖贈送（每個解鎖 1 粒）− 已種數。解鎖觸發由帳本推算，抽籤用 hash(地圖種子, 觸發id)，兩台裝置會抽著同一種。
 //   樹種、價錢、門檻、觸發等數字全部在 garden-catalog.js。
@@ -41,7 +42,7 @@
   if (!CAT) throw new Error('缺 garden-catalog.js（愛在 garden-data.js 前背載入）');
 
   var SCHEMA = 4;
-  var MAX_HARV = 1000; // 每格（地塊×裝置）收成紀錄上限
+  var MAX_HARV = 1000; // 每塊地收成輪次上限
   var STARTER = 'p0';
   var MAX_PLOTS = 30;
   var MAX_KEYS = 600; // 防壞資料：任何一層 key 个上限
@@ -117,9 +118,8 @@
     keysOf(raw.harv).forEach(function (p) {
       if (!ID_RE.test(p) || !isObj(raw.harv[p])) return;
       s.harv[p] = {};
-      keysOf(raw.harv[p]).forEach(function (dev) {
-        var a = raw.harv[p][dev];
-        if (ID_RE.test(dev) && Array.isArray(a)) s.harv[p][dev] = a.slice(0, MAX_HARV).map(num);
+      Object.keys(raw.harv[p]).forEach(function (r) {
+        if (/^[1-9]\d{0,5}$/.test(r) && Number(r) <= MAX_HARV && Object.keys(s.harv[p]).length < MAX_HARV) s.harv[p][r] = num(raw.harv[p][r]);
       });
     });
     keysOf(raw.unl).forEach(function (t) { if (ID_RE.test(t) && ID_RE.test(raw.unl[t] || '')) s.unl[t] = raw.unl[t]; });
@@ -230,16 +230,13 @@
     for (var i = 0; i < sp.stages.length; i++) if (p >= sp.stages[i]) idx = i;
     return idx;
   }
-  function harvCount(s, id) { // 各裝置收成筆數加總
-    var t = 0;
-    keysOf(s.harv && s.harv[id]).forEach(function (dev) { t += Array.isArray(s.harv[id][dev]) ? s.harv[id][dev].length : 0; });
-    return t;
-  }
-  // 一塊地个有效收成次數 H：筆數加總，但毋會超過「淋水量允許个次數」（兩台同時收同一輪，只算一次）
-  function effHarvests(sp, n, count) {
+  // 一塊地个有效收成次數 H：harv 裡輪次 ≤ 淋水量允許輪數个筆數（兩台收同一輪＝同一個鍵，淨算一次）
+  function effHarvests(sp, n, rounds) {
     var ripe = sp.stages[5], cyc = CAT.cycleOf(sp);
     var allowed = n < ripe ? 0 : Math.floor((n - ripe) / cyc) + 1;
-    return Math.min(count, allowed);
+    var h = 0;
+    Object.keys(rounds || {}).forEach(function (r) { if (Number(r) <= allowed) h++; });
+    return h;
   }
   function derive(s) {
     var earned = 0, adjPlus = 0, adjMinus = 0, pourTotal = 0, buyDrops = 0;
@@ -255,7 +252,7 @@
     var harvTotal = 0, ripeEver = false, warehouse = {};
     var plots = keysOf(s.plots).map(function (id) {
       var q = s.plots[id], n = spentByPlot[id] || 0, sp = CAT.species(q.k);
-      var h = effHarvests(sp, n, harvCount(s, id)), p = n - h * CAT.cycleOf(sp);
+      var h = effHarvests(sp, n, s.harv && s.harv[id]), p = n - h * CAT.cycleOf(sp);
       harvTotal += h;
       if (n >= sp.stages[5]) ripeEver = true;
       if (h > 0) warehouse[sp.item] = (warehouse[sp.item] || 0) + h;
@@ -353,12 +350,6 @@
     });
     return out;
   }
-  function longerArr(x, y) { // 收成紀錄：取較長个；一樣長就逐項取小（確定性，滿足交換／結合／冪等）
-    if (!x) return y.slice();
-    if (!y) return x.slice();
-    if (x.length !== y.length) return (x.length > y.length ? x : y).slice();
-    return x.map(function (v, i) { return Math.min(v, y[i]); });
-  }
   function merge(a, b) {
     if (a.ep !== b.ep) return JSON.parse(JSON.stringify(a.ep > b.ep ? a : b)); // 高紀元整包取代
     var s = emptyState('');
@@ -391,7 +382,7 @@
     [a.harv, b.harv].forEach(function (m) {
       keysOf(m).forEach(function (id) {
         s.harv[id] = s.harv[id] || {};
-        keysOf(m[id]).forEach(function (dev) { s.harv[id][dev] = longerArr(s.harv[id][dev], m[id][dev]); });
+        Object.keys(m[id]).forEach(function (r) { var cur = s.harv[id][r]; s.harv[id][r] = cur === undefined ? m[id][r] : Math.min(cur, m[id][r]); });
       });
     });
     s.unl = {}; s.unlD = {};
@@ -459,15 +450,16 @@
     s.plots[id] = { k: kind, o: num(o), x: p.x, y: p.y, t: num(now) };
     return true;
   }
-  // 收成：樹愛已打子（有效階段 5），記一筆時間（毫秒）；每格上限 MAX_HARV
-  function harvest(s, plotId, dev, now) {
-    if (!ID_RE.test(dev) || !s.plots[plotId]) return false;
+  // 收成：淨准「目前這一輪」打子才收，記一筆「輪次 → 時間（毫秒）」；收个就係那一輪（第 H+1 輪）
+  function harvest(s, plotId, now) {
+    if (!s.plots[plotId]) return false;
     var pl = derive(s).plots.filter(function (q) { return q.id === plotId; })[0];
     if (!pl || pl.stage < 5) return false;
+    var round = pl.h + 1;
+    if (round > MAX_HARV) return false;
     s.harv[plotId] = s.harv[plotId] || {};
-    var arr = s.harv[plotId][dev] = s.harv[plotId][dev] || [];
-    if (arr.length >= MAX_HARV) return false;
-    arr.push(num(now));
+    if (s.harv[plotId][round] !== undefined) return false;
+    s.harv[plotId][round] = num(now);
     return true;
   }
   function adjust(s, dev, plus, minus) {

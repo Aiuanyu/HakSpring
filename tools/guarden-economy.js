@@ -43,7 +43,7 @@ function simulate(q, seed) {
       // 打子矣先收
       const ripe = cand.filter((p) => p.stage >= 5)[0];
       if (ripe) {
-        G.harvest(s, ripe.id, dev, Date.parse(dayStr(day)));
+        G.harvest(s, ripe.id, Date.parse(dayStr(day)));
         res.harvests++;
         if (res.firstHarvestDay === null) res.firstHarvestDay = day + 1;
         if (ripe.k === 'persimmon' && res.persimmonHarvestDay === null) res.persimmonHarvestDay = day + 1;
@@ -61,7 +61,7 @@ function simulate(q, seed) {
     if (res.persimmonUnlockDay === null && d.unlocked.indexOf('persimmon') >= 0) res.persimmonUnlockDay = day + 1;
     // 收成已打子个（有水無水都收：收成毋花水）
     d.plots.filter((p) => p.stage >= 5).forEach((p) => {
-      G.harvest(s, p.id, dev, Date.parse(dayStr(day))); res.harvests++;
+      G.harvest(s, p.id, Date.parse(dayStr(day))); res.harvests++;
       if (res.firstHarvestDay === null) res.firstHarvestDay = day + 1;
       if (p.k === 'persimmon' && res.persimmonHarvestDay === null) res.persimmonHarvestDay = day + 1;
     });

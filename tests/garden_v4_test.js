@@ -38,31 +38,31 @@ G.setEarned(s, '2026-11-28', 100); G.buy(s, 'common', 10, 'A');
 assert.ok(G.plant(s, 'common', 'A_1', 1, 30, { x: 2000, y: 2000 }, 1764000000000));
 assert.strictEqual(s.plots.A_1.t, 1764000000000, '種下去記時間（毫秒）');
 assert.strictEqual(D(s).plots.filter((p) => p.id === 'A_1')[0].t, 1764000000000);
-let c = G.clean({ v: 4, plots: { x1: { k: 'common', o: 1, t: -5 }, x2: { k: 'common', o: 2, t: 'abc' } }, harv: { x1: { A: [3, 'z', -1, 5], 'bad dev': [1] }, '../e': { A: [1] } }, unl: { plant4: 'tung', 'bad id': 'tung', ripe1: '../x' }, unlD: { plant4: '2026-11-28', ripe1: 'not-a-date' } });
+let c = G.clean({ v: 4, plots: { x1: { k: 'common', o: 1, t: -5 }, x2: { k: 'common', o: 2, t: 'abc' } }, harv: { x1: { 1: 3, 2: 'z', 0: 9, '-1': 4, x: 5, '03': 7, 4: -5 } , '../e': { 1: 1 } }, unl: { plant4: 'tung', 'bad id': 'tung', ripe1: '../x' }, unlD: { plant4: '2026-11-28', ripe1: 'not-a-date' } });
 assert.strictEqual(c.plots.x1.t, 0); assert.strictEqual(c.plots.x2.t, 0);
-assert.deepStrictEqual(c.harv, { x1: { A: [3, 0, 0, 5] } });
+assert.deepStrictEqual(c.harv, { x1: { 1: 3, 2: 0, 4: 0 } });
 assert.deepStrictEqual(c.unl, { plant4: 'tung' });
 assert.deepStrictEqual(c.unlD, { plant4: '2026-11-28' });
-const big = G.clean({ plots: { x: { k: 'common', o: 1 } }, harv: { x: { A: new Array(1500).fill(7) } } });
-assert.strictEqual(big.harv.x.A.length, 1000, '每格上限 1000 筆');
+const big = G.clean({ plots: { x: { k: 'common', o: 1 } }, harv: (() => { const o = {}; for (let i = 1; i <= 1500; i++) o[i] = 7; return { x: o }; })() });
+assert.strictEqual(Object.keys(big.harv.x).length, 1000, '每塊地上限 1000 輪');
 console.log('  ✅ 2. 新欄位清洗、上限、種下時間 PASS');
 
 // 3. 收成：有效次數、階段、倉庫、淋水停用
 s = mk(2);
 water(s, 'q1', 'A', 21);
 assert.strictEqual(plotOf(s, 'q1').stage, 4, '21 滴：開花');
-assert.strictEqual(G.harvest(s, 'q1', 'A', 1000), false, '未打子毋可收');
+assert.strictEqual(G.harvest(s, 'q1', 1000), false, '未打子毋可收');
 water(s, 'q1', 'A', 1);
 assert.strictEqual(plotOf(s, 'q1').stage, 5, '22 滴：打子');
 assert.strictEqual(G.pour(s, 'q1', 'A'), false, '打子時淋水鈕停用，愛先收成');
-assert.ok(G.harvest(s, 'q1', 'A', 1700000000000));
+assert.ok(G.harvest(s, 'q1', 1700000000000));
 let p = plotOf(s, 'q1');
 assert.deepStrictEqual([p.h, p.p, p.stage, p.n], [1, 9, 3, 22], '收成後退回大樹（22−13＝9），累積淋水量毋變');
 assert.deepStrictEqual(D(s).warehouse, { pod: 1 });
 assert.strictEqual(D(s).harvTotal, 1);
 water(s, 'q1', 'A', 13);
 assert.strictEqual(plotOf(s, 'q1').stage, 5, '再一輪 13 滴又打子');
-assert.ok(G.harvest(s, 'q1', 'A', 1700000001000));
+assert.ok(G.harvest(s, 'q1', 1700000001000));
 assert.deepStrictEqual(D(s).warehouse, { pod: 2 });
 // 少見樹種：用自己个門檻、物品
 s = mk(2, 4242, ['persimmon']);
@@ -70,7 +70,7 @@ water(s, 'q1', 'A', 32);
 assert.strictEqual(plotOf(s, 'q1').stage, 4);
 water(s, 'q1', 'A', 1);
 assert.strictEqual(plotOf(s, 'q1').stage, 5);
-assert.ok(G.harvest(s, 'q1', 'A', 5));
+assert.ok(G.harvest(s, 'q1', 5));
 assert.deepStrictEqual(D(s).warehouse, { persimmon: 1 });
 assert.strictEqual(plotOf(s, 'q1').p, 33 - 19);
 // 毋認得个樹種也毋會爛
@@ -78,22 +78,37 @@ s = mk(2, 4242, ['future_tree']);
 assert.strictEqual(plotOf(s, 'q1').stage, 0);
 console.log('  ✅ 3. 收成（有效次數、階段退回、倉庫、淋水停用） PASS');
 
-// 4. 兩台裝置同時收成同一輪：只算一次；水再長一輪後才多一次
+// 4. 兩台裝置同時收成同一輪：同一個鍵，只算一次；之後毋會自動收下一輪
 s = mk(2);
 water(s, 'q1', 'A', 22);
 const A = clone(s), B = clone(s);
-assert.ok(G.harvest(A, 'q1', 'A', 100));
-assert.ok(G.harvest(B, 'q1', 'B', 200));
+assert.ok(G.harvest(A, 'q1', 100));
+assert.ok(G.harvest(B, 'q1', 200));
+assert.deepStrictEqual(A.harv.q1, { 1: 100 }); assert.deepStrictEqual(B.harv.q1, { 1: 200 });
 const AB = G.merge(A, B);
-assert.strictEqual(plotOf(AB, 'q1').h, 1, '兩台各收一次，只水夠長一輪，算一次');
+assert.deepStrictEqual(AB.harv.q1, { 1: 100 }, '同一輪取較早个時間');
+assert.strictEqual(plotOf(AB, 'q1').h, 1);
 assert.deepStrictEqual(D(AB).warehouse, { pod: 1 });
 assert.ok(G.equal(G.merge(A, B), G.merge(B, A)));
-// 各自收成不同輪：兩台都往後加，合併後都留
-const A2 = clone(A); water(A2, 'q1', 'A', 13); assert.ok(G.harvest(A2, 'q1', 'A', 300));
-const m = G.merge(A2, B);
-assert.strictEqual(m.harv.q1.A.length, 2); assert.strictEqual(m.harv.q1.B.length, 1);
-assert.strictEqual(plotOf(m, 'q1').h, 2);
-console.log('  ✅ 4. 兩台同時收成 PASS');
+// 合併後再淋一輪：樹照常打子，愛按收成才收，毋會自動收；收个係第 2 輪
+const AB2 = clone(AB);
+water(AB2, 'q1', 'A', 12);
+assert.strictEqual(plotOf(AB2, 'q1').stage, 4, '12 滴：開花，未打子');
+assert.strictEqual(plotOf(AB2, 'q1').h, 1);
+water(AB2, 'q1', 'A', 1);
+assert.strictEqual(plotOf(AB2, 'q1').stage, 5, '打子等人收，毋會自動收');
+assert.strictEqual(plotOf(AB2, 'q1').h, 1);
+assert.deepStrictEqual(D(AB2).warehouse, { pod: 1 });
+assert.ok(G.harvest(AB2, 'q1', 300));
+assert.deepStrictEqual(AB2.harv.q1, { 1: 100, 2: 300 });
+// 落後个裝置（淨知道第 1 輪）收第 1 輪，合併進較前个裝置，毋影響第 2 輪
+const stale = clone(s); assert.ok(G.harvest(stale, 'q1', 150));
+const mm = G.merge(AB2, stale);
+assert.deepStrictEqual(mm.harv.q1, { 1: 100, 2: 300 });
+assert.strictEqual(plotOf(mm, 'q1').h, 2);
+// 同一輪毋可重複收；未打子毋可收
+assert.strictEqual(G.harvest(AB2, 'q1', 400), false);
+console.log('  ✅ 4. 兩台同時收成（同一輪算一次、毋會自動收下一輪） PASS');
 
 // 5. 合併：新欄位个交換律、結合律、冪等（含隨機）
 let seedR = 12345;
@@ -102,7 +117,7 @@ function randState() {
   const x = G.emptyState('2026-11-01', 100 + rnd(3));
   const ids = ['q1', 'q2', 'q3'];
   ids.forEach((id) => { if (rnd(3)) x.plots[id] = { k: { q1: 'common', q2: 'tung', q3: 'luan' }[id], o: Number(id[1]), x: 1000 + rnd(3) * 1000, y: 1000, t: rnd(2) ? 0 : 1000 + rnd(5) }; });
-  ids.forEach((id) => { if (x.plots[id] && rnd(2)) { x.harv[id] = {}; ['A', 'B'].forEach((dev) => { if (rnd(2)) { const a = []; for (let i = rnd(4); i > 0; i--) a.push(100 * (rnd(3) + 1)); x.harv[id][dev] = a; } }); } });
+  ids.forEach((id) => { if (x.plots[id] && rnd(2)) { x.harv[id] = {}; for (let r = 1; r <= 3; r++) if (rnd(2)) x.harv[id][r] = 100 * (rnd(3) + 1); } });
   ['plant4', 'plant8', 'ripe1', 'harv10'].forEach((t) => { if (rnd(2)) { x.unl[t] = ['tung', 'camphor', 'luan', 'persimmon'][rnd(4)]; x.unlD[t] = '2026-11-' + (10 + rnd(15)); } });
   return x;
 }
@@ -115,7 +130,7 @@ for (let i = 0; i < 300; i++) {
 }
 console.log('  ✅ 5. 新欄位合併：交換律、結合律、冪等（300 組隨機） PASS');
 
-// 6. 合併細節：t 取非 0 較小者；unl 同觸發取字母序較小；unlD 取較早；同格取較長
+// 6. 合併細節：t 取非 0 較小者；unl 同觸發取字母序較小；unlD 取較早；同格取聯集
 let a = mk(2), b = mk(2);
 a.plots.q1.t = 0; b.plots.q1.t = 900;
 assert.strictEqual(G.merge(a, b).plots.q1.t, 900, '非 0 勝過 0');
@@ -125,8 +140,8 @@ a.unl.plant4 = 'tung'; b.unl.plant4 = 'camphor'; a.unlD.plant4 = '2026-11-20'; b
 assert.strictEqual(G.merge(a, b).unl.plant4, 'camphor');
 assert.strictEqual(G.merge(b, a).unl.plant4, 'camphor');
 assert.strictEqual(G.merge(a, b).unlD.plant4, '2026-11-12');
-a.harv.q1 = { A: [1, 2, 3] }; b.harv.q1 = { A: [1, 2] };
-assert.deepStrictEqual(G.merge(a, b).harv.q1.A, [1, 2, 3]);
+a.harv.q1 = { 1: 50, 2: 70 }; b.harv.q1 = { 1: 40, 3: 90 };
+assert.deepStrictEqual(G.merge(a, b).harv.q1, { 1: 40, 2: 70, 3: 90 }, '聯集；同一輪取較早');
 console.log('  ✅ 6. 合併細節 PASS');
 
 // 7. 解鎖觸發：由帳本推算
@@ -139,7 +154,7 @@ assert.deepStrictEqual(G.pendingTriggers(s), ['plant4', 'plant8']);
 s = mk(2);
 water(s, 'q1', 'A', 22);
 assert.deepStrictEqual(G.pendingTriggers(s), ['ripe1'], '第一棵打子');
-G.harvest(s, 'q1', 'A', 1);
+G.harvest(s, 'q1', 1);
 assert.deepStrictEqual(G.pendingTriggers(s), ['ripe1'], '收成後（退回大樹）仍然算打子過');
 console.log('  ✅ 7. 觸發條件（種棵數、打子、收成數） PASS');
 
@@ -247,7 +262,7 @@ s.unl.plant4 = 'tung';
 let dd = D(s);
 assert.strictEqual(dd.seeds.common, 4 - 1, '購買數−已種數（q2 係 common，q1 係 tung）');
 assert.strictEqual(dd.seeds.tung, 1 - 1, '解鎖贈送−已種數');
-water(s, 'q1', 'A', 22); G.harvest(s, 'q1', 'A', 1);
+water(s, 'q1', 'A', 22); G.harvest(s, 'q1', 1);
 assert.deepStrictEqual(D(s).warehouse, { tung_flower: 1 });
 console.log('  ✅ 12. 倉庫、樹仁數量 PASS');
 

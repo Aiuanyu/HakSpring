@@ -267,7 +267,7 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 3. **愛歸零抑係降階（減少）**：帳本做無到，用新紀元（`newEpoch`），高紀元會取代所有裝置个舊紀元資料；毋可偷偷做。
 4. **改版前先看測試**：`tests/garden_data_test.js`（升級、合併、紀元）摎 `tests/garden_sync_test.js`（兩台裝置、新版本保護、伺服器保留欄位）愛全過。
 5. 比本機認得个版本新个資料（`v` 較大）一律毋讀、毋改、毋推。
-6. **現行帳本 v4 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（每塊地每裝置个收成時間陣列，同格取較長，每格上限 1000）、`unl`／`unlD`（解鎖紀錄摎日期）。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+6. **現行帳本 v4 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（解鎖紀錄摎日期）。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
 7. **所有數字（樹種、級別、價錢、階段門檻、解鎖觸發、入帳比率）淨放 `js/garden/garden-catalog.js`**，毋在別位寫死；`garden-catalog.js` 愛在 `garden-data.js` 前背載入（`index.html`、`garden-poc.html`、測試、`tests/manual/garden/fixture.html`）。樹種／物品个客話名愛另外查證，毋好手打。改數值後重跑 `node tools/guarden-economy.js` 更新 `docs/guarden-economy.md`（`--check` 可檢查有無過時）。
 8. 新樹種、解鎖規則相關測試：`tests/garden_v4_test.js`（CI 有跑）。
 
