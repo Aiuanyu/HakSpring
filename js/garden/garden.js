@@ -555,7 +555,7 @@
       '.hg-yard svg{display:block;width:100%;height:auto;aspect-ratio:16/10;max-height:50vh}' +
       '.hg-yard{position:relative}.hg-yard svg{touch-action:none;cursor:grab}.hg-yard.hg-placing svg{cursor:crosshair}' +
       '@media (max-width:768px){.hg-yard svg{touch-action:pan-y}.hg-yard.hg-zoomed svg,.hg-yard.hg-placing svg{touch-action:none}}' +
-      '.hg-yard.hg-3d{aspect-ratio:16/10;max-height:52vh;background:var(--hg-sky-bot)}' +
+      '.hg-yard.hg-3d{width:100%;aspect-ratio:16/10;max-height:52vh;background:var(--hg-sky-bot)}' +
       '.hg-3d canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}' +
       '.hg-3d canvas:focus-visible{outline:3px solid var(--hg-water);outline-offset:-3px}.hg-3d canvas.hg-base{pointer-events:none}.hg-3d.hg-placing canvas.hg-ov{cursor:crosshair}' +
       '@media (max-width:768px){.hg-3d:not(.hg-placing) canvas.hg-ov{touch-action:pan-y}}' +
