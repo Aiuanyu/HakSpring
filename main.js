@@ -1194,9 +1194,9 @@ const PHONETIC_NOTE_NAMES = [
 const PHONETIC_NOTE_ALT = PHONETIC_NOTE_NAMES.join('|');
 // 已經包好【】个註記 → 轉做 label（split 帶捕獲群組）
 const PHONETIC_NOTE_BRACKETED_REGEX = new RegExp(`【(${PHONETIC_NOTE_ALT})】`, 'g');
-// 教典原始資料个註記無【】：出現在開頭抑係空白／逗號等分隔後背，且後背接標音（可有「2.」等編號）
+// 教典原始資料个註記無【】：出現在開頭抑係空白／逗號等分隔後背，且後背接標音（可有「2.」等編號，含帶調符拉丁字母）
 const PHONETIC_NOTE_RAW_REGEX = new RegExp(
-  `(^|[\\s\u3000，、；])(${PHONETIC_NOTE_ALT})(?=\\s*[0-9.]*\\s*[a-zA-Z])`,
+  `(^|[\\s\u3000，、；])(${PHONETIC_NOTE_ALT})(?=\\s*[0-9.]*\\s*[a-zA-Z\\u00C0-\\u024F\\u1E00-\\u1EFF])`,
   'g',
 );
 
