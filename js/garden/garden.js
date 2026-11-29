@@ -1148,7 +1148,7 @@
         if (is3(host)) {
           if (!v3) return;
           // 觸控板兩指橫掃：內容跟著手指（deltaX 正＝內容往左＝等於向左拖）；ctrl＋滾輪（含觸控板捏合）、直向滾輪照舊縮放
-          if (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) v3.rotate(GD3.dragYaw(-ev.deltaX), 0);
+          if (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) v3.rotate(GD3.dragYaw(-ev.deltaX * 0.5), 0);
           else v3.zoom(Math.exp(ev.deltaY * 0.0012));
         }
         else zoomAt(host, ev.clientX, ev.clientY, view.z * Math.pow(1.0018, -ev.deltaY));
