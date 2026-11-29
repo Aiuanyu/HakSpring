@@ -19,6 +19,7 @@ CHROME=/path/to/chrome node tests/manual/garden/run.js all   # 指定 Chrome 位
 | `gestures` | 右鍵／Shift 平移、雙擊移動、鍵盤、兩指捏合轉動俯仰 |
 | `pour` | 淋水動畫（疊層有畫）、長大到「開花」、按鈕字樣 |
 | `mobile` | 390×740 觸控：面板上下滑、關閉鈕釘住、橫向拖曳旋轉 |
+| `audio` | 學習事件層：完整播完 10 擺主表音檔得 1 滴；遊戲視窗內、提示音效不算 |
 | `shots` | 日夜、各時段截圖（供人眼看） |
 
 `fixture.html` 會先塞好存檔再載入真个 `js/garden/*.js`；網址參數 `?preset=default|pour|few`、`&dock=1`（模擬主站浮動面板）。

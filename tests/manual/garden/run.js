@@ -3,7 +3,7 @@
 // 係 headless 模擬事件測毋出來个互動問題（指標捕捉、拖曳卡住、觸控捲動…）个保險。用法見 README.md。
 //
 //   node tests/manual/garden/run.js <情境> [--scheme light|dark] [--hour 0-23] [--out 目錄]
-//   情境：select | focus | gestures | pour | mobile | shots | all
+//   情境：select | focus | gestures | pour | mobile | audio | shots | all
 //
 // 需要 Node 22（內建 WebSocket、fetch）。Chrome 路徑可用環境變數 CHROME 指定。
 const { spawn } = require('child_process');
@@ -194,6 +194,31 @@ const SCENARIOS = {
     R.expect(c.errors.length === 0, '無 JS 例外');
   },
 
+  // 音檔換水滴（學習事件層 js/guarden/learn-events.js）：完整播完 10 擺主表音檔得 1 滴；遊戲視窗內播放不得
+  async audio(c, R) {
+    await c.open('?preset=audio');
+    // 真个 <audio> 元素：play()（沒有來源會被拒絕，吞掉）後送 ended，模擬完整播完
+    const playEnd = (n, src) => c.ev(`(function(){for(var i=0;i<${n};i++){var a=new Audio();a.src=${JSON.stringify(src)};a.play().catch(function(){});a.dispatchEvent(new Event('ended'))}return true})()`);
+    // 預設存檔已花掉水滴，水缸會被壓到 0，所以看「今日入帳」（帳本 earned）而毋係水缸
+    const st = async () => JSON.parse(await c.ev('JSON.stringify((function(){var s=hakfaGarden.getState();return {bank:s.credited,audio:s.audio}})())'));
+    const s0 = await st();
+    await playEnd(9, 'audio/main.mp3');
+    const s9 = await st();
+    R.expect(s9.audio === s0.audio + 9 && s9.bank === s0.bank, '播完 9 擺：擺數 +9、尚未滿 10 擺，入帳毋變（' + JSON.stringify(s9) + '）');
+    await playEnd(1, 'audio/main.mp3');
+    const s10 = await st();
+    R.expect(s10.audio === s0.audio + 10 && s10.bank === s0.bank + 1, '第 10 擺：入帳 +1 滴（' + JSON.stringify(s10) + '）');
+    await c.ev('document.getElementById("gameModal").style.display="block"');
+    await playEnd(10, 'audio/main.mp3');
+    const sg = await st();
+    R.expect(sg.audio === s10.audio && sg.bank === s10.bank, '遊戲視窗內播完 10 擺：毋算（' + JSON.stringify(sg) + '）');
+    await c.ev('document.getElementById("gameModal").style.display="none"');
+    await playEnd(10, 'audio/endOfPlay.mp3');
+    const sp = await st();
+    R.expect(sp.audio === s10.audio && sp.bank === s10.bank, '提示音效 endOfPlay.mp3 毋算');
+    R.expect(c.errors.length === 0, '無 JS 例外');
+  },
+
   // 各時段、日夜截圖（供人眼看）
   async shots(c, R) {
     for (const h of (hour ? [hour] : ['8', '12', '17', '22'])) {
@@ -206,7 +231,7 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile'] : [scenario];
+  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio'] : [scenario];
   let allPass = true;
   console.log('輸出目錄：' + outDir);
   for (const n of names) {

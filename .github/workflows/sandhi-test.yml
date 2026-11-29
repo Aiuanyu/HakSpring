@@ -26,6 +26,8 @@ on:
       - 'tests/garden_sync_test.js'
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
+      - 'tests/guarden_learn_events_test.js'
+      - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
@@ -79,6 +81,8 @@ on:
       - 'tests/garden_sync_test.js'
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
+      - 'tests/guarden_learn_events_test.js'
+      - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
@@ -142,6 +146,7 @@ jobs:
           node tests/garden_sync_test.js
           node tests/garden_3d_test.js
           node tests/garden_sound_test.js
+          node tests/guarden_learn_events_test.js
       - name: Backup import tests
         run: node tests/backup_import_test.js
       - name: Sync survey tests

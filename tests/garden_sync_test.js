@@ -102,7 +102,7 @@ function makeDevice(label) {
     const resp = await handler({ request: new Request('https://x.test' + url, { method: init.method, headers: init.headers, body: init.body }), env: { DB: db } });
     return { status: resp.status, ok: resp.ok, json: () => resp.json() };
   };
-  for (const f of ['js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
+  for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
   }
   ctx.window.triggerCloudSync = () => {}; // 測試自己控制何時同步
@@ -223,7 +223,7 @@ function makeDevice(label) {
     const store = D.store;
     store.clear();
     store.set('hakfaGarden', JSON.stringify({ bank: 12, plots: [{ k: 'common', n: 5 }, { k: 'common', n: 2 }], sel: 1, seeds: { common: 1 } }));
-    for (const f of ['js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
     const st = D.G().getState();
     assert.strictEqual(st.bank, 12);
     assert.deepStrictEqual(st.plots.map((p) => p.n), [5, 2]);

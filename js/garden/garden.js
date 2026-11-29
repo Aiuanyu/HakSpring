@@ -1,12 +1,15 @@
 // 客源翠庭院：樹、水缸、樹仁（種子）。
 // 資料結構見 js/garden/garden-data.js（版本化、只增不減个帳本，跨裝置合併毋會互相蓋掉，改版有升級路徑摎備份）。
-// 本檔：把帳本接到畫面、答題摎音檔入帳、雲端同步介面（mergeIncoming／exportForSync）、開發者面板。
+// 本檔：把帳本接到畫面、答題摎音檔入帳（學習行為由 js/guarden/learn-events.js 通知，這裡訂閱）、雲端同步介面（mergeIncoming／exportForSync）、開發者面板。
+// 名稱：Guarden＝產品名；garden（庭院）係其中一個玩法，就係本檔；`hakfaGarden*` 係歷史鍵名，毋改名（會斷存檔摎同步）。
 // 水滴「推算」自既有个 hakkaDailyStats（唯讀）摎完整播完个音檔擺數；入帳無上限、淋水無日限；無肥料；幾日無來樹毋會枯。
 (function () {
   'use strict';
 
   var GD = window.hakfaGardenData;
   if (!GD) { console.warn('[garden] 缺 garden-data.js，庭院毋啟動'); return; }
+  var LE = window.guardenLearnEvents;
+  if (!LE) { console.warn('[garden] 缺 js/guarden/learn-events.js，庭院毋啟動'); return; }
 
   var KEY = 'hakfaGarden';            // 帳本（v2，會同步）
   var LOCAL_KEY = 'hakfaGardenLocal'; // 這台裝置个私人狀態：{ dev, sel, seq }（毋同步）
@@ -104,11 +107,8 @@
 
   // ---- 入帳：由學習統計、完整播完个音檔推算，淨增毋減 ----
   function statsCounts(day) {
-    try {
-      var all = JSON.parse(localStorage.getItem('hakkaDailyStats') || '{}');
-      var a = all[day] || [];
-      return [a[2] | 0, a[3] | 0];
-    } catch (e) { return [0, 0]; }
+    var c = LE.counts(day);
+    return [c.review, c.fresh];
   }
   function earnedForDay(day) {
     var c = statsCounts(day), b = G.base[day] || [0, 0];
@@ -961,12 +961,7 @@
   }
 
   // ---- 音檔播放計滴：任何 audio（主表、日日一詞；遊戲裡肚毋算）完整播完，每 AUDIO_PER_DROP 擺 1 滴 ----
-  var AUDIO_IGNORE_RE = /(^|\/)(endOfPlay|empty_category)\.mp3(\?|$)/; // 提示音效毋算
-  // 遊戲視窗開等時，播个音檔毋算（愛答題正有意義，毋係淨按音檔刷擺數）
-  function inGame() {
-    var gm = document.getElementById('gameModal');
-    return !!gm && window.getComputedStyle(gm).display !== 'none';
-  }
+  // 偵測（攔截 play、ended、提示音效摎遊戲視窗內毋算）已經搬去 js/guarden/learn-events.js，這裡訂閱 { type:'audio' }。
   function onAudioPlayed() {
     if (newerFlag || pending) return;
     sync(); // 先處理換日
@@ -981,28 +976,15 @@
       if (typeof window.showGardenDropHint === 'function') window.showGardenDropHint(gained);
     }
   }
-  // 包一層 HTMLMediaElement.prototype.play：淨有「完整播完」（ended 事件）正算 1 擺，像皮克敏走一步。
-  // 播一半就停、切走毋算；同一支音檔重複 play() 淨掛一個 ended 監聽，毋會一擺算兩擺。不設刷次數上限，愛刷个人隨佢去。
-  (function patchAudioPlay() {
-    if (typeof HTMLMediaElement === 'undefined' || HTMLMediaElement.prototype.__hakfaGardenPatched) return;
-    var orig = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      var src = this.currentSrc || this.src || '';
-      // 每擺 play 都重判：提示音效、遊戲視窗裡肚个音檔毋算
-      this.__hgCountable = !AUDIO_IGNORE_RE.test(src) && !inGame();
-      if (!this.__hgPending) {
-        this.__hgPending = true;
-        var el = this;
-        el.addEventListener('ended', function () {
-          el.__hgPending = false;
-          if (!el.__hgCountable) return;
-          try { onAudioPlayed(); } catch (e) { /* 計數失敗毋影響播放 */ }
-        }, { once: true });
-      }
-      return orig.apply(this, arguments);
-    };
-    HTMLMediaElement.prototype.__hakfaGardenPatched = true;
-  })();
+  var lastGained = 0; // 最近一次 stats 事件新增个滴數（供相容入口 onStatsChanged 回傳）
+  LE.subscribe(function (ev) {
+    if (ev.type === 'audio') onAudioPlayed();
+    else if (ev.type === 'stats') {
+      var gained = sync();
+      if (gained > 0 && dock.refresh) dock.refresh();
+      lastGained = gained;
+    }
+  });
 
   window.hakfaGarden = {
     mount: mount,
@@ -1023,11 +1005,11 @@
     mergeIncoming: mergeIncoming, // cloud-sync.js 合併用
     // 有愛同意个版本升級：使用者按同意後呼叫（升級前自動備份原始資料）
     approveMigration: function () { loadLedger(true); rebuild(); if (dock.refresh) dock.refresh(); },
-    // 答題後呼叫：入帳新水滴，有新增就回傳滴數，供畫面提示
+    // 相容入口（game-ui.js 答題後呼叫）：先通知學習事件層，再由它通知訂閱者；有新增就回傳滴數，供畫面提示
     onStatsChanged: function () {
-      var gained = sync();
-      if (gained > 0 && dock.refresh) dock.refresh();
-      return gained;
+      lastGained = 0;
+      LE.notifyStatsChanged();
+      return lastGained;
     }
   };
 
