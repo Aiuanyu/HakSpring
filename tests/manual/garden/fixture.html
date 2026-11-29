@@ -29,6 +29,7 @@
     plots = { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000, t: 0 }, tg: { k: 'tung', o: 1, x: 2300, y: 6400, t: t0 }, cp: { k: 'camphor', o: 2, x: 7600, y: 6200, t: t0 }, ps: { k: 'persimmon', o: 3, x: 5200, y: 8300, t: t0 }, cm: { k: 'common', o: 4, x: 3800, y: 2800, t: t0 } };
     spent = { p0: { d: 15 }, tg: { d: 22 }, cp: { d: 22 }, ps: { d: 33 }, cm: { d: 9 } };
     ledger = { v: 4, ep: 0, seed: 20261128, since: today, earned: {}, audio: {}, spent: spent, buys: { common: { d: [2, 0] }, persimmon: { d: [1, 0] } }, plots: plots, adj: {}, base: {}, harv: {}, unl: { plant4: 'tung', plant8: 'persimmon', ripe1: 'camphor' }, unlD: { plant4: today, plant8: today, ripe1: today } };
+    if (q.get('all') === '1') { plots.lu = { k: 'luan', o: 5, x: 7000, y: 3600, t: t0 }; spent.lu = { d: 33 }; plots.t2 = { k: 'tung', o: 6, x: 3000, y: 3200, t: t0 }; spent.t2 = { d: 15 }; } // all=1：四種新樹都種上，看全景
     ledger.earned[today] = 500;
   }
   if (!window.__keep) localStorage.setItem('hakfaGarden', JSON.stringify(ledger));

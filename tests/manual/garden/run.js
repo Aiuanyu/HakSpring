@@ -342,6 +342,8 @@ const SCENARIOS = {
       const tb = await c.center('[data-hg=tab][data-t=dex]'); await c.click(tb.x, tb.y, 400);
       await c.ev('window.scrollTo(0, document.body.scrollHeight)'); await sleep(200);
       R.data[sch + '-dex'] = await c.shot(`${sch}-3-dex`);
+      await c.open('?preset=g1a&all=1', { scheme: sch });
+      R.data[sch + '-yard-all'] = await c.shot(`${sch}-5-yard-all-species`);
       await c.open('?preset=g1a', { scheme: sch, size: [1180, 520] });
       await c.ev(`(function(){document.getElementById('g').style.display='none';var d=document.createElement('div');d.className='hg-card';d.style.cssText='background:var(--hg-pane-bg);color:var(--hg-pane-text);padding:6px;border-radius:0';
         var h='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px">';
