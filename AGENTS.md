@@ -267,12 +267,15 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 3. **愛歸零抑係降階（減少）**：帳本做無到，用新紀元（`newEpoch`），高紀元會取代所有裝置个舊紀元資料；毋可偷偷做。
 4. **改版前先看測試**：`tests/garden_data_test.js`（升級、合併、紀元）摎 `tests/garden_sync_test.js`（兩台裝置、新版本保護、伺服器保留欄位）愛全過。
 5. 比本機認得个版本新个資料（`v` 較大）一律毋讀、毋改、毋推。
+6. **現行帳本 v4 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（每塊地每裝置个收成時間陣列，同格取較長，每格上限 1000）、`unl`／`unlD`（解鎖紀錄摎日期）。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+7. **所有數字（樹種、級別、價錢、階段門檻、解鎖觸發、入帳比率）淨放 `js/garden/garden-catalog.js`**，毋在別位寫死；`garden-catalog.js` 愛在 `garden-data.js` 前背載入（`index.html`、`garden-poc.html`、測試、`tests/manual/garden/fixture.html`）。樹種／物品个客話名愛另外查證，毋好手打。改數值後重跑 `node tools/guarden-economy.js` 更新 `docs/guarden-economy.md`（`--check` 可檢查有無過時）。
+8. 新樹種、解鎖規則相關測試：`tests/garden_v4_test.js`（CI 有跑）。
 
 ### Guarden 架構說明（`js/guarden/`、`js/garden/`）
 - **Guarden**＝產品名（Guard＋Garden）：一個共用「學習事件→入帳」核心，加上各自獨立个玩法。**garden**（庭院，`js/garden/`）係其中一個玩法；往後个政略線另有自家同步欄位摎版本號。
 - **共用層用 `guarden` 命名**：`js/guarden/learn-events.js`（`window.guardenLearnEvents`）淨回答「發生了哪兜學習行為」（`counts(day)`、完整播完音檔、答題統計有變），**毋懂水滴、毋懂貝殼**；玩法用 `subscribe(fn)` 訂閱，各自換算。音檔擺數記在各玩法自家个帳本。
 - **歷史鍵名毋改名**：`hakfaGarden*`（localStorage 鍵、`window.hakfaGarden`、同步欄位 `garden`）維持原樣，改名會斷存檔摎同步。
-- 音檔偵測个旗標係 `HTMLMediaElement.prototype.__guardenPatched`（保留對舊旗標 `__hakfaGardenPatched` 个判斷，避免重複包）。載入順序：`learn-events.js` 愛在 `garden.js` 前背。
+- 音檔偵測个旗標係 `HTMLMediaElement.prototype.__guardenPatched`（保留對舊旗標 `__hakfaGardenPatched` 个判斷，避免重複包）。載入順序：`learn-events.js`、`garden-catalog.js`、`garden-data.js` 愛在 `garden.js` 前背。
 - 測試：`tests/guarden_learn_events_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`。
 
 ### 加新同步欄位時必查（血淚教訓）

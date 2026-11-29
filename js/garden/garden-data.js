@@ -9,8 +9,8 @@
 //      而且愛經使用者同意（見 MIGRATIONS 个 consent）。
 //   5. 比本機認得个版本更新（v 較大）个資料，毋讀、毋改、毋推，等使用者更新網站。
 //
-// 帳本欄位（v2）：
-//   v      版本號（目前 3）
+// 帳本欄位（v4；v2 起有，v3 加 seed／位置，v4 加 t／harv／unl／unlD）：
+//   v      版本號（目前 4）
 //   seed   地圖種子（整數）：地形（遠山、坡地）由它算出，毋佔儲存；合併取較小者，所有裝置會收斂到同一座山
 //   ep     紀元（0 起；重設／大改版才增加）
 //   since  開始計算學習水滴个日期（YYYY-MM-DD；合併取較晚者，避免舊資料重複計算）
@@ -18,17 +18,30 @@
 //   audio  { 日期: { 裝置: 完整播完个音檔擺數 } }  合併：同格取大
 //   spent  { 地塊: { 裝置: 淋在該地塊个滴數 } }    合併：同格取大
 //   buys   { 種類: { 裝置: [買幾粒, 花幾滴] } }    合併：同格逐項取大
-//   plots  { 地塊id: { k: 種子種類, o: 排序, s: 1 起始地, x, y: 位置（0~10000，種下去時決定，之後毋變） } }  合併：聯集；同一塊地位置無共樣時取較小者
+//   plots  { 地塊id: { k: 樹種（見 garden-catalog.js，common＝相思樹）, o: 排序, s: 1 起始地, x, y: 位置（0~10000，種下去時決定，之後毋變）, t: 種下時間（毫秒；0＝早期種下，v4 前種个） } }
+//          合併：聯集；同一塊地位置無共樣時取較小者；t 取非 0 个較小者
+//   harv   { 地塊id: { 裝置: [收成時間（毫秒）, …] } }   v4。每台裝置淨往後加；合併：同格取較長个陣列；每格上限 1000 筆
+//   unl    { 觸發id: 樹種id }                           v4。解鎖紀錄（plant4／plant8…／ripe1／harv10／harv50／harv100）；合併：聯集，同一觸發兩邊無共樣取字母序較小者
+//   unlD   { 觸發id: YYYY-MM-DD }                       v4。解鎖日期；合併：取較早个
 //   adj    { 裝置: [加, 減] }                      開發／補償用調整，合併：逐項取大
 //   base   { 日期: [復習基準, 新詞基準] }          重設當日入帳時記下，合併：逐項取大
+//
+// v4 推算（全部由帳本算出，毋存）：一塊地个「有效收成次數」H＝min(各裝置收成筆數加總, 允許次數)，
+//   允許次數＝淋水量 P 未到打子門檻為 0，否則 floor((P − 打子門檻) / 一輪滴數) + 1；一輪滴數＝打子門檻 − 大樹門檻。
+//   成長階段用 P − H × 一輪滴數 算；打子時淋水停用，愛先收成。倉庫＝各地塊 H × 該樹種个物品。
+//   樹仁＝各種類購買數 ＋ 解鎖贈送（每個解鎖 1 粒）− 已種數。解鎖觸發由帳本推算，抽籤用 hash(地圖種子, 觸發id)，兩台裝置會抽著同一種。
+//   樹種、價錢、門檻、觸發等數字全部在 garden-catalog.js。
 (function (root, factory) {
-  var api = factory();
+  var cat = (typeof module === 'object' && module.exports) ? require('./garden-catalog.js') : root.hakfaGardenCatalog;
+  var api = factory(cat);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.hakfaGardenData = api;
-})(typeof window !== 'undefined' ? window : this, function () {
+})(typeof window !== 'undefined' ? window : this, function (CAT) {
   'use strict';
+  if (!CAT) throw new Error('缺 garden-catalog.js（愛在 garden-data.js 前背載入）');
 
-  var SCHEMA = 3;
+  var SCHEMA = 4;
+  var MAX_HARV = 1000; // 每格（地塊×裝置）收成紀錄上限
   var STARTER = 'p0';
   var MAX_PLOTS = 30;
   var MAX_KEYS = 600; // 防壞資料：任何一層 key 个上限
@@ -61,8 +74,8 @@
 
   function emptyState(day, seed) {
     var plots = {};
-    plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y };
-    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {} };
+    plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y, t: 0 };
+    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {}, harv: {}, unl: {}, unlD: {} };
   }
 
   // ---- 清洗：把任何來源个 v2 資料變成合法个 v2（型態、範圍、key 格式） ----
@@ -94,13 +107,23 @@
     s.plots = {};
     plotIds.slice(0, MAX_PLOTS * 4).forEach(function (id) {
       var q = raw.plots[id];
-      s.plots[id] = { k: ID_RE.test(q.k || '') ? q.k : 'common', o: num(q.o) };
+      s.plots[id] = { k: ID_RE.test(q.k || '') ? q.k : 'common', o: num(q.o), t: num(q.t) };
       if (q.s) s.plots[id].s = 1;
       if (isFinite(Number(q.x)) && isFinite(Number(q.y)) && q.x !== null && q.y !== null) {
         s.plots[id].x = Math.min(10000, num(q.x)); s.plots[id].y = Math.min(10000, num(q.y));
       }
     });
-    if (!s.plots[STARTER]) s.plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y };
+    if (!s.plots[STARTER]) s.plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y, t: 0 };
+    keysOf(raw.harv).forEach(function (p) {
+      if (!ID_RE.test(p) || !isObj(raw.harv[p])) return;
+      s.harv[p] = {};
+      keysOf(raw.harv[p]).forEach(function (dev) {
+        var a = raw.harv[p][dev];
+        if (ID_RE.test(dev) && Array.isArray(a)) s.harv[p][dev] = a.slice(0, MAX_HARV).map(num);
+      });
+    });
+    keysOf(raw.unl).forEach(function (t) { if (ID_RE.test(t) && ID_RE.test(raw.unl[t] || '')) s.unl[t] = raw.unl[t]; });
+    keysOf(raw.unlD).forEach(function (t) { if (ID_RE.test(t) && DAY_RE.test(raw.unlD[t] || '')) s.unlD[t] = raw.unlD[t]; });
     keysOf(raw.adj).forEach(function (dev) {
       var a = raw.adj[dev];
       if (ID_RE.test(dev) && Array.isArray(a)) s.adj[dev] = [num(a[0]), num(a[1])];
@@ -161,6 +184,18 @@
         });
         return s;
       }
+    },
+    {
+      from: 3, to: 4, consent: false,
+      describe: '加樹種、收成紀錄、解鎖紀錄、種下時間（原本个樹、水缸、種子毋變；舊樹一律係相思樹）',
+      run: function (raw) {
+        var s = JSON.parse(JSON.stringify(raw));
+        keysOf(s.plots).forEach(function (id) { if (isObj(s.plots[id]) && s.plots[id].t === undefined) s.plots[id].t = 0; });
+        s.harv = isObj(s.harv) ? s.harv : {};
+        s.unl = isObj(s.unl) ? s.unl : {};
+        s.unlD = isObj(s.unlD) ? s.unlD : {};
+        return s;
+      }
     }
   ];
 
@@ -188,8 +223,24 @@
     return { state: clean(cur), from: from, to: v, steps: steps, pendingConsent: null, newer: false };
   }
 
-  // ---- 推算：水缸、各地塊滴數、種子數量 ----
+  // ---- 推算：水缸、各地塊滴數、收成、倉庫、種子數量 ----
   function sumVals(o) { var t = 0; keysOf(o).forEach(function (k) { t += num(o[k]); }); return t; }
+  function stageOfP(sp, p) { // 累積滴數 → 階段 0~5
+    var idx = 0;
+    for (var i = 0; i < sp.stages.length; i++) if (p >= sp.stages[i]) idx = i;
+    return idx;
+  }
+  function harvCount(s, id) { // 各裝置收成筆數加總
+    var t = 0;
+    keysOf(s.harv && s.harv[id]).forEach(function (dev) { t += Array.isArray(s.harv[id][dev]) ? s.harv[id][dev].length : 0; });
+    return t;
+  }
+  // 一塊地个有效收成次數 H：筆數加總，但毋會超過「淋水量允許个次數」（兩台同時收同一輪，只算一次）
+  function effHarvests(sp, n, count) {
+    var ripe = sp.stages[5], cyc = CAT.cycleOf(sp);
+    var allowed = n < ripe ? 0 : Math.floor((n - ripe) / cyc) + 1;
+    return Math.min(count, allowed);
+  }
   function derive(s) {
     var earned = 0, adjPlus = 0, adjMinus = 0, pourTotal = 0, buyDrops = 0;
     keysOf(s.earned).forEach(function (d) { earned += num(s.earned[d]); });
@@ -201,18 +252,84 @@
       bought[k] = 0;
       keysOf(s.buys[k]).forEach(function (dev) { bought[k] += s.buys[k][dev][0]; buyDrops += s.buys[k][dev][1]; });
     });
+    var harvTotal = 0, ripeEver = false, warehouse = {};
     var plots = keysOf(s.plots).map(function (id) {
-      var q = s.plots[id];
-      return { id: id, k: q.k, o: q.o, s: !!q.s, n: spentByPlot[id] || 0, x: q.x, y: q.y };
+      var q = s.plots[id], n = spentByPlot[id] || 0, sp = CAT.species(q.k);
+      var h = effHarvests(sp, n, harvCount(s, id)), p = n - h * CAT.cycleOf(sp);
+      harvTotal += h;
+      if (n >= sp.stages[5]) ripeEver = true;
+      if (h > 0) warehouse[sp.item] = (warehouse[sp.item] || 0) + h;
+      return { id: id, k: q.k, o: q.o, s: !!q.s, n: n, x: q.x, y: q.y, t: q.t || 0, h: h, p: p, stage: stageOfP(sp, p) };
     }).sort(function (a, b) { return a.o - b.o || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
     var planted = {};
     plots.forEach(function (q) { if (!q.s) planted[q.k] = (planted[q.k] || 0) + 1; });
-    var seeds = {};
-    keysOf(bought).forEach(function (k) { seeds[k] = Math.max(0, bought[k] - (planted[k] || 0)); });
-    Object.keys(planted).forEach(function (k) { if (!(k in seeds)) seeds[k] = 0; });
+    // 解鎖贈送：每個解鎖紀錄送 1 粒該樹種个樹仁（同步後兩個觸發抽著同一種，就係多送一粒）
+    var gifts = {}, unlocked = { common: 1 };
+    keysOf(s.unl).forEach(function (t) { gifts[s.unl[t]] = (gifts[s.unl[t]] || 0) + 1; unlocked[s.unl[t]] = 1; });
+    var seeds = {}, kinds = {};
+    [bought, gifts, planted].forEach(function (m) { Object.keys(m).forEach(function (k) { kinds[k] = 1; }); });
+    Object.keys(kinds).forEach(function (k) { seeds[k] = Math.max(0, (bought[k] || 0) + (gifts[k] || 0) - (planted[k] || 0)); });
     // 兩台同時花水可能花超過：內部可為負，之後入帳會補回；對外顯示毋會低過 0
     var rawBank = earned + adjPlus - adjMinus - pourTotal - buyDrops;
-    return { bank: Math.max(0, rawBank), rawBank: rawBank, earnedTotal: earned + adjPlus - adjMinus, plots: plots, seeds: seeds };
+    return {
+      bank: Math.max(0, rawBank), rawBank: rawBank, earnedTotal: earned + adjPlus - adjMinus, plots: plots, seeds: seeds,
+      harvTotal: harvTotal, warehouse: warehouse, gifts: gifts, ripeEver: ripeEver, unlocked: Object.keys(unlocked).sort()
+    };
+  }
+
+  // ---- 解鎖：觸發條件由帳本推算，抽籤確定性（hash(地圖種子, 觸發id)），month／day 由呼叫端傳入（純函式，毋讀時鐘） ----
+  function hash32(str) { // FNV-1a ＋ murmur 收尾，低位元也均勻
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function triggerMet(t, d) {
+    if (t.kind === 'plant') return d.plots.length >= t.n;
+    if (t.kind === 'ripe') return d.ripeEver || d.harvTotal >= 1;
+    if (t.kind === 'harv') return d.harvTotal >= t.n;
+    return false;
+  }
+  // 條件達成、但帳本還無記錄个觸發 id（照目錄順序）
+  function pendingTriggers(s) {
+    var d = derive(s);
+    return CAT.TRIGGERS.filter(function (t) { return !s.unl[t.id] && triggerMet(t, d); }).map(function (t) { return t.id; });
+  }
+  // 從「還無解鎖、且本月抽得著」个樹種裡，依級別權重抽一種；無可抽回傳 ''
+  function drawSpecies(seed, trigId, unlockedIds, month) {
+    var cands = Object.keys(CAT.SPECIES).sort().filter(function (id) {
+      return unlockedIds.indexOf(id) < 0 && CAT.inSeason(CAT.SPECIES[id], month);
+    });
+    if (!cands.length) return '';
+    var total = 0;
+    cands.forEach(function (id) { total += CAT.TIERS[CAT.SPECIES[id].tier].weight; });
+    var r = hash32(num(seed) + ':' + trigId) / 4294967296 * total;
+    for (var i = 0; i < cands.length; i++) {
+      r -= CAT.TIERS[CAT.SPECIES[cands[i]].tier].weight;
+      if (r < 0) return cands[i];
+    }
+    return cands[cands.length - 1];
+  }
+  // 把達成但未記錄个觸發抽籤、寫進 unl／unlD（直接改 s）；回傳這次新解鎖 [{ trigger, species }]。冪等。
+  function applyUnlocks(s, month, day) {
+    var pend = pendingTriggers(s), out = [];
+    if (!pend.length) return out;
+    var unlocked = derive(s).unlocked.slice();
+    pend.forEach(function (tid) {
+      if (keysOf(s.unl).length >= MAX_KEYS) return;
+      var sp = drawSpecies(s.seed, tid, unlocked, month);
+      if (!sp) return; // 本月無可抽（例如淨剩限定樹）：留等，之後再抽
+      s.unl[tid] = sp;
+      if (DAY_RE.test(day || '')) s.unlD[tid] = day;
+      unlocked.push(sp);
+      out.push({ trigger: tid, species: sp });
+    });
+    return out;
+  }
+  // 這種樹仁現在換得著無：愛已解鎖（common 永遠解鎖），而且限定樹愛在該月
+  function canBuy(s, kind, month) {
+    var sp = CAT.SPECIES[kind];
+    return !!sp && derive(s).unlocked.indexOf(kind) >= 0 && CAT.inSeason(sp, month);
   }
 
   // ---- 合併：交換律、結合律、冪等 ----
@@ -236,6 +353,12 @@
     });
     return out;
   }
+  function longerArr(x, y) { // 收成紀錄：取較長个；一樣長就逐項取小（確定性，滿足交換／結合／冪等）
+    if (!x) return y.slice();
+    if (!y) return x.slice();
+    if (x.length !== y.length) return (x.length > y.length ? x : y).slice();
+    return x.map(function (v, i) { return Math.min(v, y[i]); });
+  }
   function merge(a, b) {
     if (a.ep !== b.ep) return JSON.parse(JSON.stringify(a.ep > b.ep ? a : b)); // 高紀元整包取代
     var s = emptyState('');
@@ -254,8 +377,9 @@
     [a.plots, b.plots].forEach(function (m) {
       keysOf(m).forEach(function (id) {
         var q = m[id], cur = s.plots[id];
-        if (!cur) { cur = s.plots[id] = { k: q.k, o: q.o }; }
+        if (!cur) { cur = s.plots[id] = { k: q.k, o: q.o, t: 0 }; }
         if (q.s) cur.s = 1;
+        if (q.t && (!cur.t || q.t < cur.t)) cur.t = q.t; // 種下時間：取非 0 个較小者
         if (q.x !== undefined && q.y !== undefined) { // 位置無共樣時取較小者（確定性）
           if (cur.x === undefined || q.x < cur.x || (q.x === cur.x && q.y < cur.y)) { cur.x = q.x; cur.y = q.y; }
         }
@@ -263,6 +387,20 @@
     });
     s.adj = maxPairs(a.adj, b.adj);
     s.base = maxPairs(a.base, b.base);
+    s.harv = {};
+    [a.harv, b.harv].forEach(function (m) {
+      keysOf(m).forEach(function (id) {
+        s.harv[id] = s.harv[id] || {};
+        keysOf(m[id]).forEach(function (dev) { s.harv[id][dev] = longerArr(s.harv[id][dev], m[id][dev]); });
+      });
+    });
+    s.unl = {}; s.unlD = {};
+    [a.unl, b.unl].forEach(function (m) {
+      keysOf(m).forEach(function (t) { if (!s.unl[t] || m[t] < s.unl[t]) s.unl[t] = m[t]; }); // 同一觸發兩邊無共樣，取字母序較小者
+    });
+    [a.unlD, b.unlD].forEach(function (m) {
+      keysOf(m).forEach(function (t) { if (!s.unlD[t] || m[t] < s.unlD[t]) s.unlD[t] = m[t]; }); // 取較早个日期
+    });
     return s;
   }
 
@@ -280,6 +418,8 @@
   function pour(s, plotId, dev) {
     var d = derive(s);
     if (d.rawBank < 1 || !s.plots[plotId]) return false;
+    var pl = d.plots.filter(function (q) { return q.id === plotId; })[0];
+    if (pl && pl.stage >= 5) return false; // 打子矣：愛先收成，毋使再淋
     s.spent[plotId] = s.spent[plotId] || {};
     s.spent[plotId][dev] = num(s.spent[plotId][dev]) + 1;
     return true;
@@ -306,7 +446,7 @@
     return true;
   }
   // pos 無指定就自動分配（均勻、隨意个位置）；有指定（使用者點選）就檢查範圍摎距離
-  function plant(s, kind, id, o, maxPlots, pos) {
+  function plant(s, kind, id, o, maxPlots, pos, now) {
     var d = derive(s);
     if (!ID_RE.test(id) || s.plots[id] || (d.seeds[kind] || 0) < 1 || d.plots.length >= (maxPlots || MAX_PLOTS)) return false;
     var p;
@@ -316,7 +456,18 @@
     } else {
       p = placeAt(d.plots.length, id);
     }
-    s.plots[id] = { k: kind, o: num(o), x: p.x, y: p.y };
+    s.plots[id] = { k: kind, o: num(o), x: p.x, y: p.y, t: num(now) };
+    return true;
+  }
+  // 收成：樹愛已打子（有效階段 5），記一筆時間（毫秒）；每格上限 MAX_HARV
+  function harvest(s, plotId, dev, now) {
+    if (!ID_RE.test(dev) || !s.plots[plotId]) return false;
+    var pl = derive(s).plots.filter(function (q) { return q.id === plotId; })[0];
+    if (!pl || pl.stage < 5) return false;
+    s.harv[plotId] = s.harv[plotId] || {};
+    var arr = s.harv[plotId][dev] = s.harv[plotId][dev] || [];
+    if (arr.length >= MAX_HARV) return false;
+    arr.push(num(now));
     return true;
   }
   function adjust(s, dev, plus, minus) {
@@ -347,6 +498,7 @@
     placeAt: placeAt, canPlaceAt: canPlaceAt, TOO_CLOSE: TOO_CLOSE, START_POS: START_POS,
     emptyState: emptyState, normalize: normalize, clean: clean, derive: derive, merge: merge, equal: equal,
     addAudio: addAudio, audioTotal: audioTotal, setEarned: setEarned, pour: pour, buy: buy, plant: plant,
-    adjust: adjust, addSeed: addSeed, newEpoch: newEpoch
+    adjust: adjust, addSeed: addSeed, newEpoch: newEpoch,
+    harvest: harvest, pendingTriggers: pendingTriggers, applyUnlocks: applyUnlocks, drawSpecies: drawSpecies, canBuy: canBuy, stageOfP: stageOfP, MAX_HARV: MAX_HARV, CATALOG: CAT
   };
 });

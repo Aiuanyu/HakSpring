@@ -112,27 +112,27 @@ G.setEarned(E1, '2026-11-28', 3); G.setEarned(E2, '2026-11-28', 7);
 assert.strictEqual(G.merge(E1, E2).earned['2026-11-28'], 7);
 console.log('  ✅ since／earned PASS');
 
-// 10. 往後大改版：有 consent 个升級步驟，沒同意就毋執行、原資料毋動；同意後正執行（假設往後有 v3→v4）
+// 10. 往後大改版：有 consent 个升級步驟，沒同意就毋執行、原資料毋動；同意後正執行（假設往後有 v4→v5）
 let ran = 0;
-G.MIGRATIONS.push({ from: 3, to: 4, consent: true, describe: '測試用大轉換', run: (raw) => { ran++; return Object.assign(clone(raw), { v: 4 }); } });
+G.MIGRATIONS.push({ from: 4, to: 5, consent: true, describe: '測試用大轉換', run: (raw) => { ran++; return Object.assign(clone(raw), { v: 5 }); } });
 const v3data = clone(AB);
 const before = JSON.stringify(v3data);
-r = G.normalize(v3data, { dev: 'A', day: '2026-11-28' }, { target: 4 });
+r = G.normalize(v3data, { dev: 'A', day: '2026-11-28' }, { target: 5 });
 assert.ok(r.pendingConsent && r.pendingConsent.describe === '測試用大轉換', '要先問使用者');
 assert.strictEqual(r.state, null);
 assert.strictEqual(ran, 0, '沒同意毋執行');
 assert.strictEqual(JSON.stringify(v3data), before, '原資料毋動');
-r = G.normalize(v3data, { dev: 'A', day: '2026-11-28' }, { target: 4, consented: true });
+r = G.normalize(v3data, { dev: 'A', day: '2026-11-28' }, { target: 5, consented: true });
 assert.strictEqual(ran, 1);
-assert.strictEqual(r.to, 4);
+assert.strictEqual(r.to, 5);
 assert.strictEqual(JSON.stringify(v3data), before, '升級毋會改到傳入个原物件');
 G.MIGRATIONS.pop();
-// 舊程式讀著 v4 資料：newer，毋碰
+// 舊程式讀著較新版本資料：newer，毋碰
 assert.strictEqual(G.normalize({ v: G.SCHEMA + 1 }, {}, {}).newer, true);
 console.log('  ✅ 大改版需同意／原資料毋動 PASS');
 
-// 11. v3：地圖種子、每塊地个位置
-assert.strictEqual(G.SCHEMA, 3);
+// 11. v3 起：地圖種子、每塊地个位置（現行 SCHEMA 4）
+assert.strictEqual(G.SCHEMA, 4);
 s = G.emptyState('2026-11-28', 777);
 assert.strictEqual(s.seed, 777);
 assert.deepStrictEqual({ x: s.plots.p0.x, y: s.plots.p0.y }, G.START_POS, '起始地位置固定，所有裝置一致');
@@ -161,7 +161,7 @@ const v2 = { v: 2, ep: 0, since: '2026-11-28', earned: { '2026-11-28': 40 }, aud
 const v2before = JSON.stringify(v2);
 r = G.normalize(v2, { dev: 'A', day: '2026-11-28', seed: 4242 });
 assert.strictEqual(r.from, 2);
-assert.strictEqual(r.to, 3);
+assert.strictEqual(r.to, G.SCHEMA);
 assert.strictEqual(r.pendingConsent, null);
 assert.strictEqual(JSON.stringify(v2), v2before, '原資料毋動');
 assert.strictEqual(r.state.seed, 4242);

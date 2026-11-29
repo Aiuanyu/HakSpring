@@ -102,7 +102,7 @@ function makeDevice(label) {
     const resp = await handler({ request: new Request('https://x.test' + url, { method: init.method, headers: init.headers, body: init.body }), env: { DB: db } });
     return { status: resp.status, ok: resp.ok, json: () => resp.json() };
   };
-  for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
+  for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
   }
   ctx.window.triggerCloudSync = () => {}; // 測試自己控制何時同步
@@ -189,7 +189,7 @@ function makeDevice(label) {
   {
     const row = () => JSON.parse([...db.rows.values()][0].data);
     const before = row().garden;
-    assert.ok(before && before.v === 3);
+    assert.ok(before && before.v === 4);
     const cur = await readJson(await call(server.onRequestGet, { db, key: KEY }));
     const r = await call(server.onRequestPost, { db, key: KEY, body: { data: { familiarity: { x: [1, 1] } }, base_updated_at: cur.updated_at } });
     assert.strictEqual(r.status, 200);
@@ -223,7 +223,7 @@ function makeDevice(label) {
     const store = D.store;
     store.clear();
     store.set('hakfaGarden', JSON.stringify({ bank: 12, plots: [{ k: 'common', n: 5 }, { k: 'common', n: 2 }], sel: 1, seeds: { common: 1 } }));
-    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
     const st = D.G().getState();
     assert.strictEqual(st.bank, 12);
     assert.deepStrictEqual(st.plots.map((p) => p.n), [5, 2]);
@@ -231,8 +231,31 @@ function makeDevice(label) {
     const backups = [...store.keys()].filter((k) => k.indexOf('hakfaGardenBackup-v1-') === 0);
     assert.strictEqual(backups.length, 1, '升級前原始資料有備份');
     assert.strictEqual(JSON.parse(store.get(backups[0])).bank, 12);
-    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 3);
+    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 4);
     console.log('  ✅ 7. v1→v2 升級（等值、備份原始資料）PASS');
+  }
+
+  // ===== 7b. v3→v4 升級：備份原始 v3、舊樹補 t:0、已種 4 棵以上就回溯解鎖一種新樹（送 1 粒樹仁，水缸毋變） =====
+  {
+    const D = makeDevice('D3');
+    const store = D.store;
+    store.clear();
+    const v3 = { v: 3, ep: 0, seed: 777, since: '2026-11-01', earned: { '2026-11-01': 50 }, audio: {}, spent: { p0: { d1: 4 } }, buys: { common: { d1: [3, 30] } },
+      plots: { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000 }, a: { k: 'common', o: 1, x: 2000, y: 2000 }, b: { k: 'common', o: 2, x: 8000, y: 2000 }, c: { k: 'common', o: 3, x: 2000, y: 8000 } }, adj: {}, base: {} };
+    store.set('hakfaGarden', JSON.stringify(v3));
+    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+    const backups = [...store.keys()].filter((k) => k.indexOf('hakfaGardenBackup-v3-') === 0);
+    assert.strictEqual(backups.length, 1, '升級前 v3 原始資料有備份');
+    assert.deepStrictEqual(JSON.parse(store.get(backups[0])), v3, '備份就係原始 v3');
+    const led = JSON.parse(store.get('hakfaGarden'));
+    assert.strictEqual(led.v, 4);
+    assert.strictEqual(led.plots.a.t, 0);
+    assert.ok(led.unl.plant4, '已種 4 塊地：回溯解鎖');
+    const st = D.G().getState();
+    assert.strictEqual(st.bank, 50 - 4 - 30, '水缸毋變');
+    assert.deepStrictEqual(st.plots.map((p) => p.n), [4, 0, 0, 0]);
+    assert.strictEqual(st.seeds[led.unl.plant4], 1, '解鎖送 1 粒樹仁');
+    console.log('  ✅ 7b. v3→v4 升級（備份、t:0、回溯解鎖）PASS');
   }
 
   // ===== 8. 本機測試覆寫：?sync-api= 只准官方網域，淨在 localhost／127.0.0.1 生效 =====

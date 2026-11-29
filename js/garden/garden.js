@@ -8,28 +8,26 @@
 
   var GD = window.hakfaGardenData;
   if (!GD) { console.warn('[garden] 缺 garden-data.js，庭院毋啟動'); return; }
+  var CAT = window.hakfaGardenCatalog;
+  if (!CAT) { console.warn('[garden] 缺 garden-catalog.js，庭院毋啟動'); return; }
   var LE = window.guardenLearnEvents;
   if (!LE) { console.warn('[garden] 缺 js/guarden/learn-events.js，庭院毋啟動'); return; }
 
   var KEY = 'hakfaGarden';            // 帳本（v2，會同步）
   var LOCAL_KEY = 'hakfaGardenLocal'; // 這台裝置个私人狀態：{ dev, sel, seq }（毋同步）
   var BACKUP_PREFIX = 'hakfaGardenBackup-'; // 升級前个原始資料備份，留最近 3 份
-  var REVIEW_PER_DROP = 3; // 到期復習：全站最有學習效果，獎勵最高
-  var NEW_PER_DROP = 5;
-  var AUDIO_PER_DROP = 10; // 任何音檔（主表、日日一詞）完整播完，每 10 擺 1 滴
+  // 入帳比率、價錢、階段門檻全部在 garden-catalog.js（唯一真相）
+  var REVIEW_PER_DROP = CAT.DROPS.reviewPer; // 到期復習：全站最有學習效果，獎勵最高
+  var NEW_PER_DROP = CAT.DROPS.newPer;
+  var AUDIO_PER_DROP = CAT.DROPS.audioPer; // 任何音檔（主表、日日一詞）完整播完，每 10 擺 1 滴
   var RECALC_DAYS = 14;    // 每次入帳重算最近幾日（雲端同步晚到个答題統計也會補入帳，淨增毋減）
   // 種子種類：price＝幾滴水換 1 粒。往後新種類（性質／等級）加在這，價錢無共樣
-  var SEEDS = { common: { name: '🌰 樹仁', price: 10 } };
+  var SEEDS = { common: { name: '🌰 樹仁', price: CAT.SPECIES.common.price } }; // 新樹種个選樹仁介面係下一步，這步畫面淨有相思樹
   var MAX_PLOTS = GD.MAX_PLOTS; // 庭院最多幾塊地（暫定；地愛濟，排版自動變格狀）
   // 階段：落泥、生筍、樹秧、大樹、開花、打子（結出種莢，預埋往後會有產物个伏筆）。at＝累積淋幾滴到這階段（暫定）
-  var STAGES = [
-    { at: 0, name: '🌰 落泥' },
-    { at: 1, name: '🌱 生筍' },
-    { at: 4, name: '🌿 樹秧' },
-    { at: 9, name: '🌳 大樹' },
-    { at: 15, name: '🌸 開花' },
-    { at: 22, name: '🫘 打子' }
-  ];
+  var STAGES = ['🌰 落泥', '🌱 生筍', '🌿 樹秧', '🌳 大樹', '🌸 開花', '🫘 打子'].map(function (name, i) {
+    return { at: CAT.SPECIES.common.stages[i], name: name };
+  });
 
   function dayStr(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -80,13 +78,15 @@
     if (!G.seed) { G.seed = randomSeed(); seeded = true; } // 地圖種子：新存檔隨機一個，之後同步會收斂到同一座山
     if (res.steps.length) { backupRaw(raw, res.from); persist(false); } // 升級前先備份，再寫新格式
     else if (seeded) { persist(false); }
+    else if (GD.pendingTriggers(G).length) { persist(false); } // 回溯檢查解鎖觸發（升級前已種滿棵數个人）
   }
 
   // 讀取模型：畫面用个唯讀推算結果（每次帳本有變就重算）
   var state = { bank: 0, plots: [], sel: 0, seeds: {}, credited: 0, audio: 0 };
   function rebuild() {
     var d = GD.derive(G), t = todayStr();
-    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.n, x: q.x, y: q.y }; });
+    // n＝有效淋水量（已扣掉收成退回个滴數；沒收成過就等於累積淋水量），畫面个階段摎「已淋幾滴」都用它
+    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y }; });
     var sel = 0;
     for (var i = 0; i < plots.length; i++) if (plots[i].id === local.sel) sel = i;
     state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t) };
@@ -95,6 +95,7 @@
   }
   function persist(notify) {
     if (newerFlag || pending) return; // 讀毋懂个版本，毋寫
+    GD.applyUnlocks(G, new Date().getMonth() + 1, todayStr()); // 回溯／新達成个解鎖觸發：記進帳本（畫面提示下一步做）
     try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* 無法存就算 */ }
     rebuild();
     if (notify !== false) {
@@ -131,10 +132,8 @@
     return Math.max(0, GD.derive(G).earnedTotal - before);
   }
 
-  function stageIndex(poured) {
-    var idx = 0;
-    for (var i = 0; i < STAGES.length; i++) if (poured >= STAGES[i].at) idx = i;
-    return idx;
+  function stageIndex(poured, kind) { // poured：已扣掉收成个有效滴數；kind 無傳就當相思樹
+    return GD.stageOfP(CAT.species(kind || 'common'), poured);
   }
 
   function selPlot() { return state.plots[state.sel] || state.plots[0]; }
@@ -145,11 +144,11 @@
     sync(); // 先處理換日
     var q = selPlot();
     if (!q) return null;
-    if (stageIndex(q.n) >= STAGES.length - 1) return null; // 打子矣，毋使再過淋水
-    var before = stageIndex(q.n);
+    if (stageIndex(q.n, q.k) >= STAGES.length - 1) return null; // 打子矣，愛先收成（收成介面下一步做）
+    var before = stageIndex(q.n, q.k);
     if (!GD.pour(G, q.id, local.dev)) return null; // 淋水無日限：一日就看著一欉樹開花也做得
     persist(true);
-    return { grew: stageIndex(selPlot().n) > before, stage: stageIndex(selPlot().n) };
+    return { grew: stageIndex(selPlot().n, selPlot().k) > before, stage: stageIndex(selPlot().n, selPlot().k) };
   }
 
   // 水缸換種子：回傳 true／false（水毋夠、毋識這種種子）
@@ -164,7 +163,7 @@
     if (newerFlag || pending || !SEEDS[kind]) return false;
     local.seq++;
     var id = local.dev + '_' + local.seq;
-    if (!GD.plant(G, kind, id, Math.floor(Date.now() / 1000), MAX_PLOTS, pos)) { local.seq--; return false; }
+    if (!GD.plant(G, kind, id, Math.floor(Date.now() / 1000), MAX_PLOTS, pos, Date.now())) { local.seq--; return false; }
     local.sel = id; saveLocal();
     persist(true);
     return true;
@@ -553,7 +552,7 @@
         var on = it.i === state.sel;
         out += '<g transform="' + it.tf + '">' +
           (on && state.plots.length > 1 ? '<ellipse cx="100" cy="210" rx="56" ry="10" fill="none" stroke="var(--hg-water)" stroke-width="4"/>' : '') +
-          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n), lod) + '</g></g>';
+          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod) + '</g></g>';
       });
       return out;
     }
@@ -660,7 +659,7 @@
       var v = GD3.create({
         base: base, overlay: ov,
         seed: function () { return G.seed || 1; },
-        plots: function () { return state.plots.map(function (q) { return { id: q.id, x: q.x === undefined ? 5000 : q.x, y: q.y === undefined ? 5000 : q.y, stage: stageIndex(q.n) }; }); },
+        plots: function () { return state.plots.map(function (q) { return { id: q.id, x: q.x === undefined ? 5000 : q.x, y: q.y === undefined ? 5000 : q.y, stage: stageIndex(q.n, q.k) }; }); },
         sel: function () { return (selPlot() || {}).id; },
         theme: function () { return isDark() ? THEME3.dark : THEME3.light; },
         now: function () { return window.__hakfaGardenNow ? new Date(window.__hakfaGardenNow) : new Date(); }, // 測試可指定時間；平常用當地時間
@@ -687,7 +686,7 @@
         return;
       }
       var q = selPlot();
-      var idx = stageIndex(q.n);
+      var idx = stageIndex(q.n, q.k);
       var done = idx >= STAGES.length - 1; // 打子：毋使再過淋水
       var shown = done ? (msg ? msg + '　' : '') + '毋使再過淋水 lió' : msg;
       var seedRows = Object.keys(SEEDS).map(function (k) {
