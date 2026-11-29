@@ -534,7 +534,62 @@ def generate_upstream_errata_report(tracker, output_path):
     print(f"  ✓ 成功產出回饋上游清單: {output_path}")
 
 
-def parse_gip_csv(file_path, tone_map_data, dialect_char, tracker=None):
+def load_gip_category_map(gip_dir):
+    """對六腔教典 CSV 擷取「詞目分類索引」，並透過 cross_dialect_map.json 跨腔補齊。"""
+    dialects = ['四', '南', '海', '大', '平', '安']
+    direct_cats = {}
+    pos_map = {}
+    for d in dialects:
+        csv_path = os.path.join(gip_dir, f'20261020-{d}.csv')
+        if not os.path.exists(csv_path):
+            continue
+        with open(csv_path, 'r', encoding='utf-8-sig') as f:
+            for idx, row in enumerate(csv.DictReader(f)):
+                idx_str = row.get('詞目索引', '') or ''
+                cats = []
+                for line in idx_str.splitlines():
+                    line = line.strip()
+                    if line.startswith('詞目分類索引/'):
+                        c = line.split('/', 1)[1].strip()
+                        if c and c not in cats:
+                            cats.append(c)
+                direct_cats[(d, idx)] = cats
+                pos_map[(d, idx)] = row.get('詞性', '') or ''
+
+    cdm_path = os.path.join(gip_dir, 'cross_dialect_map.json')
+    di_to_group = {}
+    group_cats = {}
+    if os.path.exists(cdm_path):
+        with open(cdm_path, 'r', encoding='utf-8') as f:
+            cdm = json.load(f)
+        for gk, gval in cdm.get('groups', {}).items():
+            merged = []
+            for d, members in gval.get('members', {}).items():
+                for m in members:
+                    i = m.get('idx')
+                    if i is None:
+                        continue
+                    di_to_group[(d, i)] = gk
+                    for c in direct_cats.get((d, i), []):
+                        if c not in merged:
+                            merged.append(c)
+            group_cats[gk] = merged
+
+    result = {}
+    for (d, idx), cats in direct_cats.items():
+        merged = list(cats)
+        gk = di_to_group.get((d, idx))
+        if gk:
+            for c in group_cats.get(gk, []):
+                if c not in merged:
+                    merged.append(c)
+        if '諺' in pos_map.get((d, idx), '') and '諺語' not in merged:
+            merged.append('諺語')
+        result[(d, idx)] = '｜'.join(merged) if merged else '官方毋曾分類'
+    return result
+
+
+def parse_gip_csv(file_path, tone_map_data, dialect_char, tracker=None, gip_category_map=None):
     data = []
     source_name = f"教典{dialect_char}"
     default_tones = tone_map_data.get('default_tones', {})
@@ -561,7 +616,7 @@ def parse_gip_csv(file_path, tone_map_data, dialect_char, tracker=None):
                 '翻譯': translation,
                 '客語標音_顯示': phonetic_display,
                 '客語標音_查詢': phonetic_query,
-                '分類': '教典',
+                '分類': (gip_category_map or {}).get((dialect_char, idx), '官方毋曾分類'),
                 'sourceName': source_name,
                 'sourceType': 'gip'
             })
@@ -600,6 +655,7 @@ def process_directory(directory_path, source_type, all_maps):
     if not csv_files:
         print("  - 在該目錄下尋無任何 .csv 檔案。")
         return
+    gip_category_map = load_gip_category_map(directory_path) if source_type == 'gip' else None
     for filename in csv_files:
         file_path = os.path.join(directory_path, filename)
         print(f"\n> 處理中: {file_path}")
@@ -615,7 +671,7 @@ def process_directory(directory_path, source_type, all_maps):
                     dialect_char = match.group(2)
                     output_path = os.path.splitext(file_path)[0] + '.json'
                     variable_name = f"教典{dialect_char}"
-                    parsed_data = parse_gip_csv(file_path, all_maps['tone_map_data'], dialect_char, GIP_ERRATA_RECORDS)
+                    parsed_data = parse_gip_csv(file_path, all_maps['tone_map_data'], dialect_char, GIP_ERRATA_RECORDS, gip_category_map)
                 else:
                     print(f"  ✗ 警告：GIP 檔名格式毋著，跳過: {filename}")
                     continue
