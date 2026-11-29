@@ -27,7 +27,7 @@ function makeEnv(withAudio) {
 // 1. 各種音效都做得播，節點有排程、延遲有生效、所有數值合法
 {
   const { snd, log } = makeEnv(true);
-  assert.deepStrictEqual(snd.names.sort(), ['chime', 'dig', 'drop']);
+  assert.deepStrictEqual(snd.names.sort(), ['chime', 'dig', 'drop', 'harvest']);
   assert.strictEqual(snd.supported(), true);
   assert.strictEqual(snd.isMuted(), false);
   for (const n of snd.names) assert.strictEqual(snd.play(n), true, n);

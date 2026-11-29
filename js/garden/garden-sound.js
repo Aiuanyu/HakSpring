@@ -8,6 +8,7 @@
 //   dig    挖土：兩下鏟土（沙沙聲加悶響），最後輕輕拍實
 //   drop   水滴：「咚」一聲加濺開个水聲（動畫个落下約 0.5 秒，用 delay 對時間）
 //   chime  長大：三四個音往上个小鈴聲
+//   harvest 收成：摘下去个沙沙聲，加兩個輕快往上个音
 // 只在使用者按鈕、點擊之後正發聲（瀏覽器規定），毋會自家亂響。聲音走 Web Audio，毋會被「播完音檔換水滴」誤算。
 (function (root, factory) {
   var api = factory(root);
@@ -85,6 +86,11 @@
       tone(c, t, 620, 1350, 0.1, 0.5, 'sine');                      // 咚（音高往上彈）
       tone(c, t + 0.115, 480, 1050, 0.09, 0.22, 'sine');            // 回音
       noiseBurst(c, t + 0.005, 0.14, 'highpass', 3200, 1800, 0.8, 0.14); // 濺開
+    },
+    harvest: function (c, t) {
+      noiseBurst(c, t, 0.13, 'bandpass', 2400, 900, 1.2, 0.26);   // 摘下來：沙沙
+      tone(c, t + 0.05, 392, 587, 0.13, 0.36, 'triangle');        // 兩個輕快往上个音
+      tone(c, t + 0.15, 659, 880, 0.18, 0.32, 'triangle');
     },
     chime: function (c, t) {
       [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {

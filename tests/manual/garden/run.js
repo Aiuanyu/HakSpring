@@ -3,7 +3,7 @@
 // 係 headless 模擬事件測毋出來个互動問題（指標捕捉、拖曳卡住、觸控捲動…）个保險。用法見 README.md。
 //
 //   node tests/manual/garden/run.js <情境> [--scheme light|dark] [--hour 0-23] [--out 目錄]
-//   情境：select | focus | gestures | pour | mobile | audio | shots | all
+//   情境：select | focus | gestures | pour | mobile | audio | species | harvest | toast | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
 //
 // 需要 Node 22（內建 WebSocket、fetch）。Chrome 路徑可用環境變數 CHROME 指定。
 const { spawn } = require('child_process');
@@ -41,8 +41,9 @@ async function launch(extraArgs) {
     close() { try { ws.close(); } catch (e) { /* 無 */ } proc.kill(); },
     async open(query, opts = {}) {
       await send('Runtime.enable'); await send('Page.enable');
-      if (opts.scheme !== false) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
-      if (opts.mobile) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 740, deviceScaleFactor: 2, mobile: true }); }
+      if (opts.scheme !== false) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: opts.scheme || scheme }] });
+      if (opts.mobile) { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 740, deviceScaleFactor: opts.dsf || 2, mobile: true }); }
+      if (opts.size) { await send('Emulation.setDeviceMetricsOverride', { width: opts.size[0], height: opts.size[1], deviceScaleFactor: 1, mobile: false }); }
       await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await send('Page.navigate', { url: FIXTURE + query });
       for (let i = 0; i < 40; i++) { if (await ev('!!window.__ready')) break; await sleep(150); }
@@ -220,6 +221,110 @@ const SCENARIOS = {
   },
 
   // 各時段、日夜截圖（供人眼看）
+  // G1a 第二步：換樹仁選樹種（已解鎖才列、價錢、贈送个先用）、種新樹種
+  async species(c, R) {
+    await c.open('?preset=g1a');
+    const rows = JSON.parse(await c.ev(`JSON.stringify([...document.querySelectorAll('.hg-species')].map(r=>({k:r.dataset.sp,t:r.textContent})))`));
+    R.expect(rows.map((r) => r.k).sort().join() === 'camphor,common,persimmon,tung', '淨列已解鎖个樹種（臺灣欒樹未解鎖毋列）：' + rows.map((r) => r.k));
+    R.expect(/20 💧/.test(rows.find((r) => r.k === 'persimmon').t) && /10 💧/.test(rows.find((r) => r.k === 'tung').t), '各顯示級別價錢（柿樹 20、油桐 10）');
+    R.expect(rows.find((r) => r.k === 'persimmon').t.indexOf('含解鎖送个') >= 0, '有解鎖贈送个樹仁，標示出來');
+    const s0 = await c.state();
+    R.expect(s0.seeds.persimmon === 1 && s0.bank === 500 - 101, '起始：柿樹樹仁 1 粒（贈送）；水缸 ' + s0.bank);
+    await c.ev(`document.querySelector('.hg-species[data-sp=persimmon] [data-hg=buy]').scrollIntoView({block:'center'})`); await sleep(150);
+    const bb = await c.center('.hg-species[data-sp=persimmon] [data-hg=buy]'); await c.click(bb.x, bb.y);
+    const s1 = await c.state();
+    R.expect(s1.seeds.persimmon === 2 && s0.bank - s1.bank === 20, '換 1 粒柿樹樹仁：水缸 −20、樹仁 +1');
+    await c.ev('window.scrollTo(0,0)'); await sleep(150);
+    const cv = await c.center('canvas.hg-ov'), n0 = s1.plots.length;
+    let planted = false;
+    for (const [fx, fy] of [[0.3, 0.78], [0.55, 0.85], [0.7, 0.7], [0.2, 0.6], [0.45, 0.62], [0.35, 0.9]]) {
+      await c.ev('window.scrollTo(0,0)'); await sleep(100);
+      if (!(await c.ev('!!document.querySelector(".hg-yard.hg-placing")'))) {
+        await c.ev(`document.querySelector('.hg-species[data-sp=persimmon] [data-hg=plant]').scrollIntoView({block:'center'})`); await sleep(150);
+        const pbtn = await c.center('.hg-species[data-sp=persimmon] [data-hg=plant]'); await c.click(pbtn.x, pbtn.y);
+        await c.ev('window.scrollTo(0,0)'); await sleep(150);
+      }
+      await c.click(cv.l + cv.w * fx, cv.t + cv.h * fy, 350);
+      if ((await c.state()).plots.length > n0) { planted = true; break; }
+    }
+    R.expect(planted, '點空地種柿樹成功');
+    const led = await c.ev('JSON.stringify(hakfaGarden.getLedger())'), L = JSON.parse(led);
+    const np = Object.keys(L.plots).filter((id) => L.plots[id].k === 'persimmon' && id !== 'ps');
+    R.expect(np.length === 1 && L.plots[np[0]].t > 0, '新地 k＝persimmon，記著種下時間');
+    R.expect((await c.state()).seeds.persimmon === 1, '種下去樹仁 −1');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // 收成循環：打子 → 收成鈕取代淋水 → 物品進倉庫、樹退回大樹 → 再淋水回到打子，毋會自動收下一輪
+  async harvest(c, R) {
+    await c.open('?preset=g1a');
+    R.expect(await c.ev('!!document.querySelector("[data-hg=harvest]") && !document.querySelector("[data-hg=pour]")'), '打子个樹：淋水鈕換成收成鈕');
+    const hb = await c.center('[data-hg=harvest]'); await c.click(hb.x, hb.y, 400);
+    let s = await c.state();
+    R.expect(s.warehouse.persimmon === 1 && s.harvTotal === 1, '收成：柿仔進倉庫 ×1');
+    R.expect(s.plots.find((p) => p.id === 'ps').n === 33 - 19, '樹退回大樹（有效淋水 14）');
+    R.expect(await c.ev('!!document.querySelector("[data-hg=pour]") && !document.querySelector("[data-hg=harvest]")'), '收成後換回淋水鈕');
+    let L = JSON.parse(await c.ev('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(L.harv.ps && Object.keys(L.harv.ps).join() === '1', '帳本記「第 1 輪」');
+    const tb = await c.center('[data-hg=tab][data-t=dex]'); await c.click(tb.x, tb.y, 300);
+    R.expect(await c.ev('document.querySelector(".hg-wh").textContent.indexOf("柿仔") >= 0'), '倉庫分頁列出柿仔');
+    R.expect(await c.ev('document.querySelectorAll(".hg-dexcard").length === 5 && document.querySelectorAll(".hg-dexcard.locked").length === 1 && document.querySelector(".hg-dexcard.locked").textContent.indexOf("？") >= 0'), '圖鑑 5 種，未解鎖个（臺灣欒樹）淨剩影摎「？」');
+    const ob = await c.center('[data-hg=tab][data-t=ops]'); await c.click(ob.x, ob.y, 300);
+    R.expect(await c.ev('(function(){for(var i=0;i<19;i++)hakfaGarden.pour();return true})()'), '再淋 19 滴');
+    s = await c.state();
+    L = JSON.parse(await c.ev('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(s.plots.find((p) => p.id === 'ps').n === 33 && Object.keys(L.harv.ps).length === 1 && s.warehouse.persimmon === 1, '長回打子，毋會自動收（倉庫仍 ×1）');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // 解鎖提示：升級後第一次打開跳一次，再開毋跳
+  async toast(c, R) {
+    await c.open('?preset=default&toast=1');
+    const t = await c.ev('(document.querySelector(".hg-toast")||{}).textContent||""');
+    R.expect(/新樹種：.+送你 1 粒樹仁/.test(t), '第一次打開有解鎖提示：' + t);
+    const seen = JSON.parse(await c.ev('localStorage.getItem("hakfaGardenLocal")')).seenUnl;
+    R.expect(seen.indexOf('plant4') >= 0 && seen.indexOf('plant8') >= 0, '看過个解鎖記在 hakfaGardenLocal（本機）');
+    const led = JSON.parse(await c.ev('localStorage.getItem("hakfaGarden")'));
+    R.expect(!('seenUnl' in led), '看過个紀錄毋進同步个帳本');
+    await c.open('?keep=1');
+    R.expect(await c.ev('!document.querySelector(".hg-toast")'), '再開一擺毋再跳');
+    await c.open('?preset=default&toast=1');
+    const ok = await c.center('[data-hg=toast-ok]'); await c.click(ok.x, ok.y, 300);
+    R.expect(await c.ev('!document.querySelector(".hg-toast")'), '按「知矣」收起來');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // G1a 截圖：淺色、暗色、窄螢幕（deviceScaleFactor 1），另加 4 種新樹 6 階段總覽
+  async g1a(c, R) {
+    for (const sch of ['light', 'dark']) {
+      await c.open('?preset=g1a&toast=1', { scheme: sch });
+      R.data[sch + '-yard'] = await c.shot(`${sch}-1-yard-toast`);
+      const ok = await c.center('[data-hg=toast-ok]'); await c.click(ok.x, ok.y, 300);
+      R.data[sch + '-ops'] = await c.shot(`${sch}-2-ops-harvest-picker`);
+      await c.ev(`document.querySelector('.hg-species[data-sp=persimmon]').scrollIntoView({block:'center'})`); await sleep(200);
+      R.data[sch + '-picker'] = await c.shot(`${sch}-2b-species-picker`);
+      await c.ev('window.scrollTo(0,0)'); await sleep(100);
+      const tb = await c.center('[data-hg=tab][data-t=dex]'); await c.click(tb.x, tb.y, 400);
+      await c.ev('window.scrollTo(0, document.body.scrollHeight)'); await sleep(200);
+      R.data[sch + '-dex'] = await c.shot(`${sch}-3-dex`);
+      await c.open('?preset=g1a', { scheme: sch, size: [1180, 520] });
+      await c.ev(`(function(){document.getElementById('g').style.display='none';var d=document.createElement('div');d.className='hg-card';d.style.cssText='background:var(--hg-pane-bg);color:var(--hg-pane-text);padding:6px;border-radius:0';
+        var h='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px">';
+        ['tung','camphor','luan','persimmon'].forEach(function(k){for(var i=0;i<6;i++)h+='<svg viewBox="0 20 200 200" style="width:100%;background:linear-gradient(var(--hg-sky-top),var(--hg-sky-bot))">'+hakfaGarden.__treeSvg(i,false,k)+'</svg>'});
+        d.innerHTML=h+'</div>';document.body.appendChild(d);document.body.style.background='var(--hg-pane-bg)'})()`);
+      await sleep(300);
+      R.data[sch + '-sheet'] = await c.shot(`${sch}-4-species-sheet`);
+    }
+    await c.open('?preset=g1a&dock=1&toast=1', { mobile: true, dsf: 1, scheme: 'light' });
+    R.data.narrowToast = await c.shot('narrow-1-toast');
+    const ok = await c.center('[data-hg=toast-ok]'); if (ok) await c.click(ok.x, ok.y, 300);
+    R.data.narrowOps = await c.shot('narrow-2-ops');
+    const tb = await c.center('[data-hg=tab][data-t=dex]'); if (tb) await c.click(tb.x, tb.y, 400);
+    R.data.narrowDex = await c.shot('narrow-3-dex');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+    R.expect(true, '截圖已存到 ' + outDir);
+  },
+
   async shots(c, R) {
     for (const h of (hour ? [hour] : ['8', '12', '17', '22'])) {
       await c.open('?preset=default'); await c.ev(`window.__hakfaGardenNow=new Date(2026,10,28,${Number(h)},0).getTime()`);
@@ -231,7 +336,7 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio'] : [scenario];
+  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio', 'species', 'harvest', 'toast'] : [scenario];
   let allPass = true;
   console.log('輸出目錄：' + outDir);
   for (const n of names) {

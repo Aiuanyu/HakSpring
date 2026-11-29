@@ -179,7 +179,7 @@
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function rgb(c) { return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; }
 
-  // opts: { base, overlay（兩張 canvas）, seed(): 數字, plots(): [{id,x,y,n,stage}], sel(): 目前選著个 id,
+  // opts: { base, overlay（兩張 canvas）, seed(): 數字, plots(): [{id,x,y,n,stage,kind}], sel(): 目前選著个 id,
   //         theme(): { dark, skyTop, skyBot, grass, grassHi, hill, rock, water, sun, fog }（皆 [r,g,b]）,
   //         sprite(stage, lod): Image|null, onSprite: 貼圖載入好後愛重繪 }
   function create(opts) {
@@ -411,7 +411,7 @@
         } else if (dr.t === 2) {
           drawDecor(dr, th, fogS, fogE, lightTint, ss.light);
         } else {
-          var key = dr.q.stage + (lod ? 'l' : 'f'), img = sprites[key] || (sprites[key] = opts.sprite(dr.q.stage, lod));
+          var key = (dr.q.kind || 'common') + dr.q.stage + (lod ? 'l' : 'f'), img = sprites[key] || (sprites[key] = opts.sprite(dr.q.stage, lod, dr.q.kind));
           var fgt = Math.max(0, Math.min(1, (dr.p.zc - fogS) / (fogE - fogS)));
           drawTreeShadow(cam, dr.w, dr.q.stage, ss, fgt);
           if (!img) { pending = true; return; }
