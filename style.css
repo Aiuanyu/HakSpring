@@ -3539,6 +3539,31 @@ tr.ios-autoplay-instruction td::before {
   color: #ffffff;
 }
 
+.gip-cat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.gip-cat-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 0.74em;
+  line-height: 1.35;
+  color: #1b4d3e;
+  background-color: #e6f4ef;
+  border: 1px solid #8fc1b0;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.gip-cat-tag.uncategorized {
+  color: #4a4a4a;
+  background-color: #ececec;
+  border-color: #c2c2c2;
+}
+
 @media (prefers-color-scheme: dark) {
   .source-tag {
     color: #aaa;
@@ -3553,6 +3578,18 @@ tr.ios-autoplay-instruction td::before {
   .cert-context-btn:hover {
     background-color: #3d5235;
     color: #ffffff;
+  }
+
+  .gip-cat-tag {
+    color: #b8ebd8;
+    background-color: #1e352e;
+    border-color: #4a7c6b;
+  }
+
+  .gip-cat-tag.uncategorized {
+    color: #d0d0d0;
+    background-color: #2f3134;
+    border-color: #5a5d62;
   }
 }
 
