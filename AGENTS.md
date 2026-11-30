@@ -278,7 +278,8 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 - **共用層用 `guarden` 命名**：`js/guarden/learn-events.js`（`window.guardenLearnEvents`）淨回答「發生了哪兜學習行為」（`counts(day)`、完整播完音檔、答題統計有變），**毋懂水滴、毋懂貝殼**；玩法用 `subscribe(fn)` 訂閱，各自換算。音檔擺數記在各玩法自家个帳本。
 - **歷史鍵名毋改名**：`hakfaGarden*`（localStorage 鍵、`window.hakfaGarden`、同步欄位 `garden`）維持原樣，改名會斷存檔摎同步。
 - 音檔偵測个旗標係 `HTMLMediaElement.prototype.__guardenPatched`（保留對舊旗標 `__hakfaGardenPatched` 个判斷，避免重複包）。載入順序：`learn-events.js`、`garden-catalog.js`、`garden-data.js` 愛在 `garden.js` 前背。
-- 測試：`tests/guarden_learn_events_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`。
+- **玩法登記制**：`js/guarden/registry.js`（`window.guardenGames`）；玩法用 `register({ id, label, mount, unmount, exportForSync, mergeIncoming, syncSettled?, badge?, prepare?, panelWidth? })` 登記，`id` 就係同步欄位名。`js/cloud-sync.js` 毋再寫死玩法名，第一次同步、合併、匯出都對登記清單逐個玩法處理（各自 try／catch）；手動匯入个欄位白名單由登記清單補。新玩法个伺服器欄位愛先加入 `functions/api/sync.js` 个 `OBJECT_FIELDS`／`PRESERVE_IF_ABSENT`。`js/guarden/shell.js` 係外殼（一顆浮動鈕、面板上方分頁、`localStorage.guardenLastTab`）；淨一個玩法時毋顯示分頁列。`window.hakfaGarden` 保留當庭院个相容入口。載入順序：`registry.js` 在各玩法前背，`shell.js` 在各玩法後背。政略線資料層在 `js/nation/`（`nation-catalog.js` 放數字，`nation-data.js` 放帳本，同步欄位 `nation`、版本欄位 `sv`），目前淨有資料層，毋接畫面。
+- 測試：`tests/guarden_learn_events_test.js`、`tests/guarden_registry_test.js`、`tests/nation_data_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`、`shell`。
 
 ### 加新同步欄位時必查（血淚教訓）
 加一個要同步的欄位，**下面四處要一起改，缺一不可**，尤其「用戶端匯出」摎「伺服器白名單」要**對稱**：
