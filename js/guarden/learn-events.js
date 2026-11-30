@@ -85,7 +85,9 @@
   }
   // 一支音檔个腔碼清單：網址（認證，只認 5 腔）→ data-dialect → data-dialect-extra
   function dialectsOf(el, src) {
-    var list = [], m = CERT_RE.exec(src || '');
+    var plain = src || '';
+    try { plain = decodeURIComponent(plain); } catch (e) { /* 毋是合法編碼就原樣 */ } // 經 /audio-proxy?url=… 轉導个網址，原網址係編碼過个
+    var list = [], m = CERT_RE.exec(plain);
     if (m && m[1] !== 'na') list.push(m[1]);
     var d = attr(el, 'data-dialect');
     if (d) list.push(d);
