@@ -22,6 +22,15 @@ on:
       - 'tests/meinung_tone_test.js'
       - 'tests/sync_survey_test.js'
       - 'tests/cloudflare_d1_sync_test.js'
+      - 'tests/garden_data_test.js'
+      - 'tests/garden_v4_test.js'
+      - 'tests/garden_v5_test.js'
+      - 'tests/garden_sync_test.js'
+      - 'tests/garden_3d_test.js'
+      - 'tests/garden_sound_test.js'
+      - 'tests/guarden_learn_events_test.js'
+      - 'js/guarden/**'
+      - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
@@ -71,6 +80,15 @@ on:
       - 'tests/meinung_tone_test.js'
       - 'tests/sync_survey_test.js'
       - 'tests/cloudflare_d1_sync_test.js'
+      - 'tests/garden_data_test.js'
+      - 'tests/garden_v4_test.js'
+      - 'tests/garden_v5_test.js'
+      - 'tests/garden_sync_test.js'
+      - 'tests/garden_3d_test.js'
+      - 'tests/garden_sound_test.js'
+      - 'tests/guarden_learn_events_test.js'
+      - 'js/guarden/**'
+      - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
@@ -128,6 +146,15 @@ jobs:
         run: node tests/pfs_to_hpp_test.js
       - name: Cloud sync (D1, sync key) tests
         run: node tests/cloudflare_d1_sync_test.js
+      - name: Garden data and sync tests
+        run: |
+          node tests/garden_data_test.js
+          node tests/garden_v4_test.js
+          node tests/garden_v5_test.js
+          node tests/garden_sync_test.js
+          node tests/garden_3d_test.js
+          node tests/garden_sound_test.js
+          node tests/guarden_learn_events_test.js
       - name: Sync preserve garden field tests
         run: node tests/sync_preserve_garden_test.js
       - name: Backup import tests
