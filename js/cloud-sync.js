@@ -196,8 +196,9 @@ async function initCloudSync() {
       await syncFromCloud();
     }
   } finally {
-    // 庭院：先同步、再判斷解鎖觸發（成功、失敗、離線都放行，庭院自己另有 8 秒保險）
-    try { if (window.hakfaGarden && typeof window.hakfaGarden.syncSettled === 'function') window.hakfaGarden.syncSettled(); } catch (_) { /* 庭院失敗毋影響同步 */ }
+    // Guarden 玩法（庭院等）：先同步、再判斷解鎖觸發（成功、失敗、離線都放行，庭院自己另有 8 秒保險）
+    // 逐個玩法各自 try／catch（js/guarden/registry.js），一個失敗毋影響其他玩法摎同步
+    try { if (window.guardenGames) window.guardenGames.syncSettled(); } catch (_) { /* 玩法失敗毋影響同步 */ }
   }
 
   // Supabase 登入（Google）暫時毋倚靠：Supabase 流量超額期間淨更新畫面，毋觸發同步
@@ -509,17 +510,16 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
   localStorage.setItem('hakkaFamiliarity', JSON.stringify(mergedFamiliarity));
   localStorage.setItem('hakkaAudioProfiles', JSON.stringify(mergedAudioProfiles));
 
-  // 庭院帳本：只增不減个帳本，合併＝聯集／同格取大，毋會互相蓋掉；較新版本个資料會被略過、毋覆蓋
+  // Guarden 玩法帳本（庭院 garden 等，走登記清單 js/guarden/registry.js）：只增不減个帳本，
+  // 合併＝聯集／同格取大，毋會互相蓋掉；較新版本个資料會被略過、毋覆蓋；某個玩法合併失敗，毋影響其他玩法
+  // 雲端還無該玩法資料：本機有就推上去
   let gardenPushNeeded = false;
-  if (data.garden && window.hakfaGarden && typeof window.hakfaGarden.mergeIncoming === 'function') {
+  if (window.guardenGames) {
     try {
-      gardenPushNeeded = window.hakfaGarden.mergeIncoming(data.garden).pushNeeded === true;
+      gardenPushNeeded = window.guardenGames.mergeAll(data).pushNeeded === true;
     } catch (e) {
-      console.warn('[CloudSync] 庭院資料合併失敗，已略過：', e);
+      console.warn('[CloudSync] Guarden 玩法資料合併失敗，已略過：', e);
     }
-  } else if (!data.garden && window.hakfaGarden && typeof window.hakfaGarden.exportForSync === 'function') {
-    // 雲端還無庭院資料：本機有就推上去
-    gardenPushNeeded = window.hakfaGarden.exportForSync() !== null;
   }
 
   // 合併偏好設定
@@ -690,7 +690,7 @@ const LEGACY_SETTING_KEYS = [
 ];
 const SAFE_SEARCH_SETTING_PATTERN = /^[\p{L}\p{N}_-]{1,32}$/u;
 const BACKUP_IMPORT_MAX_BYTES = 5 * 1024 * 1024; // 備份檔／貼上內容上限 5 MB
-const SYNC_PACKAGE_OBJECT_FIELDS = [
+const SYNC_PACKAGE_OBJECT_FIELDS_BASE = [
   'preferences',
   'learning_progress',
   'daily_stats',
@@ -700,6 +700,11 @@ const SYNC_PACKAGE_OBJECT_FIELDS = [
   'audio_profiles',
   'garden',
 ];
+// 欄位白名單 ＝ 基本欄位 ＋ 已登記玩法个欄位（js/guarden/registry.js），例：nation
+function syncPackageObjectFields() {
+  const extra = window.guardenGames ? window.guardenGames.fields() : [];
+  return [...SYNC_PACKAGE_OBJECT_FIELDS_BASE, ...extra.filter((f) => !SYNC_PACKAGE_OBJECT_FIELDS_BASE.includes(f))];
+}
 
 function decodeBase64Utf8(base64) {
   try {
@@ -734,7 +739,7 @@ function parseBackupText(text) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('format');
   const isPlain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
   const isSyncPackage =
-    Array.isArray(parsed.bookmarks) || SYNC_PACKAGE_OBJECT_FIELDS.some((key) => isPlain(parsed[key]));
+    Array.isArray(parsed.bookmarks) || syncPackageObjectFields().some((key) => isPlain(parsed[key]));
   if (isSyncPackage) return { kind: 'sync', data: sanitizeSyncPackage(parsed) };
   const isLegacy = [LEGACY_BOOKMARK_KEY, ...LEGACY_SETTING_KEYS].some((key) => key in parsed);
   if (isLegacy) return { kind: 'legacy', data: parsed };
@@ -752,7 +757,7 @@ function sanitizeSyncPackage(data) {
     if (!Array.isArray(data.bookmarks)) throw new Error('format');
     clean.bookmarks = data.bookmarks;
   }
-  for (const key of SYNC_PACKAGE_OBJECT_FIELDS) {
+  for (const key of syncPackageObjectFields()) {
     if (data[key] === undefined) continue;
     if (!isPlain(data[key])) throw new Error('format');
     clean[key] = data[key];
@@ -863,11 +868,8 @@ function exportCurrentSyncData() {
   const audioProfiles = JSON.parse(
     localStorage.getItem('hakkaAudioProfiles') || '{}'
   );
-  // 庭院帳本（js/garden）；模組無載入、抑係資料來自較新版本（毋碰）就毋放，伺服器會保留雲端原本个
-  const gardenExport =
-    window.hakfaGarden && typeof window.hakfaGarden.exportForSync === 'function'
-      ? window.hakfaGarden.exportForSync()
-      : null;
+  // Guarden 玩法帳本（庭院 garden 等，走登記清單）；模組無載入、抑係資料來自較新版本（毋碰）就毋放，伺服器會保留雲端原本个
+  const gameExports = window.guardenGames ? window.guardenGames.exportAll() : {};
 
   return {
     version: 1,
@@ -880,7 +882,7 @@ function exportCurrentSyncData() {
     daily_favs: dailyFavs,
     familiarity,
     audio_profiles: audioProfiles,
-    ...(gardenExport ? { garden: gardenExport } : {}),
+    ...gameExports,
   };
 }
 

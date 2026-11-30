@@ -102,7 +102,7 @@ function makeDevice(label) {
     const resp = await handler({ request: new Request('https://x.test' + url, { method: init.method, headers: init.headers, body: init.body }), env: { DB: db } });
     return { status: resp.status, ok: resp.ok, json: () => resp.json() };
   };
-  for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
+  for (const f of ['js/guarden/learn-events.js', 'js/guarden/registry.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js', 'js/cloud-sync.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
   }
   ctx.window.triggerCloudSync = () => {}; // 測試自己控制何時同步
@@ -124,9 +124,10 @@ function makeDevice(label) {
     const fn = fs.readFileSync(path.join(root, 'functions/api/sync.js'), 'utf8');
     const cs = fs.readFileSync(path.join(root, 'js/cloud-sync.js'), 'utf8');
     assert.ok(/'garden',\s*\/\/ 庭院帳本/.test(fn), '伺服器白名單愛有 garden');
-    assert.ok(/\.\.\.\(gardenExport \? \{ garden: gardenExport \} : \{\}\)/.test(cs), '用戶端愛匯出 garden');
-    assert.ok(/mergeIncoming\(data\.garden\)/.test(cs), '用戶端愛合併雲端 garden');
-    assert.ok(/'garden',\n\];/.test(cs), '手動匯入欄位白名單愛有 garden');
+    assert.ok(/\.\.\.gameExports,/.test(cs) && /guardenGames\.exportAll\(\)/.test(cs), '用戶端愛經登記清單匯出玩法（含 garden）');
+    assert.ok(/guardenGames\.mergeAll\(data\)/.test(cs), '用戶端愛經登記清單合併雲端玩法資料');
+    assert.ok(/'garden',\n\];/.test(cs), '手動匯入欄位白名單基本欄位愛有 garden');
+    assert.ok(/guardenGames\.register\(\{\s*id: 'garden'/.test(fs.readFileSync(path.join(root, 'js/garden/garden.js'), 'utf8')), '庭院愛登記做 garden 玩法');
     // 回歸：按下指標个當下毋可捕捉指標（會把後續 click 改送給 svg，樹个選取就失效；Zen／Firefox 重現）
     const gj = fs.readFileSync(path.join(root, 'js/garden/garden.js'), 'utf8');
     const down = gj.slice(gj.indexOf('el.onpointerdown = function'), gj.indexOf('el.onpointermove = function'));
@@ -223,7 +224,7 @@ function makeDevice(label) {
     const store = D.store;
     store.clear();
     store.set('hakfaGarden', JSON.stringify({ bank: 12, plots: [{ k: 'common', n: 5 }, { k: 'common', n: 2 }], sel: 1, seeds: { common: 1 } }));
-    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+    for (const f of ['js/guarden/learn-events.js', 'js/guarden/registry.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
     const st = D.G().getState();
     assert.strictEqual(st.bank, 12);
     assert.deepStrictEqual(st.plots.map((p) => p.n), [5, 2]);
@@ -243,7 +244,7 @@ function makeDevice(label) {
     const v3 = { v: 3, ep: 0, seed: 777, since: '2026-11-01', earned: { '2026-11-01': 50 }, audio: {}, spent: { p0: { d1: 4 } }, buys: { common: { d1: [3, 30] } },
       plots: { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000 }, a: { k: 'common', o: 1, x: 2000, y: 2000 }, b: { k: 'common', o: 2, x: 8000, y: 2000 }, c: { k: 'common', o: 3, x: 2000, y: 8000 } }, adj: {}, base: {} };
     store.set('hakfaGarden', JSON.stringify(v3));
-    for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+    for (const f of ['js/guarden/learn-events.js', 'js/guarden/registry.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
     const backups = [...store.keys()].filter((k) => k.indexOf('hakfaGardenBackup-v3-') === 0);
     assert.strictEqual(backups.length, 1, '升級前 v3 原始資料有備份');
     assert.deepStrictEqual(JSON.parse(store.get(backups[0])), v3, '備份就係原始 v3');
@@ -268,7 +269,7 @@ function makeDevice(label) {
       D.store.clear();
       D.store.set('hakfaGarden', JSON.stringify(mkv4()));
       if (withKey) D.store.set('hakkaSyncKey', 'ABCDEFGH23456723ABCDEFGH234567AB');
-      for (const f of ['js/guarden/learn-events.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
+      for (const f of ['js/guarden/learn-events.js', 'js/guarden/registry.js', 'js/garden/garden-catalog.js', 'js/garden/garden-data.js', 'js/garden/garden.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), D);
       return { D, timers, led: () => JSON.parse(D.store.get('hakfaGarden')) };
     };
     // 有金鑰：載入時先留等；同步結束（syncSettled）才抽
