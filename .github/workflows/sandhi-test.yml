@@ -32,6 +32,7 @@ on:
       - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
+      - 'tests/sync_preserve_guarden_test.js'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
       - 'migrations/**'
@@ -90,6 +91,7 @@ on:
       - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
+      - 'tests/sync_preserve_guarden_test.js'
       - 'tests/backup_import_test.js'
       - 'functions/api/sync.js'
       - 'migrations/**'
@@ -156,7 +158,9 @@ jobs:
           node tests/garden_sound_test.js
           node tests/guarden_learn_events_test.js
       - name: Sync preserve garden field tests
-        run: node tests/sync_preserve_garden_test.js
+        run: |
+          node tests/sync_preserve_garden_test.js
+          node tests/sync_preserve_guarden_test.js
       - name: Backup import tests
         run: node tests/backup_import_test.js
       - name: Sync survey tests

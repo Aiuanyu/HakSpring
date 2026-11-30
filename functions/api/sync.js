@@ -25,10 +25,12 @@ const OBJECT_FIELDS = [
   'familiarity',
   'audio_profiles',
   'garden', // 庭院帳本（js/garden/garden-data.js）；伺服器毋解讀，原樣存
+  'nation', // Guarden 政略線帳本（js/nation/nation-data.js）；同上，原樣存
+  'guarden', // Guarden 外殼自家欄位（預留）；同上，原樣存
 ];
 // 用戶端這擺無送、但雲端已經有个欄位：保留雲端原本个。避免舊版網頁（還無這欄位）推上來，
-// 就把較新版本寫入个資料整欄洗掉。（目前淨 garden；其他欄位沿用既有行為）
-const PRESERVE_IF_ABSENT = ['garden'];
+// 就把較新版本寫入个資料整欄洗掉。（目前淨 Guarden 个玩法欄位；其他欄位沿用既有行為）
+const PRESERVE_IF_ABSENT = ['garden', 'nation', 'guarden'];
 
 function corsHeaders(request) {
   if (!request || !request.headers) return {};
