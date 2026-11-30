@@ -3,7 +3,7 @@
 // 係 headless 模擬事件測毋出來个互動問題（指標捕捉、拖曳卡住、觸控捲動…）个保險。用法見 README.md。
 //
 //   node tests/manual/garden/run.js <情境> [--scheme light|dark] [--hour 0-23] [--out 目錄]
-//   情境：select | focus | gestures | pour | mobile | audio | species | harvest | toast | rotate | label（截圖） | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
+//   情境：select | focus | gestures | pour | mobile | shell | audio | species | harvest | toast | rotate | label（截圖） | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
 //
 // 需要 Node 22（內建 WebSocket、fetch）。Chrome 路徑可用環境變數 CHROME 指定。
 const { spawn } = require('child_process');
@@ -180,6 +180,27 @@ const SCENARIOS = {
     R.expect(await c.ev('document.querySelector(".hg-row small").textContent.indexOf("開花") >= 0'), '長大到「開花」');
     R.expect(await c.ev('document.querySelector("[data-hg=pour]").textContent') === '淋水', '按鈕寫「淋水」');
     R.expect(c.errors.length === 0, '無 JS 例外');
+  },
+
+  // Guarden 外殼（js/guarden/shell.js）：單一玩法無分頁列；加登記第二個假玩法才出現分頁；切分頁呼叫 unmount、記住上次分頁
+  async shell(c, R) {
+    await c.open('?preset=default&dock=1', { mobile: true });
+    const q = (e) => c.ev(e);
+    R.expect(await q('!document.querySelector(".gd-tabs") || document.querySelector(".gd-tabs").hidden'), '只有庭院一個玩法：毋顯示分頁列');
+    R.expect(await q('!!document.querySelector("#gardenDockPane canvas.hg-ov")'), '庭院有 mount（3D 畫布在）');
+    await q('window.__log=[];guardenGames.register({id:"fake",label:"假玩法",mount:function(el){el.textContent="FAKE";__log.push("mount")},unmount:function(){__log.push("unmount")},exportForSync:function(){return null},mergeIncoming:function(){return {pushNeeded:false}}})');
+    await sleep(200);
+    R.expect(await q('document.querySelectorAll(".gd-tab").length') === 2, '登記第二個玩法：出現兩個分頁');
+    await q('document.querySelector("[data-gd-tab=fake]").click()'); await sleep(300);
+    R.expect(await q('document.querySelector(".hg-dock-body").textContent') === 'FAKE', '切到假玩法：面板顯示假玩法內容');
+    R.expect(await q('localStorage.getItem("guardenLastTab")') === 'fake', '記住上次分頁');
+    R.expect(await q('!document.querySelector("canvas.hg-ov")'), '庭院畫布已移除');
+    await q('document.querySelector("[data-gd-tab=garden]").click()'); await sleep(500);
+    R.expect(await q('JSON.stringify(__log)') === '["mount","unmount"]', '假玩法 mount 一擺、切走時 unmount 一擺');
+    R.expect(await q('!!document.querySelector("canvas.hg-ov")'), '切回庭院：重新 mount');
+    await q('document.querySelector(".hg-dock-close").click()'); await sleep(200);
+    R.expect(await q('document.getElementById("gardenDockPane").hidden'), '關閉面板');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
   },
 
   // 手機（390×740、觸控）：面板上下滑、關閉鈕釘住、橫向拖曳旋轉
@@ -373,7 +394,7 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'audio', 'species', 'harvest', 'toast', 'rotate'] : [scenario];
+  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'shell', 'audio', 'species', 'harvest', 'toast', 'rotate'] : [scenario];
   let allPass = true;
   console.log('輸出目錄：' + outDir);
   for (const n of names) {
