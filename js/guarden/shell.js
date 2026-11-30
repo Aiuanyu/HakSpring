@@ -20,7 +20,7 @@
   var inited = false, current = null, isOpen = false;
 
   function warn(msg, e) { try { console.warn('[guarden] ' + msg, e); } catch (e2) { /* 無 */ } }
-  function games() { return window.guardenGames ? window.guardenGames.list() : []; }
+  function games() { return window.guardenGames ? window.guardenGames.list().filter(function (g) { return !g.hidden; }) : []; } // 隱藏玩法（hidden）淨同步，毋出分頁
   function gameById(id) { return games().filter(function (g) { return g.id === id; })[0] || null; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 無法存就算 */ } }

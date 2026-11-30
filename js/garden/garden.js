@@ -25,7 +25,10 @@
   var SEEDS = {}; // 每個樹種一種樹仁，名稱價錢讀目錄（樹種名係中文暫名，客話名待查證）
   Object.keys(CAT.SPECIES).forEach(function (k) { SEEDS[k] = { name: '🌰 ' + CAT.SPECIES[k].name, price: CAT.SPECIES[k].price }; });
   var TIER_NAME = { common: '普通', rare: '少見', epic: '珍稀', season: '節慶限定' };
-  var ITEM_ICON = { pod: '🫘', tung_flower: '🌼', camphor_crystal: '🌿', luan_capsule: '🏮', persimmon: '🍊' };
+  // 物品圖示（emoji 暫代，G1b-2 再換正式圖）；無對著就用 📦
+  var ITEM_ICON = { pod: '🫘', tung_flower: '🌼', camphor_crystal: '🌿', luan_capsule: '🏮', persimmon: '🍊',
+    wood: '🪵', tung_seed: '🌰', tung_oil: '🛢️', hoshigaki: '🍡', charcoal: '⚫', oil_lamp: '🪔', luan_lights: '🏮', xmas_lights: '🎄', camphor_stool: '🪑',
+    local_si: '🎁', local_na: '🎁', local_ha: '🎁', local_da: '🎁', local_rh: '🎁', local_zh: '🎁' };
   var MAX_PLOTS = GD.MAX_PLOTS; // 庭院最多幾塊地（暫定；地愛濟，排版自動變格狀）
   // 階段：落泥、生筍、樹秧、大樹、開花、打子（結出種莢，預埋往後會有產物个伏筆）。at＝累積淋幾滴到這階段（暫定）
   var STAGES = ['🌰 落泥', '🌱 生筍', '🌿 樹秧', '🌳 大樹', '🌸 開花', '🫘 打子'].map(function (name, i) {
@@ -102,13 +105,15 @@
 
   // 讀取模型：畫面用个唯讀推算結果（每次帳本有變就重算）
   var state = { bank: 0, plots: [], sel: 0, seeds: {}, credited: 0, audio: 0 };
+  // 共用合成紀錄（js/guarden/crafts.js，同步欄位 guarden）；模組無載入就當空个
+  function craftsData() { return window.guardenCrafts ? window.guardenCrafts.get() : null; }
   function rebuild() {
-    var d = GD.derive(G), t = todayStr();
+    var d = GD.derive(G, craftsData()), t = todayStr();
     // n＝有效淋水量（已扣掉收成退回个滴數；沒收成過就等於累積淋水量），畫面个階段摎「已淋幾滴」都用它
     var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y, t: q.t || 0 }; });
     var sel = 0;
     for (var i = 0; i < plots.length; i++) if (plots[i].id === local.sel) sel = i;
-    state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, harvTotal: d.harvTotal };
+    state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, short: d.short, frags: d.frags, placed: d.placed, harvTotal: d.harvTotal };
     Object.keys(SEEDS).forEach(function (k) { if (!(k in state.seeds)) state.seeds[k] = 0; });
     return d;
   }
@@ -189,7 +194,7 @@
     if (!q || stageIndex(q.n, q.k) < STAGES.length - 1) return null;
     if (!GD.harvest(G, q.id, Date.now())) return null;
     persist(true);
-    var item = CAT.species(q.k).item;
+    var item = CAT.itemsOf(CAT.species(q.k))[0]; // 畫面提示用第一個物品（油桐：桐花）；其餘物品照樣進倉庫
     return { item: item, count: (state.warehouse || {})[item] || 0 };
   }
 
@@ -961,7 +966,7 @@
           all.map(function (k) {
             var sp0 = CAT.SPECIES[k], on = known.indexOf(k) >= 0;
             return '<div class="hg-dexcard' + (on ? '' : ' locked') + '" data-sp="' + k + '"><svg viewBox="0 30 200 200" aria-hidden="true">' + (on ? treeSvg(5, true, k) : silhouetteSvg()) + '</svg>' +
-              '<div class="hg-dexname">' + (on ? esc(sp0.name) : '？？？') + '</div><small>' + (on ? TIER_NAME[sp0.tier] + '・' + esc(CAT.ITEMS[sp0.item].name) : '還無解鎖') + '</small></div>';
+              '<div class="hg-dexname">' + (on ? esc(sp0.name) : '？？？') + '</div><small>' + (on ? TIER_NAME[sp0.tier] + '・' + esc(CAT.itemsOf(sp0).map(function (it) { return CAT.ITEMS[it].name; }).join('、')) : '還無解鎖') + '</small></div>';
           }).join('') + '</div></div>';
       } else {
         body = '<div class="hg-row"><div>💧 水缸 <b>' + state.bank + '</b>　<small>' + (state.plots.length > 1 ? '<button type="button" class="hg-step" data-hg="prev" aria-label="上一欉">‹</button> 第 ' + (state.sel + 1) + '／' + state.plots.length + ' 塊 <button type="button" class="hg-step" data-hg="next" aria-label="下一欉">›</button>：' : '') + CAT.species(q.k).name + '・' + STAGES[idx].name + '（已淋 ' + q.n + ' 滴）</small></div>' +
@@ -1264,9 +1269,17 @@
       if (typeof window.showGardenDropHint === 'function') window.showGardenDropHint(gained);
     }
   }
+  // 按腔記學習次數（名產碎片用）：音檔播完、答題事件帶腔碼，各腔記 1 擺；毋影響水滴入帳
+  function noteLearnDialects(ev) {
+    if (newerFlag || pending || !ev || !Array.isArray(ev.dialects) || !ev.dialects.length) return;
+    var day = todayStr(), any = false;
+    ev.dialects.forEach(function (c) { if (GD.noteLearn(G, day, c, local.dev)) any = true; });
+    if (any) persist(true);
+  }
   var lastGained = 0; // 最近一次 stats 事件新增个滴數（供相容入口 onStatsChanged 回傳）
   LE.subscribe(function (ev) {
-    if (ev.type === 'audio') onAudioPlayed();
+    if (ev.type === 'audio') { noteLearnDialects(ev); onAudioPlayed(); }
+    else if (ev.type === 'answer') noteLearnDialects(ev);
     else if (ev.type === 'stats') {
       var gained = sync();
       if (gained > 0 && dock.refresh) dock.refresh();
@@ -1287,6 +1300,7 @@
     plant: plant,
     canPlaceAt: canPlaceAt,
     getState: function () { return JSON.parse(JSON.stringify(state)); },
+    recompute: function () { rebuild(); if (dock.refresh) dock.refresh(); }, // 合成紀錄（guarden 欄位）有變，重算倉庫
     getLedger: function () { return JSON.parse(JSON.stringify(G)); }, // 原始帳本（除錯、測試用）
     getDevice: function () { return local.dev; },
     __treeSvg: function (stage, lod, kind) { return treeSvg(stage, lod, kind); }, // 測試、截圖用：樹个 SVG 內容
