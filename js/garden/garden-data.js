@@ -26,7 +26,7 @@
 //   unl    { 觸發id: 樹種id }                           v4。解鎖紀錄（plant4／plant8…／ripe1／harv10／harv50／harv100）；合併：聯集，同一觸發兩邊無共樣取字母序較小者
 //   unlD   { 觸發id: YYYY-MM-DD }                       v4。解鎖日期；合併：取較早个
 //   uns    { 樹種id: YYYY-MM-DD }                       v5。已解鎖个樹種摎首次日期，只增不減；合併：聯集，同一樹種取較早日期。兩台對同一觸發抽著無共樣，兩種都留（unl 个觸發紀錄淨用來記「這個觸發抽過矣」）
-//   cut    { 地塊id: { 輪次: 切開時間（毫秒） } }       v6。「大粒」切開開獎。只有大粒（hash(rid, 地塊, 輪次) < BIG.p）个輪次切得；合併：聯集，同格取較早个時間
+//   cut    { 地塊id: { 輪次: [切開時間（毫秒）, 樹種k] } }   v6。「大粒」切開開獎（舊格式係單一數字，仍讀得）。只有大粒（hash(rid, 地塊, 輪次) < BIG.p）个輪次切得；k＝切開當下抽中个樹仁樹種（非 seed 獎品為 ''），之後毋變。合併：聯集，同格 t 較早个整筆勝出（同 t 取 k 較小者）
 //   deco   { 放置id: { k: 物品, x, y, t: 放下時間, off: 收回時間（0＝還在） } }   v6。庭院放置个物品；id＝裝置id＋流水號。合併：聯集；同一個 id 个 off 取較大（收回矣就係收回），k、x、y、t 以 t 較早个一方為準（同 t 取字典序較小）
 //   dlx    { 日期: { 腔碼: { 裝置: 次數 } } }          v6。按腔个學習次數（音檔完整播完＋答題）；合併：同格取大。腔碼 si na ha da rh zh（見 CAT.LOCAL）
 //   adj    { 裝置: [加, 減] }                      開發／補償用調整，合併：逐項取大
@@ -140,7 +140,7 @@
       if (!ID_RE.test(p) || !isObj(raw.cut[p])) return;
       s.cut[p] = {};
       Object.keys(raw.cut[p]).forEach(function (r) {
-        if (/^[1-9]\d{0,5}$/.test(r) && Number(r) <= MAX_HARV && Object.keys(s.cut[p]).length < MAX_HARV) s.cut[p][r] = num(raw.cut[p][r]);
+        if (/^[1-9]\d{0,5}$/.test(r) && Number(r) <= MAX_HARV && Object.keys(s.cut[p]).length < MAX_HARV) s.cut[p][r] = cutEntry(raw.cut[p][r]);
       });
     });
     keysOf(raw.deco).forEach(function (id) {
@@ -337,6 +337,11 @@
     return pz.kind === 'drops' ? { kind: 'drops', n: pz.n } : { kind: 'wood', n: pz.n };
   }
 
+  // cut 个值：舊格式係數字 t，新格式係 [t, k]（k＝切開當下抽中个樹仁樹種，非 seed 獎品為 ''）。統一讀成 [t, k]
+  function cutEntry(v) {
+    if (Array.isArray(v)) return [num(v[0]), ID_RE.test(v[1] || '') ? v[1] : ''];
+    return [num(v), ''];
+  }
   // 合成紀錄可傳 { v, crafts: {id:{r,t}} } 抑直接傳 { id:{r,t} }
   function craftMap(c) {
     if (!isObj(c)) return {};
@@ -377,7 +382,7 @@
       rounds.forEach(function (r) {
         var big = isBig(s, id, r), cutT = s.cut && s.cut[id] ? s.cut[id][r] : undefined;
         // 切開过个就算（切个當下係大粒；之後帳本代號合併收斂也毋會反悔）
-        if (cutT !== undefined) { cutRounds.push({ plot: id, round: r, kind: q.k }); bigs.push({ round: r, cut: true }); }
+        if (cutT !== undefined) { cutRounds.push({ plot: id, round: r, kind: q.k, k: cutEntry(cutT)[1] }); bigs.push({ round: r, cut: true }); }
         else if (big) bigs.push({ round: r, cut: false });
       });
       return { id: id, k: q.k, o: q.o, s: !!q.s, n: n, x: q.x, y: q.y, t: q.t || 0, h: h, p: p, stage: stageOfP(sp, p), bigs: bigs };
@@ -396,6 +401,7 @@
     var prizeSeeds = {}, prizeDrops = 0, prizes = [];
     cutRounds.forEach(function (c) {
       var pz = prizeOf(s, c.plot, c.round, c.kind, unlockedList);
+      if (pz.kind === 'seed' && c.k) pz.species = c.k; // 切開當下記下个樹種：之後解鎖新樹種毋會變；舊格式（無 k）照現況抽
       prizes.push({ plot: c.plot, round: c.round, prize: pz });
       if (pz.kind === 'seed') addTo(prizeSeeds, pz.species, 1);
       else if (pz.kind === 'drops') prizeDrops += pz.n;
@@ -566,7 +572,10 @@
     [a.cut, b.cut].forEach(function (m) { // 聯集；同一格取較早个時間
       keysOf(m).forEach(function (id) {
         s.cut[id] = s.cut[id] || {};
-        Object.keys(m[id]).forEach(function (r) { var cur = s.cut[id][r]; s.cut[id][r] = cur === undefined ? m[id][r] : Math.min(cur, m[id][r]); });
+        Object.keys(m[id]).forEach(function (r) { // 同一格：t 較早个整筆勝出，t 一樣取 k 較小者（全序）
+          var q = cutEntry(m[id][r]), cur = s.cut[id][r];
+          if (cur === undefined || q[0] < cur[0] || (q[0] === cur[0] && q[1] < cur[1])) s.cut[id][r] = q;
+        });
       });
     });
     s.deco = {};
@@ -679,7 +688,8 @@
     if (!pl || !pl.bigs.some(function (b) { return b.round === round && !b.cut; })) return false; // 要已收成、是大粒、無切過
     s.cut[plotId] = s.cut[plotId] || {};
     if (s.cut[plotId][round] !== undefined) return false;
-    s.cut[plotId][round] = num(now);
+    var pz = prizeOf(s, plotId, round, s.plots[plotId].k, derive(s).unlocked); // 切开當下就定樹仁樹種，記進帳本
+    s.cut[plotId][round] = [num(now), pz.kind === 'seed' ? pz.species : ''];
     return true;
   }
   function nextDecoId(s, dev) { // 裝置 id ＋流水號：這台裝置已有个最大號加一

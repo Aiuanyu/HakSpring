@@ -85,12 +85,40 @@ assert.deepStrictEqual(CAT.validate(), []);
   assert.strictEqual(G.cutBig(A, 'p0', isBig, 400), false, '切過毋可再切');
   assert.ok(G.cutBig(B, 'p0', isBig, 200));
   const AB = G.merge(A, B);
-  assert.strictEqual(AB.cut.p0[isBig], 200, '同格取較早');
+  assert.strictEqual(AB.cut.p0[isBig][0], 200, '同格取較早');
   assert.ok(G.equal(AB, G.merge(B, A)));
   assert.ok(D(AB).plots[0].bigs.filter((x) => x.round === isBig)[0].cut);
   assert.ok(D(AB).plots[0].bigs.filter((x) => x.round === isBig)[0].prize, '切開後有獎品描述');
   assert.strictEqual(D(AB).prizes.length, 1);
   console.log('  ✅ 3. 切開只能一次、合併取較早 PASS');
+}
+
+// 3b. 樹仁獎品樹種切開當下就定：之後解鎖新樹種毋會變；兩台解鎖集不同各切同一輪，合併收斂
+{
+  const s = mk(); harvestN(s, 'p0', 120);
+  const seedRound = D(s).plots[0].bigs.map((b) => b.round).filter((r) => G.prizeOf(s, 'p0', r, 'common', ['common']).kind === 'seed')[0];
+  assert.ok(seedRound, '找得著 seed 獎品个大粒');
+  const A = clone(s), B = clone(s);
+  ['tung', 'luan', 'camphor', 'persimmon'].forEach((k) => { B.uns[k] = '2026-11-02'; });
+  assert.ok(G.cutBig(A, 'p0', seedRound, 100) && G.cutBig(B, 'p0', seedRound, 200));
+  assert.strictEqual(A.cut.p0[seedRound][1], 'common', 'A 淨解鎖 common');
+  const kB = B.cut.p0[seedRound][1];
+  assert.ok(kB && CAT.SPECIES[kB]);
+  const before = D(A).prizes.filter((z) => z.round === seedRound)[0].prize.species;
+  A.uns.tung = '2026-11-03'; A.uns.luan = '2026-11-03'; A.uns.camphor = '2026-11-03'; A.uns.persimmon = '2026-11-03'; // 之後解鎖新樹種
+  assert.strictEqual(D(A).prizes.filter((z) => z.round === seedRound)[0].prize.species, before, '切開後解鎖新樹種，獎品樹種毋變');
+  const m = G.merge(A, B);
+  assert.ok(G.equal(m, G.merge(B, A)));
+  assert.deepStrictEqual(m.cut.p0[seedRound], [100, 'common'], 't 較早个整筆勝出');
+  assert.strictEqual(D(m).prizes.filter((z) => z.round === seedRound)[0].prize.species, 'common');
+  // 同 t 取 k 較小者
+  const C = clone(s), E = clone(s); C.cut.p0 = { [seedRound]: [5, 'tung'] }; E.cut.p0 = { [seedRound]: [5, 'luan'] };
+  assert.deepStrictEqual(G.merge(C, E).cut.p0[seedRound], [5, 'luan']);
+  assert.ok(G.equal(G.merge(C, E), G.merge(E, C)));
+  // 舊格式（數字）照現況抽
+  const L = clone(s); L.cut.p0 = { [seedRound]: 7 };
+  assert.strictEqual(D(L).prizes[0].prize.kind, 'seed');
+  console.log('  ✅ 3b. 樹仁獎品樹種切開當下記錄 PASS');
 }
 
 // 4. 倉庫推算：柴、油桐桐花＋桐子、獎品進倉庫（seed／drops／same／wood）
@@ -198,7 +226,7 @@ assert.deepStrictEqual(CAT.validate(), []);
   function rnd(seed) { let x = seed; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; }
   function gen(seed) {
     const r = rnd(seed), s = mk('rid' + (seed % 3));
-    ['p0', 'q1'].forEach((id) => { s.cut[id] = {}; for (let i = 0; i < 4; i++) if (r() < 0.6) s.cut[id][1 + Math.floor(r() * 5)] = Math.floor(r() * 1000); });
+    ['p0', 'q1'].forEach((id) => { s.cut[id] = {}; for (let i = 0; i < 4; i++) if (r() < 0.6) s.cut[id][1 + Math.floor(r() * 5)] = r() < 0.3 ? Math.floor(r() * 1000) : [Math.floor(r() * 4), ['', 'tung', 'luan'][Math.floor(r() * 3)]]; });
     for (let i = 0; i < 5; i++) if (r() < 0.8) {
       const id = ['A_1', 'A_2', 'B_1'][Math.floor(r() * 3)];
       s.deco[id] = { k: ['oil_lamp', 'tung_flower', 'camphor_stool'][Math.floor(r() * 3)], x: Math.floor(r() * 3) * 100, y: Math.floor(r() * 3) * 100, t: Math.floor(r() * 4), off: r() < 0.5 ? 0 : Math.floor(r() * 50) };
@@ -223,7 +251,7 @@ assert.deepStrictEqual(CAT.validate(), []);
   // 帳本壞資料清洗
   const dirty = mk(); dirty.cut = { p0: { 0: 1, 1: 5, abc: 3, 99999999: 1 }, '壞 id': { 1: 1 } }; dirty.deco = { A_1: { k: '壞 k', x: 1 }, 'ok': { k: 'oil_lamp', x: 99999, y: -5, t: 3 } }; dirty.dlx = { bad: { si: { A: 1 } }, '2026-12-01': { si: { A: 3, '壞': 9 }, 'bad code': { A: 1 } } };
   const cl = G.clean(dirty);
-  assert.deepStrictEqual(cl.cut, { p0: { 1: 5 } });
+  assert.deepStrictEqual(cl.cut, { p0: { 1: [5, ''] } }, '舊格式數字讀成 [t, ""]');
   assert.deepStrictEqual(cl.deco, { ok: { k: 'oil_lamp', x: 10000, y: 0, t: 3, off: 0 } });
   assert.deepStrictEqual(cl.dlx, { '2026-12-01': { si: { A: 3 } } });
   console.log('  ✅ 8. 合併三律（cut、deco、dlx）PASS');
