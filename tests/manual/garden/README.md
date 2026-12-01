@@ -25,8 +25,13 @@ CHROME=/path/to/chrome node tests/manual/garden/run.js all   # 指定 Chrome 位
 | `toast` | 解鎖提示第一次跳、再開毋跳、看過个記在本機 |
 | `shots` | 日夜、各時段截圖（供人眼看） |
 | `g1a` | 新樹種畫面截圖：淺色、暗色、窄螢幕（不在 `all` 裡）：`--out 目錄` |
+| `big` | G1b-2：樹上大粒果實、收成提示列全部物品、切開動畫、獎品入帳、減少動態直接顯示結果 |
+| `craft` | G1b-2：加工合成（材料不足停用、合成成功、假時鐘跳過加工等待、月份限定、外殼重畫後仍在倉庫分頁） |
+| `place` | G1b-2：放置（3D、2D 各放一次、離樹太近被擋、點選收回） |
+| `glow` | G1b-2：夜間發光（3D 比對有無油燈的像素、2D 發光圓、火苗閃爍與減少動態） |
+| `g1b2` | G1b-2 截圖：倉庫頁、切開動畫中途、放了裝飾的白天／黃昏／夜晚（3D、2D）、手機寬度（不在 `all` 裡）：`--out 目錄` |
 
-`fixture.html` 會先塞好存檔再載入真个 `js/garden/*.js`；網址參數 `?preset=default|pour|few|g1a`（另有 `&toast=1`、`&keep=1`）、`&dock=1`（模擬主站浮動面板）。
+`fixture.html` 會先塞好存檔再載入真个 `js/garden/*.js`；網址參數 `?preset=default|pour|few|g1a|g1b`（g1b＝v6 帳本，收成過、有大粒；`&decos=1` 另放好五種裝飾；另有 `&toast=1`、`&keep=1`）、`&dock=1`（模擬主站浮動面板）。
 
 ## 本機測試伺服器與雲端同步
 

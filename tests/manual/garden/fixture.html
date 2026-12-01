@@ -2,6 +2,7 @@
 <!-- 庭院手動／CDP 驗證用頁面：預先塞好存檔再載入真个 garden 模組。用法見 README.md。
      網址參數：?preset=default（11 塊地、種子充足、開發者面板）｜pour（選著 x4，差 1 滴開花）｜few（3 塊地，供種植）
               ｜g1a（v4 帳本：相思樹、油桐、樟樹、柿樹各一，已解鎖油桐、樟樹、柿樹，選著打子个柿樹，臺灣欒樹未解鎖）
+              ｜g1b（v6 帳本：收成過个油桐、柿樹、樟樹，有未切開个大粒，柿樹這一輪是大粒；&decos=1 另放好五種裝飾，供截圖）
               &toast=1 保留「未看過解鎖」（預設把所有解鎖都當看過，免得提示蓋著別个情境）｜&keep=1 毋清存檔、毋重塞（驗證重新開啟）
               &w=680 面板寬度（預設 680，太寬會被右側浮動 💧 鈕蓋著） -->
 <meta charset="utf-8">
@@ -38,8 +39,33 @@
   if (mobile) { document.getElementById('g').style.display = 'none'; localStorage.setItem('hakfaGardenDockOpen', '1'); document.getElementById('floatingStartGameBtn').style.display = 'block'; }
   window.__errs = []; window.addEventListener('error', function (e) { window.__errs.push(e.message); });
   var base = '../../../js/garden/';
-  ['../guarden/learn-events.js', '../guarden/registry.js', 'garden-catalog.js', 'garden-data.js', '../guarden/crafts.js', 'garden-3d.js', 'garden-sound.js', 'garden.js', '../guarden/shell.js'].reduce(function (p, f) {
-    return p.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = base + f; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
-  }, Promise.resolve()).then(function () { if (!mobile) hakfaGarden.mount(document.getElementById('g')); window.__ready = true; });
+  // g1b：v6 帳本（收成過个油桐、柿樹、樟樹；柿樹現在打子且這一輪是大粒；油桐有未切開个大粒）。要用 garden-data.js 个 isBig 挑出對个帳本代號，所以資料層載入後才寫入存檔
+  function buildG1b() {
+    var GD = window.hakfaGardenData, t0 = Date.now() - 3 * 86400000, s, rid, n;
+    for (n = 0; n < 40000; n++) {
+      rid = 'g1b' + n; s = GD.emptyState(today, 20261128); s.rid = rid;
+      var bigTg = [1, 2, 3, 4].filter(function (r) { return GD.isBig(s, 'tg', r); }).length;
+      if (GD.isBig(s, 'ps', 4) && bigTg >= 1 && bigTg <= 2) break;
+    }
+    s.since = today; s.earned[today] = 500; s.buys = { common: { d1: [3, 0] } };
+    s.plots = { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000, t: 0 }, tg: { k: 'tung', o: 1, x: 2200, y: 6500, t: t0 }, cp: { k: 'camphor', o: 2, x: 7800, y: 6300, t: t0 },
+      ps: { k: 'persimmon', o: 3, x: 5200, y: 8400, t: t0 }, lu: { k: 'luan', o: 4, x: 3300, y: 3100, t: t0 }, c2: { k: 'common', o: 5, x: 6900, y: 3000, t: t0 } };
+    s.spent = { p0: { d1: 15 }, tg: { d1: 61 }, cp: { d1: 22 }, ps: { d1: 90 }, lu: { d1: 14 }, c2: { d1: 9 } };
+    s.harv = { tg: { 1: t0, 2: t0, 3: t0, 4: t0 }, cp: { 1: t0 }, ps: { 1: t0, 2: t0, 3: t0 } };
+    s.unl = { plant4: 'tung', plant8: 'persimmon', plant12: 'camphor', plant16: 'luan' };
+    if (q.get('decos') === '1') { // 放好四種裝飾（加桐花）：只供截圖，倉庫會顯示欠數
+      [['tung_flower', 3600, 6900], ['oil_lamp', 4300, 7800], ['luan_lights', 6200, 7400], ['xmas_lights', 9000, 8700], ['camphor_stool', 4000, 5700], ['oil_lamp', 6700, 5200], ['tung_flower', 7000, 8600]].forEach(function (d, i) { s.deco['d1_' + (i + 1)] = { k: d[0], x: d[1], y: d[2], t: t0, off: 0 }; });
+    }
+    localStorage.setItem('hakfaGarden', JSON.stringify(s));
+    localStorage.setItem('hakfaGardenLocal', JSON.stringify({ dev: 'd1', seq: 0, sel: 'ps', seenUnl: allTriggers }));
+    window.__g1bRid = rid;
+  }
+  var first = ['../guarden/learn-events.js', '../guarden/registry.js', 'garden-catalog.js', 'garden-data.js'], rest = ['../guarden/crafts.js', 'garden-3d.js', 'garden-sound.js', 'garden.js', '../guarden/shell.js'];
+  function load(list) {
+    return list.reduce(function (p, f) {
+      return p.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = base + f; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
+    }, Promise.resolve());
+  }
+  load(first).then(function () { if (preset === 'g1b' && !window.__keep) buildG1b(); return load(rest); }).then(function () { if (!mobile) hakfaGarden.mount(document.getElementById('g')); window.__ready = true; });
 })();
 </script>
