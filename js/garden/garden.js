@@ -110,10 +110,14 @@
   function rebuild() {
     var d = GD.derive(G, craftsData()), t = todayStr();
     // n＝有效淋水量（已扣掉收成退回个滴數；沒收成過就等於累積淋水量），畫面个階段摎「已淋幾滴」都用它
-    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y, t: q.t || 0 }; });
+    var plots = d.plots.map(function (q) { return { id: q.id, k: q.k, n: q.p, x: q.x, y: q.y, t: q.t || 0, h: q.h, big: q.stage >= 5 && GD.isBig(G, q.id, q.h + 1) }; });
+    // 未切開个大粒（收成過、是大粒、還無切）；放置中个裝飾清單
+    var bigs = [];
+    d.plots.forEach(function (q, i) { q.bigs.forEach(function (b) { if (!b.cut) bigs.push({ plot: q.id, round: b.round, k: q.k, no: i + 1 }); }); });
+    var decos = Object.keys(G.deco || {}).sort().filter(function (id) { var q = G.deco[id]; return q.off === 0 && CAT.ITEMS[q.k]; }).map(function (id) { var q = G.deco[id]; return { id: id, k: q.k, x: q.x, y: q.y }; });
     var sel = 0;
     for (var i = 0; i < plots.length; i++) if (plots[i].id === local.sel) sel = i;
-    state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, short: d.short, frags: d.frags, placed: d.placed, harvTotal: d.harvTotal };
+    state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, short: d.short, frags: d.frags, placed: d.placed, harvTotal: d.harvTotal, pending: d.pendingCrafts, bigs: bigs, decos: decos };
     Object.keys(SEEDS).forEach(function (k) { if (!(k in state.seeds)) state.seeds[k] = 0; });
     return d;
   }
@@ -192,10 +196,83 @@
     sync();
     var q = selPlot();
     if (!q || stageIndex(q.n, q.k) < STAGES.length - 1) return null;
+    var round = (q.h | 0) + 1, big = GD.isBig(G, q.id, round);
     if (!GD.harvest(G, q.id, Date.now())) return null;
     persist(true);
-    var item = CAT.itemsOf(CAT.species(q.k))[0]; // 畫面提示用第一個物品（油桐：桐花）；其餘物品照樣進倉庫
-    return { item: item, count: (state.warehouse || {})[item] || 0 };
+    // 這次拿到个全部物品（樹種个物品＋每次收成附贈个，例：桐花、桐子、柴）
+    var items = CAT.itemsOf(CAT.species(q.k)).map(function (it) { return { item: it, n: 1 }; });
+    Object.keys(CAT.HARVEST_EXTRA).forEach(function (it) { items.push({ item: it, n: CAT.HARVEST_EXTRA[it] }); });
+    var item = items[0].item; // 相容舊欄位：第一個物品
+    return { item: item, count: (state.warehouse || {})[item] || 0, items: items, big: big ? round : 0, plot: q.id };
+  }
+
+  // ---- G1b-2：切開大粒、加工合成、放置 ----
+  function nowMs() { return Date.now(); }
+  function itemName(k) { return CAT.ITEMS[k] ? CAT.ITEMS[k].name : k; }
+  function prizeText(pz) {
+    if (pz.kind === 'seed') return '樹仁 1 粒（' + CAT.species(pz.species).name + '）';
+    if (pz.kind === 'drops') return '水 ' + pz.n + ' 滴';
+    if (pz.kind === 'wood') return '柴 ' + pz.n + ' 個';
+    return itemName(pz.item) + ' ' + pz.n + ' 個';
+  }
+  function prizeIcon(pz) {
+    if (pz.kind === 'seed') return '🌰';
+    if (pz.kind === 'drops') return '💧';
+    if (pz.kind === 'wood') return ITEM_ICON.wood;
+    return ITEM_ICON[pz.item] || '📦';
+  }
+  // 切開一粒大粒；成功回傳 { prize, text, icon }，失敗（毋是大粒、切過矣）回傳 null
+  function cutBigAt(plotId, round) {
+    if (newerFlag || pending) return null;
+    if (!GD.cutBig(G, plotId, round, nowMs())) return null;
+    persist(true);
+    var d = GD.derive(G, craftsData(), nowMs()), pr = d.prizes.filter(function (z) { return z.plot === plotId && z.round === Number(round); })[0];
+    if (!pr) return null;
+    return { prize: pr.prize, text: prizeText(pr.prize), icon: prizeIcon(pr.prize) };
+  }
+  var PROC_VERB = { hoshigaki: '曬', charcoal: '燒' }; // 等待个加工，動詞（無列就「做」）
+  function waitText(ms) { // 「5 小時」「明仔日」
+    if (ms >= CAT.DAY_MS * 2) return Math.ceil(ms / CAT.DAY_MS) + ' 日';
+    if (ms >= CAT.DAY_MS) return ms === CAT.DAY_MS ? '1 日' : '2 日';
+    if (ms >= 3600000) return Math.ceil(ms / 3600000) + ' 小時';
+    return Math.max(1, Math.ceil(ms / 60000)) + ' 分鐘';
+  }
+  // 做一次加工／合成；回傳 { ok, text } 抑 { ok:false, text }
+  function craftIt(recipeId) {
+    var rc = CAT.RECIPES[recipeId], gc = window.guardenCrafts;
+    if (!rc || !gc) return { ok: false, text: '做毋成' };
+    var r = gc.craft(recipeId, nowMs());
+    if (!r.ok) return { ok: false, text: r.reason === 'month' ? '這個月做毋得（限 ' + rc.months.join('、') + ' 月）' : r.reason === 'missing' ? '材料毋夠' : '做毋成' };
+    rebuild();
+    return { ok: true, text: craftText(recipeId) };
+  }
+  function craftText(recipeId) { // 做好之後个提示：「做好油燈 1 個」「柿餅開始曬，明仔日好」
+    var rc = CAT.RECIPES[recipeId];
+    if (rc.wait > 0) return itemName(Object.keys(rc.out)[0]) + '開始' + (PROC_VERB[recipeId] || '做') + '，' + (rc.wait === CAT.DAY_MS ? '明仔日' : waitText(rc.wait) + '後') + '好';
+    return '做好' + Object.keys(rc.out).map(function (it) { return itemName(it) + ' ' + rc.out[it] + ' 個'; }).join('、');
+  }
+  function placeItem(item, x, y) {
+    if (newerFlag || pending) return null;
+    var id = GD.place(G, item, x, y, nowMs(), local.dev, craftsData());
+    if (id) persist(true);
+    return id;
+  }
+  function unplaceItem(id) {
+    if (newerFlag || pending || !GD.unplace(G, id, nowMs())) return false;
+    persist(true);
+    return true;
+  }
+  // 裝飾放置檢查：離樹幹毋好忒近（用 TOO_CLOSE 个一半）、地面範圍內。回傳 '' 抑原因
+  function decoSpotWhy(x, y) {
+    if (!(x >= 0 && x <= 10000 && y >= 0 && y <= 10000)) return '忒遠矣，放佇家鄉山谷裡肚';
+    var tc = GD.TOO_CLOSE;
+    for (var i = 0; i < state.plots.length; i++) {
+      var q = state.plots[i];
+      if (q.x === undefined) continue;
+      var ex = (q.x - x) / (tc.dx / 2), ey = (q.y - y) / (tc.dy / 2);
+      if (ex * ex + ey * ey < 1) return '忒近別欉樹矣，挑較遠个位';
+    }
+    return '';
   }
 
   // 解鎖提示：帳本裡有、這台裝置還無看過个解鎖，挑出來（只跳一次；看過記在 hakfaGardenLocal，毋同步）
@@ -392,7 +469,7 @@
       sp(blob(100, 206, 44, 11, 7 + idx, 10, 0.07), V('soil'), V('line'), 1.4) +
       sp(blob(92, 203, 22, 4.5, 11, 8, 0.1), V('soil-dark'), null, 0, ' opacity=".35"');
   }
-  function treeSvg(idx, lod, kind) {
+  function treeSvg0(idx, lod, kind) {
     if (kind && kind !== 'common' && SPFN[kind]) return speciesTree(kind, idx, lod);
     var g = groundBase(idx);
     if (idx === 0) { // 落泥：種子細細粒、扁扁、深褐色
@@ -590,6 +667,81 @@
   var SPFN = { tung: tungTree, camphor: camphorTree, luan: luanTree, persimmon: persimmonTree };
   function speciesTree(kind, idx, lod) { return idx === 0 ? treeSvg(0, lod) : SPFN[kind](idx, lod); } // 種子：幾種樹仁看起來差無偌多
   // 圖鑑：還無解鎖个樹種，淨顯示剪影摎「？」
+  // ---- 大粒果實（G1b-2）：收成那一輪若是大粒，樹上多一顆明顯較大个果實（現有果實圖放大 1.6 倍）＋一圈光暈 ----
+  function tungFruit(x, y, sc) { // 桐子：圓圓个青褐色果
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path d="M0 -8L0 -4" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+      '<circle cx="0" cy="2" r="8" fill="' + V('calyx') + '" stroke="' + V('line') + '" stroke-width="1"/><ellipse cx="-2.6" cy="-1" rx="2.6" ry="1.8" fill="' + V('leaf-light') + '" opacity=".85"/></g>';
+  }
+  function bigFruit(kind) {
+    var x = 100, y = 122, sc = 1.6, o = '<circle cx="' + x + '" cy="' + (y + 4) + '" r="25" fill="' + V('spark') + '" opacity=".6"/><circle cx="' + x + '" cy="' + (y + 4) + '" r="25" fill="none" stroke="' + V('flower') + '" stroke-width="2.2" opacity=".9"/>';
+    if (kind === 'tung') o += tungFruit(x, y, sc);
+    else if (kind === 'camphor') o += berries(x, y - 6, sc);
+    else if (kind === 'luan') o += lantern(x, y - 10, 0, sc);
+    else if (kind === 'persimmon') o += pfruit(x, y, sc);
+    else o += pod(x - 2, y - 12, 0, sc);
+    return o + sparkle(x + 22, y - 18, 0.9) + sparkle(x - 24, y + 10, 0.6);
+  }
+  function treeSvg(idx, lod, kind, big) {
+    var s = treeSvg0(idx, lod, kind);
+    return big && idx === 5 ? s + bigFruit(kind) : s;
+  }
+
+  // ---- 裝飾（G1b-2）：放進庭院个物品，SVG 簡單形狀；同樹个貼圖座標（200×240，地面 y≈207），大小相對成樹：花 1/4、油燈 1/3、燈串寬 1/2、彩燈 1/2、小凳 1/4 ----
+  var LANTERN_T = [0.12, 0.31, 0.5, 0.69, 0.88];
+  function luanLanternPts() { // 欒樹燈串：兩竿 (50,120)、(150,120) 間个弧線，5 顆燈籠掛佇弧線上
+    return LANTERN_T.map(function (t) { return { x: (1 - t) * (1 - t) * 50 + 2 * (1 - t) * t * 100 + t * t * 150, y: (1 - t) * (1 - t) * 120 + 2 * (1 - t) * t * 168 + t * t * 120 }; });
+  }
+  var XMAS_COL = [['xr', [255, 86, 80]], ['xy', [255, 214, 70]], ['xg', [100, 220, 100]], ['xb', [90, 170, 255]]];
+  function xmasDots() { // 聖誕彩燈：纏繞佇小錐形竹架上个燈點
+    var out = [], n = 14;
+    for (var i = 0; i < n; i++) { var t = i / (n - 1), c = XMAS_COL[i % 4]; out.push({ x: 100 + Math.sin(i * 1.7) * 30 * (1 - t * 0.9), y: 200 - t * 92, c: c[0], rgb: c[1] }); }
+    return out;
+  }
+  // 各裝飾个點選範圍（w、h 為貼圖座標）摎發光點（x、y、r；c＝彩色光）
+  var DECO = {
+    tung_flower:   { w: 86, h: 34 },
+    oil_lamp:      { w: 56, h: 90, glow: [{ x: 100, y: 132, r: 74 }] },
+    luan_lights:   { w: 112, h: 96, glow: luanLanternPts().map(function (p) { return { x: p.x, y: p.y + 12, r: 40 }; }) },
+    xmas_lights:   { w: 76, h: 112, glow: xmasDots().map(function (d) { return { x: d.x, y: d.y, r: 24, c: d.rgb }; }) },
+    camphor_stool: { w: 70, h: 44 }
+  };
+  function decoMeta(k) { return DECO[k] || { w: 60, h: 60 }; }
+  function decoSvg(k, lod) {
+    var o = '', i;
+    if (k === 'tung_flower') {
+      var fl = [[78, 200, 1.5], [96, 193, 1.7], [117, 201, 1.5], [133, 194, 1.3], [104, 206, 1.4], [86, 187, 1.2], [123, 186, 1.1]];
+      if (lod) fl = fl.slice(0, 5);
+      fl.forEach(function (f) { if (!lod) o += '<ellipse cx="' + (f[0] - 5) + '" cy="' + (f[1] + 4) + '" rx="5" ry="2" fill="' + V('leaf') + '" opacity=".85"/>'; });
+      fl.forEach(function (f) { o += bloom(f[0], f[1], f[2]); });
+    } else if (k === 'oil_lamp') {
+      o += '<path d="M96 207L96 154L104 154L104 207Z" fill="' + V('wood') + '" stroke="' + V('line') + '" stroke-width="1.6" stroke-linejoin="round"/>';
+      o += '<rect x="84" y="150" width="32" height="6" rx="2" fill="' + V('wood-dark') + '" stroke="' + V('line') + '" stroke-width="1.4"/>';
+      o += '<path d="M82 144C82 152 90 152 100 152C110 152 118 152 118 144Z" fill="' + V('clay') + '" stroke="' + V('line') + '" stroke-width="1.6" stroke-linejoin="round"/>';
+      if (!lod) o += '<path d="M88 146L112 146" stroke="' + V('clay-dark') + '" stroke-width="1.6" stroke-linecap="round"/>';
+      o += '<g class="hg-flame"><path d="M100 144C93 136 96 128 100 120C104 128 107 136 100 144Z" fill="' + V('flame') + '" stroke="' + V('line') + '" stroke-width="1"/>' +
+        '<path d="M100 143C97 138 98 133 100 129C102 133 103 138 100 143Z" fill="' + V('flame-hi') + '"/></g>';
+    } else if (k === 'luan_lights') {
+      [50, 150].forEach(function (x) {
+        o += '<path d="M' + x + ' 207L' + x + ' 116" stroke="' + V('line') + '" stroke-width="6" stroke-linecap="round"/><path d="M' + x + ' 207L' + x + ' 116" stroke="' + V('bamboo') + '" stroke-width="3.4" stroke-linecap="round"/>';
+        if (!lod) for (i = 0; i < 3; i++) o += '<path d="M' + (x - 3) + ' ' + (140 + i * 30) + 'L' + (x + 3) + ' ' + (140 + i * 30) + '" stroke="' + V('bamboo-dark') + '" stroke-width="1.4"/>';
+      });
+      o += '<path d="M50 120Q100 168 150 120" fill="none" stroke="' + V('line') + '" stroke-width="1.6"/>';
+      luanLanternPts().forEach(function (p, j) { o += lantern(p.x.toFixed(1), (p.y - 1).toFixed(1), (j - 2) * -4, 0.85); });
+    } else if (k === 'xmas_lights') {
+      o += '<path d="M100 98L70 207M100 98L130 207M100 98L100 207" stroke="' + V('line') + '" stroke-width="5" stroke-linecap="round"/><path d="M100 98L70 207M100 98L130 207M100 98L100 207" stroke="' + V('bamboo') + '" stroke-width="2.6" stroke-linecap="round"/>';
+      if (!lod) [[70, 160, 24], [60, 190, 36]].forEach(function (r) { o += '<ellipse cx="100" cy="' + r[1] + '" rx="' + r[2] + '" ry="5" fill="none" stroke="' + V('bamboo-dark') + '" stroke-width="1.4"/>'; });
+      xmasDots().forEach(function (d) { if (lod && d.x < 0) return; o += '<circle cx="' + d.x.toFixed(1) + '" cy="' + d.y.toFixed(1) + '" r="' + (lod ? 3.4 : 3.8) + '" fill="' + V(d.c) + '" stroke="' + V('line') + '" stroke-width=".9"/>'; });
+      o += sparkle(100, 92, 0.9);
+    } else if (k === 'camphor_stool') {
+      o += '<path d="M84 180L82 200M116 180L118 200" stroke="' + V('line') + '" stroke-width="7" stroke-linecap="round"/><path d="M84 180L82 200M116 180L118 200" stroke="' + V('wood-dark') + '" stroke-width="4" stroke-linecap="round"/>';
+      o += '<path d="M72 178L70 207M128 178L130 207" stroke="' + V('line') + '" stroke-width="8" stroke-linecap="round"/><path d="M72 178L70 207M128 178L130 207" stroke="' + V('wood') + '" stroke-width="5" stroke-linecap="round"/>';
+      o += '<rect x="64" y="166" width="72" height="14" rx="4" fill="' + V('wood') + '" stroke="' + V('line') + '" stroke-width="1.6"/>';
+      o += '<ellipse cx="100" cy="167" rx="35" ry="5" fill="' + V('wood-hi') + '" stroke="' + V('line') + '" stroke-width="1.2"/>';
+      if (!lod) o += '<path d="M80 168Q100 171 120 168" fill="none" stroke="' + V('wood') + '" stroke-width="1" opacity=".7"/>';
+    }
+    return o;
+  }
+
   function silhouetteSvg() {
     return '<ellipse cx="100" cy="212" rx="60" ry="10" fill="' + V('shadow') + '"/>' +
       sp(blob(100, 206, 40, 10, 7, 10, 0.07), V('sil'), null, 0) + '<path d="M95 208C95 180 98 150 100 120L106 120C106 150 108 180 108 208Z" fill="' + V('sil') + '"/>' +
@@ -615,7 +767,9 @@
         '--hg-leaf-luan-dark:#3f8e86;--hg-leaf-luan:#6cbab0;--hg-leaf-luan-light:#a4dccf;--hg-trunk-luan:#a88c74;--hg-trunk-luan-dark:#76604c;' +
         '--hg-leaf-persimmon-dark:#25643a;--hg-leaf-persimmon:#2f8346;--hg-leaf-persimmon-light:#92c97c;--hg-leaf-autumn-dark:#c4501e;--hg-leaf-autumn:#e8782e;--hg-leaf-autumn-hi:#ffb36a;--hg-trunk-rough:#5a4636;--hg-trunk-rough-dark:#33271f;' +
         '--hg-bloom-white:#ffffff;--hg-bloom-red:#d6322e;--hg-berry:#5a3f77;--hg-berry-hi:#8b6cab;--hg-lantern:#ee6b8c;--hg-lantern-hi:#ffc0d0;' +
-        '--hg-orange:#f28c28;--hg-orange-hi:#ffc277;--hg-calyx:#6a8f3a;--hg-sil:#b8c4bb;--hg-sil-text:#ffffff}' +
+        '--hg-orange:#f28c28;--hg-orange-hi:#ffc277;--hg-calyx:#6a8f3a;--hg-sil:#b8c4bb;--hg-sil-text:#ffffff;\n' +
+        '--hg-wood:#b8875a;--hg-wood-hi:#d9a877;--hg-wood-dark:#7e5636;--hg-clay:#c8693a;--hg-clay-dark:#8f4624;--hg-flame:#ffa21f;--hg-flame-hi:#ffe27a;--hg-bamboo:#c9b46a;--hg-bamboo-dark:#8f7d3c;' +
+        '--hg-xr:#e04545;--hg-xy:#ffd23f;--hg-xg:#4caf50;--hg-xb:#4aa3f0;--hg-ok:#1b7a3a;--hg-no:#6b7280;--hg-short:#b3261e}' +
       '@media (prefers-color-scheme: dark){.hg-card,.hg-dock-pane,.hg-dock-btn{--hg-leaf-dark:#2f6f55;--hg-leaf:#46916a;--hg-leaf-mid:#5aa77b;--hg-leaf-light:#86c79a;' +
         '--hg-trunk:#7a5a3e;--hg-trunk-dark:#523a28;--hg-line:#1d2d26;--hg-flower:#f2c94c;--hg-flower-hi:#ffe9a6;--hg-pod:#a07c4c;--hg-pod-hi:#cfae7c;' +
         '--hg-seed:#9a7a5a;--hg-seed-hi:#d0b08a;--hg-soil:#6a5037;--hg-soil-dark:#4c3825;--hg-shadow:rgba(0,0,0,.28);--hg-spark:#ffe9a6;' +
@@ -627,7 +781,9 @@
         '--hg-leaf-luan-dark:#2c6f74;--hg-leaf-luan:#4f9fa2;--hg-leaf-luan-light:#86cbc6;--hg-trunk-luan:#8a7258;--hg-trunk-luan-dark:#5a4838;' +
         '--hg-leaf-persimmon-dark:#1c4f33;--hg-leaf-persimmon:#2a6e43;--hg-leaf-persimmon-light:#6cae78;--hg-leaf-autumn-dark:#b24a22;--hg-leaf-autumn:#ec8a40;--hg-leaf-autumn-hi:#ffc080;--hg-trunk-rough:#7a604c;--hg-trunk-rough-dark:#3a2d24;' +
         '--hg-bloom-white:#f3ecff;--hg-bloom-red:#ee5a52;--hg-berry:#8e6db0;--hg-berry-hi:#c3a6e0;--hg-lantern:#f27d9c;--hg-lantern-hi:#ffd0dc;' +
-        '--hg-orange:#f5a040;--hg-orange-hi:#ffd9a0;--hg-calyx:#8ab35a;--hg-sil:#4a5a52;--hg-sil-text:#2c2c2c}}' +
+        '--hg-orange:#f5a040;--hg-orange-hi:#ffd9a0;--hg-calyx:#8ab35a;--hg-sil:#4a5a52;--hg-sil-text:#2c2c2c;\n' +
+        '--hg-wood:#a47750;--hg-wood-hi:#c79868;--hg-wood-dark:#6a4a2f;--hg-clay:#c4764a;--hg-clay-dark:#8a4f30;--hg-flame:#ffb43a;--hg-flame-hi:#fff0a0;--hg-bamboo:#bfa95e;--hg-bamboo-dark:#8a7a3e;' +
+        '--hg-xr:#ee5a52;--hg-xy:#ffd94f;--hg-xg:#5cc060;--hg-xb:#5ab4ff;--hg-ok:#7fd99a;--hg-no:#9aa5b1;--hg-short:#ff9a90}}' +
       '.hg-card{margin:0 0 20px;padding:10px;border-radius:14px;background:rgba(128,128,128,.08)}' +
       '.hg-card h6{margin:0 0 6px;padding-right:38px}' +
       '.hg-yard{border-radius:12px;overflow:hidden;background:linear-gradient(var(--hg-sky-top),var(--hg-sky-bot))}' +
@@ -687,7 +843,30 @@
       '.hg-tree{transform-origin:100px 208px;transition:transform .5s ease}.hg-tree.pop{transform:scale(1.06)}' +
       '.hg-drop{fill:var(--hg-water);animation:hg-fall .9s ease-in forwards}' +
       '@keyframes hg-fall{from{transform:translateY(-60px);opacity:1}to{transform:translateY(60px);opacity:0}}' +
-      '@media (prefers-reduced-motion: reduce){.hg-tree{transition:none}.hg-drop{animation:none}}';
+      '@media (prefers-reduced-motion: reduce){.hg-tree{transition:none}.hg-drop{animation:none}}' +
+      // G1b-2：切開提示列、加工合成列、切開動畫、火苗閃爍
+      '.hg-bigbar,.hg-decobar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;padding:6px 10px;border-radius:10px;font-size:.9rem}' +
+      '.hg-bigbar{background:var(--hg-flower);color:#3a2a00}.hg-bigbar .hg-btn{padding:4px 12px;background:#3a2a00;color:#fff}' +
+      '.hg-decobar{border:1px solid var(--hg-water)}.hg-decobar .hg-btn{padding:4px 12px}' +
+      '.hg-dex-h small{font-weight:400;color:var(--hg-soft)}' +
+      '.hg-short{color:var(--hg-short);font-weight:600;font-size:.85rem}' +
+      '.hg-rec{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--hg-pane-border);font-size:.9rem}' +
+      '.hg-rec .hg-rec-info{flex:1 1 200px;min-width:0}.hg-rec b{font-weight:600}' +
+      '.hg-mat{white-space:nowrap}.hg-mat.ok{color:var(--hg-ok)}.hg-mat.no{color:var(--hg-no)}' +
+      '.hg-why{display:block;font-size:.78rem;color:var(--hg-no)}' +
+      '.hg-cut{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.3);z-index:5;cursor:pointer}' +
+      '.hg-cut-stage{position:relative;width:120px;height:120px}' +
+      '.hg-half{position:absolute;left:0;top:0;width:120px;height:120px;transform-origin:50% 100%}.hg-half svg{display:block;width:100%;height:100%}' +
+      '.hg-half.l{clip-path:inset(0 50% 0 0);animation:hg-split-l .6s ease-in forwards}.hg-half.r{clip-path:inset(0 0 0 50%);animation:hg-split-r .6s ease-in forwards}' +
+      '@keyframes hg-split-l{0%,25%{transform:none}100%{transform:translate(-30px,16px) rotate(-32deg)}}' +
+      '@keyframes hg-split-r{0%,25%{transform:none}100%{transform:translate(30px,16px) rotate(32deg)}}' +
+      '.hg-prize{position:absolute;left:50%;top:50%;font-size:2.6rem;line-height:1;animation:hg-rise .6s .2s ease-out both}' +
+      '@keyframes hg-rise{from{transform:translate(-50%,-10%) scale(.4);opacity:0}to{transform:translate(-50%,-100%) scale(1);opacity:1}}' +
+      '.hg-cut-text{margin-top:12px;padding:6px 14px;border-radius:12px;background:var(--hg-pane-bg);color:var(--hg-pane-text);font-weight:600;max-width:90%;text-align:center;animation:hg-fadein .3s .55s both}' +
+      '@keyframes hg-fadein{from{opacity:0}to{opacity:1}}' +
+      '.hg-flame{transform-box:fill-box;transform-origin:50% 100%;animation:hg-flick 1.6s ease-in-out infinite}' +
+      '@keyframes hg-flick{0%,100%{transform:scale(1,1)}50%{transform:scale(.9,1.1)}}' +
+      '@media (prefers-reduced-motion: reduce){.hg-flame{animation:none}.hg-half{display:none}.hg-cut-stage{height:auto;width:auto}.hg-prize{position:static;animation:none}.hg-cut-text{animation:none}}';
     document.head.appendChild(st);
   }
 
@@ -712,14 +891,20 @@
     dark: { dark: true, skyTop: [20, 34, 58], skyBot: [39, 66, 90], grass: [66, 146, 104], grassHi: [92, 176, 122], hill: [48, 108, 84], rock: [104, 118, 136], water: [64, 124, 168], sun: [233, 238, 251], fog: [39, 66, 90], ring: [124, 196, 255], tea: [48, 108, 78], soil: [104, 88, 66] }
   };
   // 樹个貼圖：把 treeSvg 个 CSS 變數換成實際顏色，做成獨立 SVG 圖片，快取起來（毋使每擺重畫）
-  function spriteFor(stage, lod, cardEl, onReady, kind) {
-    var key = (isDark() ? 'd' : 'l') + (kind || 'common') + stage + (lod ? 'l' : 'f');
+  function spriteFor(stage, lod, cardEl, onReady, kind, big) {
+    return loadSprite((isDark() ? 'd' : 'l') + (kind || 'common') + stage + (lod ? 'l' : 'f') + (big ? 'b' : ''), function () { return treeSvg(stage, lod, kind, big); }, cardEl);
+  }
+  // 裝飾个貼圖（同樹，快取）
+  function decoSpriteFor(k, lod, cardEl) {
+    return loadSprite((isDark() ? 'd' : 'l') + 'deco-' + k + (lod ? 'l' : 'f'), function () { return decoSvg(k, lod); }, cardEl);
+  }
+  function loadSprite(key, inner, cardEl) {
     if (spriteCache[key]) return spriteCache[key];
     if (!spriteLoading[key]) {
       spriteLoading[key] = true;
       var cs = window.getComputedStyle(cardEl || document.documentElement);
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">' +
-        treeSvg(stage, lod, kind).replace(/var\(--hg-([a-z-]+)\)/g, function (m, n) { return cs.getPropertyValue('--hg-' + n).trim() || '#888'; }) + '</svg>';
+        inner().replace(/var\(--hg-([a-z-]+)\)/g, function (m, n) { return cs.getPropertyValue('--hg-' + n).trim() || '#888'; }) + '</svg>';
       var img = new Image();
       img.onload = function () { spriteCache[key] = img; var w = spriteWaiters; spriteWaiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 重繪失敗毋影響 */ } }); };
       img.onerror = function () { spriteLoading[key] = false; };
@@ -733,16 +918,24 @@
     } catch (e) { /* 舊瀏覽器就算 */ }
   }
 
+  var uiTab = 'ops';        // 操作區分頁（跨重新 mount 記住：合成之後外殼會重畫面板，毋好跳回第一頁）
+  var carryMsg = '';        // 外殼重畫面板時，帶給新 mount 个提示文字
+  var mountSeq = 0, craftTimer = 0;
   function mount(el, opts) {
     if (!el) return;
     opts = opts || {};
+    var mySeq = ++mountSeq;
     var devOn = devEnabled(opts);
     injectStyle();
     sync();
     takeUnseenUnlocks();
-    var msg = totalPoured() === 0 ? '種子在等第一滴水。' : '轉來啦，樹一直都在。';
-    var tab = 'ops';          // 操作區分頁：ops＝淋水／換樹仁；dex＝倉庫摎圖鑑
-    var placing = null;       // 種植模式：目前愛種哪一種種子（null＝無）
+    var msg = carryMsg || (totalPoured() === 0 ? '種子在等第一滴水。' : '轉來啦，樹一直都在。');
+    carryMsg = '';
+    var tab = uiTab;          // 操作區分頁：ops＝淋水／換樹仁；dex＝倉庫摎圖鑑
+    var placing = null;       // 種植／放置模式：種子種類（例 'tung'）抑 'item:<物品>'（放裝飾）；null＝無
+    var selDeco = null;       // 選著个裝飾 id（可收回）
+    function placingItem() { return placing && placing.indexOf('item:') === 0 ? placing.slice(5) : null; }
+    function placeSpotMsg(item) { return '點地面放下' + itemName(item) + '（再按一次取消）'; }
     var use3d = mode3d();     // 目前係類 3D 模式抑係簡易平面
     var v3 = null, ro3 = null; // 這個面板个 3D 渲染器摎 ResizeObserver
     var justDragged = false;  // 剛剛有拖曳（放手後个 click 毋當作選樹）
@@ -785,6 +978,19 @@
       var sd = G.seed || 1;
       return [ridge(128, 24, sd * 7 + 1, 0.011), ridge(166, 26, sd * 7 + 2, 0.014), ridge(206, 28, sd * 7 + 3, 0.017), ridge(238, 30, sd * 7 + 4, 0.02)];
     }
+    // 2D 發光：沒有時間光影，暗色主題就亮；亮色主題淨當地時間 17:30～6:00 亮
+    function glow2dOn() {
+      if (isDark()) return true;
+      var d = window.__hakfaGardenNow ? new Date(window.__hakfaGardenNow) : new Date(), h = d.getHours() + d.getMinutes() / 60;
+      return h >= 17.5 || h < 6;
+    }
+    function glowDefs() {
+      var cols = [['w', [255, 196, 96]]].concat(XMAS_COL.map(function (c) { return [c[1].join('-'), c[1]]; }));
+      return '<defs>' + cols.map(function (c) {
+        var r = c[1];
+        return '<radialGradient id="hg-gl-' + c[0] + '"><stop offset="0" stop-color="rgb(' + r.join(',') + ')" stop-opacity=".78"/><stop offset=".45" stop-color="rgb(' + r.join(',') + ')" stop-opacity=".28"/><stop offset="1" stop-color="rgb(' + r.join(',') + ')" stop-opacity="0"/></radialGradient>';
+      }).join('') + '</defs>';
+    }
     function plotsSvg(popped) {
       var R = terrain(), sd = G.seed || 1, out = '';
       out += '<g class="hg-day"><circle cx="100" cy="62" r="44" fill="var(--hg-sun)" opacity=".5"/><circle cx="100" cy="62" r="20" fill="var(--hg-sun)" opacity=".85"/>' +
@@ -797,15 +1003,25 @@
       out += '<path d="M' + sx0 + ' 236C' + (sx0 - 12) + ' 268 ' + (sx0 + 22) + ' 280 ' + (sx0 + 6) + ' 312C' + (sx0 - 6) + ' 338 ' + (sx0 + 20) + ' 360 ' + (sx0 + 14) + ' 420" fill="none" stroke="var(--hg-stream)" stroke-width="7" stroke-linecap="round" opacity=".9"/>';
       for (var t = 0; t < 4; t++) out += '<path d="M' + (40 + (sd % 60)) + ' ' + (292 + t * 14) + 'C120 ' + (282 + t * 14) + ' 200 ' + (304 + t * 14) + ' 270 ' + (294 + t * 14) + '" fill="none" stroke="var(--hg-terrace)" stroke-width="2" stroke-linecap="round"/>'; // 茶園梯田
       var items = state.plots.map(function (q, i) { var ps = plotScreen(q, R[3]); ps.i = i; ps.q = q; return ps; });
-      items.sort(function (a, b) { return a.gy - b.gy; }); // 由遠到近疊放
-      var lod = state.plots.length >= 7;
+      (state.decos || []).forEach(function (d) { var ps = plotScreen(d, R[3]); ps.d = d; items.push(ps); });
+      items.sort(function (a, b) { return a.gy - b.gy; }); // 由遠到近疊放（樹摎裝飾一齊排）
+      var lod = state.plots.length >= 7, glowOn = glow2dOn(), anyGlow = false;
       items.forEach(function (it) {
+        if (it.d) {
+          var dm = decoMeta(it.d.k), far = state.decos.length > 30 && it.sc < 0.4;
+          out += '<g transform="' + it.tf + '"><ellipse cx="100" cy="208" rx="24" ry="5" fill="var(--hg-shadow)"/>';
+          if (glowOn && dm.glow && !far) { anyGlow = true; dm.glow.forEach(function (g) { out += '<circle cx="' + g.x.toFixed(1) + '" cy="' + g.y.toFixed(1) + '" r="' + g.r + '" fill="url(#hg-gl-' + (g.c ? g.c.join('-') : 'w') + ')"/>'; }); }
+          if (it.d.id === selDeco) out += '<ellipse cx="100" cy="208" rx="' + (dm.w / 2 + 6) + '" ry="10" fill="none" stroke="var(--hg-water)" stroke-width="4"/>';
+          out += '<g class="hg-deco" data-deco="' + it.d.id + '">' + decoSvg(it.d.k, far) + '</g></g>';
+          return;
+        }
         var on = it.i === state.sel;
         out += '<g transform="' + it.tf + '">' +
           (on && state.plots.length > 1 ? '<ellipse cx="100" cy="210" rx="56" ry="10" fill="none" stroke="var(--hg-water)" stroke-width="4"/>' : '') +
           '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod, it.q.k) + '</g></g>' +
           (on ? '<text class="hg-label" x="' + it.sx.toFixed(1) + '" y="' + Math.max(14, it.gy - 215 * it.sc - 4).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--hg-pane-text)" stroke="var(--hg-pane-bg)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' + esc(CAT.species(it.q.k).name) + '</text>' : '');
       });
+      if (anyGlow) out = glowDefs() + out;
       return out;
     }
     // 選著个地个座標變換（水滴動畫愛對得著該欉）
@@ -867,12 +1083,28 @@
       c.sort(function (a, b) { return a.d - b.d || b.gy - a.gy; });
       return c;
     }
+    // 2D 點選裝飾：貼圖座標个方框換到地形座標；疊著个取最近（gy 最大）
+    function pickDeco2(vb) {
+      var R3 = terrain()[3], best = null;
+      (state.decos || []).forEach(function (d) {
+        var ps = plotScreen(d, R3), m = decoMeta(d.k), cx = ps.sx, cy = ps.gy - m.h / 2 * ps.sc, hw = m.w / 2 * ps.sc + 5, hh = m.h / 2 * ps.sc + 5;
+        if (Math.abs(vb.x - cx) <= hw && Math.abs(vb.y - cy) <= hh && (!best || ps.gy > best.gy)) best = { id: d.id, gy: ps.gy };
+      });
+      return best;
+    }
+    function selectDeco(id) {
+      var d = (state.decos || []).filter(function (z) { return z.id === id; })[0];
+      if (!d) return;
+      selDeco = id;
+      msg = '選著庭院裡个' + itemName(d.k) + '，可以收回倉庫';
+    }
     function tapSelect(vb, cx, cy) {
       var c = pickPlots(vb);
       if (!c.length) { lastPick = null; return false; }
       var idx = 0;
       if (c.length > 1 && lastPick && Math.hypot(cx - lastPick.cx, cy - lastPick.cy) < 10 && lastPick.n === c.length) idx = (lastPick.idx + 1) % c.length; // 同一位再點：換下一欉
       lastPick = { cx: cx, cy: cy, idx: idx, n: c.length };
+      selDeco = null;
       selectPlot(c[idx].i);
       msg = selInfo() + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
       return true;
@@ -883,8 +1115,11 @@
       var vb = toVB(svg, cx, cy), gr = vb && groundFromVB(vb);
       if (!placing || !vb) { g.style.display = 'none'; return; }
       var ok = !!gr && canPlaceAt(gr.x, gr.y);
-      var n = state.plots.length + 1, base = Math.max(0.34, Math.min(0.62, 0.66 - 0.03 * n)), t = gr ? gr.y / 10000 : 0.5, sc = base * (0.78 + 0.5 * t);
+      var item = placingItem();
+      if (item) ok = !!gr && !decoSpotWhy(gr.x, gr.y);
+      var n = state.plots.length + (item ? 0 : 1), base = Math.max(0.34, Math.min(0.62, 0.66 - 0.03 * n)), t = gr ? gr.y / 10000 : 0.5, sc = base * (0.78 + 0.5 * t);
       g.setAttribute('transform', 'translate(' + (vb.x - 100 * sc).toFixed(1) + ' ' + (vb.y - 207 * sc).toFixed(1) + ') scale(' + sc.toFixed(3) + ')');
+      if (item) { g.innerHTML = '<g opacity="' + (ok ? 0.85 : 0.45) + '">' + decoSvg(item, true) + '</g><ellipse cx="100" cy="209" rx="30" ry="6" fill="none" stroke="' + (ok ? 'var(--hg-water)' : '#c62828') + '" stroke-width="3" stroke-dasharray="' + (ok ? '0' : '8 6') + '"/>'; g.style.display = ''; return; }
       g.innerHTML = '<g opacity="' + (ok ? 0.8 : 0.45) + '">' + treeSvg(1, true) + '</g><ellipse cx="100" cy="210" rx="58" ry="10" fill="none" stroke="' + (ok ? 'var(--hg-water)' : '#c62828') + '" stroke-width="4" stroke-dasharray="' + (ok ? '0' : '8 6') + '"/>';
       g.style.display = '';
     }
@@ -911,12 +1146,16 @@
       var v = GD3.create({
         base: base, overlay: ov,
         seed: function () { return G.seed || 1; },
-        plots: function () { return state.plots.map(function (q) { return { id: q.id, x: q.x === undefined ? 5000 : q.x, y: q.y === undefined ? 5000 : q.y, stage: stageIndex(q.n, q.k), kind: q.k }; }); },
+        plots: function () { return state.plots.map(function (q) { return { id: q.id, x: q.x === undefined ? 5000 : q.x, y: q.y === undefined ? 5000 : q.y, stage: stageIndex(q.n, q.k), kind: q.k, big: !!q.big }; }); },
+        decos: function () { return state.decos || []; },
+        decoSprite: function (k, lod) { return decoSpriteFor(k, lod, card); },
+        decoMeta: decoMeta,
+        selDeco: function () { return selDeco; },
         sel: function () { return (selPlot() || {}).id; },
         label: function (id) { var q = state.plots.filter(function (z) { return z.id === id; })[0]; return q ? CAT.species(q.k).name : ''; },
         theme: function () { return isDark() ? THEME3.dark : THEME3.light; },
         now: function () { return window.__hakfaGardenNow ? new Date(window.__hakfaGardenNow) : new Date(); }, // 測試可指定時間；平常用當地時間
-        sprite: function (st, lod, kind) { return spriteFor(st, lod, card, null, kind); },
+        sprite: function (st, lod, kind, big) { return spriteFor(st, lod, card, null, kind, big); },
         onSprite: function (cb) { spriteWaiters.push(cb); }
       });
       if (saved3) { v.cam.yaw = saved3.yaw; v.cam.pitch = saved3.pitch; v.cam.dist = saved3.dist; v.cam.tx = saved3.tx; v.cam.ty = saved3.ty; }
@@ -924,6 +1163,94 @@
       if (ro3) { try { ro3.disconnect(); } catch (e) { /* 無 */ } ro3 = null; }
       if (window.ResizeObserver) { ro3 = new ResizeObserver(function () { if (v3 === v) v.resize(); }); ro3.observe(base); ro3Live = ro3; }
       v.now();
+    }
+
+
+    // 收成提示旁：有未切開的大粒就出現「切開看覓」；選著裝飾就出現「收回」
+    function barsHtml() {
+      var h = '';
+      if (state.bigs.length) h += '<div class="hg-bigbar" role="status"><span>🎁 有 ' + state.bigs.length + ' 粒大粒還無切開</span><button type="button" class="hg-btn" data-hg="cutbig" data-p="' + esc(state.bigs[0].plot) + '" data-r="' + state.bigs[0].round + '">切開看覓</button></div>';
+      var sd = selDeco && (state.decos || []).filter(function (z) { return z.id === selDeco; })[0];
+      if (sd) h += '<div class="hg-decobar"><span>📍 選著：' + (ITEM_ICON[sd.k] || '📦') + ' ' + esc(itemName(sd.k)) + '</span><button type="button" class="hg-btn" data-hg="unplace">收回</button></div>';
+      else selDeco = null;
+      return h;
+    }
+    // 切開動畫：中央浮出大果實，0.6 秒內裂成兩半向兩側倒下，獎品圖示從中間升起，再顯示結果文字；減少動態直接顯示結果
+    function showCut(res) {
+      var yd = el.querySelector('.hg-yard');
+      if (!yd) return;
+      var old = yd.querySelector('.hg-cut'); if (old) old.parentNode.removeChild(old);
+      var fruit = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 14L60 26" stroke="var(--hg-line)" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="68" rx="46" ry="42" fill="var(--hg-orange)" stroke="var(--hg-line)" stroke-width="3"/><ellipse cx="44" cy="50" rx="14" ry="9" fill="var(--hg-orange-hi)" opacity=".85"/><path d="M42 24Q60 14 78 24Q60 34 42 24Z" fill="var(--hg-calyx)" stroke="var(--hg-line)" stroke-width="2" stroke-linejoin="round"/></svg>';
+      var box = document.createElement('div');
+      box.className = 'hg-cut'; box.setAttribute('data-hg', 'cut-close'); box.setAttribute('role', 'status');
+      box.innerHTML = '<div class="hg-cut-stage"><span class="hg-half l">' + fruit + '</span><span class="hg-half r">' + fruit + '</span><span class="hg-prize" aria-hidden="true">' + res.icon + '</span></div><div class="hg-cut-text">開著：' + esc(res.text) + '</div>';
+      yd.appendChild(box);
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, reduce ? 2600 : 3400);
+    }
+    // ---- 倉庫・圖鑑分頁：物品、未切開的大粒、加工中、加工／合成、可以放的東西、圖鑑（空的那塊不顯示） ----
+    function leftText(ready) { return waitText(Math.max(0, ready - nowMs())); }
+    function matsHtml(rc) {
+      return Object.keys(rc.in).map(function (it) {
+        var have = state.warehouse[it] || 0, ok = have >= rc.in[it];
+        return '<span class="hg-mat ' + (ok ? 'ok' : 'no') + '"><span aria-hidden="true">' + (ITEM_ICON[it] || '📦') + '</span>' + esc(itemName(it)) + ' ' + have + '/' + rc.in[it] + '</span>';
+      }).join(' ');
+    }
+    function recipeWhy(rc) {
+      var mo = new Date(nowMs()).getMonth() + 1;
+      if (rc.months && rc.months.indexOf(mo) < 0) return '限 ' + rc.months.join('、') + ' 月才做得（這個月是 ' + mo + ' 月）';
+      var lack = Object.keys(rc.in).filter(function (it) { return (state.warehouse[it] || 0) < rc.in[it]; });
+      return lack.length ? '材料毋夠：' + lack.map(function (it) { return itemName(it) + ' 還欠 ' + (rc.in[it] - (state.warehouse[it] || 0)); }).join('、') : '';
+    }
+    function dexInner() {
+      var wh = state.warehouse || {}, sh = state.short || {}, h = '';
+      var items = Object.keys(CAT.ITEMS).filter(function (k) { return (wh[k] || 0) > 0 || (sh[k] || 0) > 0; });
+      h += '<div class="hg-dex-h">🧺 倉庫（累積收成 ' + state.harvTotal + ' 次）</div>' +
+        (items.length ? '<ul class="hg-wh">' + items.map(function (k) { return '<li><span aria-hidden="true">' + (ITEM_ICON[k] || '📦') + '</span> ' + esc(itemName(k)) + ' ×<b>' + (wh[k] || 0) + '</b>' + (sh[k] ? ' <span class="hg-short">⚠ 欠 ' + sh[k] + '</span>' : '') + '</li>'; }).join('') + '</ul>'
+          : '<div class="hg-note">倉庫還空空。樹打子以後，選著那欉按「收成」。</div>');
+      if (Object.keys(sh).length) h += '<div class="hg-note">⚠ 欠：另一台裝置用掉了，收成補回來前毋能再用。</div>';
+      if (state.bigs.length) {
+        h += '<div class="hg-dex-h">🎁 未切開的大粒（' + state.bigs.length + '）</div>' + state.bigs.map(function (b) {
+          return '<div class="hg-row hg-bigrow"><span>🎁 ' + esc(CAT.species(b.k).name) + '（第 ' + b.no + ' 塊地）第 ' + b.round + ' 輪</span><button type="button" class="hg-btn" data-hg="cutbig" data-p="' + esc(b.plot) + '" data-r="' + b.round + '">切開看覓</button></div>';
+        }).join('');
+      }
+      if (state.pending.length) {
+        h += '<div class="hg-dex-h">⏳ 加工中</div><ul class="hg-wh">' + state.pending.map(function (p) {
+          var rc = CAT.RECIPES[p.r], o = Object.keys(rc.out)[0];
+          return '<li><span aria-hidden="true">' + (ITEM_ICON[o] || '📦') + '</span> ' + esc(itemName(o)) + ' 還要 ' + leftText(p.ready) + '</li>';
+        }).join('') + '</ul>';
+      }
+      h += '<div class="hg-dex-h">🔨 加工／合成</div>' + Object.keys(CAT.RECIPES).map(function (id) {
+        var rc = CAT.RECIPES[id], why = recipeWhy(rc), o = Object.keys(rc.out)[0];
+        return '<div class="hg-rec" data-r="' + id + '"><div class="hg-rec-info"><b><span aria-hidden="true">' + (ITEM_ICON[o] || '📦') + '</span> ' + esc(itemName(o)) + (rc.out[o] > 1 ? ' ×' + rc.out[o] : '') + '</b> <small>' + (rc.kind === 'process' ? '加工' : '合成') + (rc.wait > 0 ? '・要等 ' + waitText(rc.wait) : '') + (rc.months ? '・限 ' + rc.months.join('、') + ' 月' : '') + '</small><br>' + matsHtml(rc) +
+          (why ? '<span class="hg-why">' + esc(why) + '</span>' : '') + '</div><button type="button" class="hg-btn" data-hg="craft" data-r="' + id + '"' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>做</button></div>';
+      }).join('');
+      var putable = Object.keys(CAT.ITEMS).filter(function (k) { return CAT.ITEMS[k].place && (wh[k] || 0) > 0; });
+      if (putable.length) {
+        h += '<div class="hg-dex-h">🪧 可以放个東西 <small>（放好以後，點庭院裡个東西就做得收回）</small></div>' + putable.map(function (k) {
+          var on = placing === 'item:' + k;
+          return '<div class="hg-row"><span><span aria-hidden="true">' + (ITEM_ICON[k] || '📦') + '</span> ' + esc(itemName(k)) + ' ×<b>' + wh[k] + '</b>' + (state.placed[k] ? ' <small>（庭院放著 ' + state.placed[k] + '）</small>' : '') + '</span><button type="button" class="hg-btn' + (on ? ' on' : '') + '" data-hg="putitem" data-k="' + k + '">' + (on ? '取消' : '放') + '</button></div>';
+        }).join('');
+      }
+      var known = state.unlocked.filter(function (k) { return CAT.SPECIES[k]; }), all = Object.keys(CAT.SPECIES);
+      h += '<div class="hg-dex-h">📖 圖鑑（' + known.length + '／' + all.length + '）</div><div class="hg-grid">' +
+        all.map(function (k) {
+          var sp0 = CAT.SPECIES[k], on = known.indexOf(k) >= 0;
+          return '<div class="hg-dexcard' + (on ? '' : ' locked') + '" data-sp="' + k + '"><svg viewBox="0 30 200 200" aria-hidden="true">' + (on ? treeSvg(5, true, k) : silhouetteSvg()) + '</svg>' +
+            '<div class="hg-dexname">' + (on ? esc(sp0.name) : '？？？') + '</div><small>' + (on ? TIER_NAME[sp0.tier] + '・' + esc(CAT.itemsOf(sp0).map(function (it) { return CAT.ITEMS[it].name; }).join('、')) : '還無解鎖') + '</small></div>';
+        }).join('') + '</div>';
+      return h;
+    }
+    // 加工期滿自動進物品：每分鐘檢查一次（淨在倉庫分頁開著、有加工中才重畫倉庫那一塊，毋動地形）
+    function startCraftTimer() {
+      if (craftTimer) { clearInterval(craftTimer); craftTimer = 0; }
+      craftTimer = setInterval(function () {
+        if (mySeq !== mountSeq || !el.isConnected) { clearInterval(craftTimer); craftTimer = 0; return; }
+        if (tab !== 'dex' || !state.pending.length) return;
+        rebuild();
+        var dx = el.querySelector('.hg-dex');
+        if (dx) dx.innerHTML = dexInner();
+      }, 60000);
     }
 
     function draw(popped) {
@@ -957,17 +1284,7 @@
         '<button type="button" role="tab" class="hg-tab' + (tab === 'dex' ? ' on' : '') + '" aria-selected="' + (tab === 'dex') + '" data-hg="tab" data-t="dex">🧺 倉庫・圖鑑</button></div>';
       var body;
       if (tab === 'dex') {
-        var items = Object.keys(CAT.ITEMS).filter(function (k) { return (state.warehouse[k] || 0) > 0; });
-        var known = state.unlocked.filter(function (k) { return CAT.SPECIES[k]; }), all = Object.keys(CAT.SPECIES);
-        body = '<div class="hg-dex"><div class="hg-dex-h">🧺 倉庫（累積收成 ' + state.harvTotal + ' 次）</div>' +
-          (items.length ? '<ul class="hg-wh">' + items.map(function (k) { return '<li><span aria-hidden="true">' + (ITEM_ICON[k] || '📦') + '</span> ' + esc(CAT.ITEMS[k].name) + ' ×<b>' + state.warehouse[k] + '</b></li>'; }).join('') + '</ul>'
-            : '<div class="hg-note">倉庫還空空。樹打子以後，選著那欉按「收成」。</div>') +
-          '<div class="hg-dex-h">📖 圖鑑（' + known.length + '／' + all.length + '）</div><div class="hg-grid">' +
-          all.map(function (k) {
-            var sp0 = CAT.SPECIES[k], on = known.indexOf(k) >= 0;
-            return '<div class="hg-dexcard' + (on ? '' : ' locked') + '" data-sp="' + k + '"><svg viewBox="0 30 200 200" aria-hidden="true">' + (on ? treeSvg(5, true, k) : silhouetteSvg()) + '</svg>' +
-              '<div class="hg-dexname">' + (on ? esc(sp0.name) : '？？？') + '</div><small>' + (on ? TIER_NAME[sp0.tier] + '・' + esc(CAT.itemsOf(sp0).map(function (it) { return CAT.ITEMS[it].name; }).join('、')) : '還無解鎖') + '</small></div>';
-          }).join('') + '</div></div>';
+        body = '<div class="hg-dex">' + dexInner() + '</div>';
       } else {
         body = '<div class="hg-row"><div>💧 水缸 <b>' + state.bank + '</b>　<small>' + (state.plots.length > 1 ? '<button type="button" class="hg-step" data-hg="prev" aria-label="上一欉">‹</button> 第 ' + (state.sel + 1) + '／' + state.plots.length + ' 塊 <button type="button" class="hg-step" data-hg="next" aria-label="下一欉">›</button>：' : '') + CAT.species(q.k).name + '・' + STAGES[idx].name + '（已淋 ' + q.n + ' 滴）</small></div>' +
             (done ? '<button class="hg-btn hg-harvest" data-hg="harvest">🧺 收成</button>' : '<button class="hg-btn" data-hg="pour"' + (state.bank < 1 ? ' disabled' : '') + '>淋水</button>') + '</div>' +
@@ -978,7 +1295,7 @@
           '<h6>🌱 ' + esc(gardenTitle()) + '</h6>' +
           toastHtml +
           yardHtml(popped) +
-          '<div class="hg-msg" aria-live="polite">' + shown + '</div>' +
+          '<div class="hg-msg" aria-live="polite">' + shown + '</div>' + barsHtml() +
           tabsHtml + body +
           '<div class="hg-row"><small>今晡日入帳 ' + state.credited + ' 滴（播完音檔 <span class="hg-audio">' + state.audio + '</span> 擺）</small>' +
             (opts.demo ? '<button class="hg-btn ghost" data-hg="demo">＋1 測試水滴</button>' : '') + '</div>' +
@@ -996,15 +1313,61 @@
         return;
       }
       if (b.getAttribute('data-hg') === 'toast-ok') { toastList = null; draw(false); return; }
-      if (b.getAttribute('data-hg') === 'tab') { tab = b.getAttribute('data-t') === 'dex' ? 'dex' : 'ops'; draw(false); return; }
+      if (b.getAttribute('data-hg') === 'tab') {
+        tab = uiTab = b.getAttribute('data-t') === 'dex' ? 'dex' : 'ops';
+        if (tab === 'dex') rebuild(); // 打開倉庫：先重算（加工可能剛好期滿）
+        draw(false); return;
+      }
+      if (b.getAttribute('data-hg') === 'cut-close') { var cb = b.closest('.hg-cut'); if (cb && cb.parentNode) cb.parentNode.removeChild(cb); return; }
       if (b.getAttribute('data-hg') === 'harvest') {
         var hr = harvest();
         if (!hr) return;
-        msg = '收著 1 個' + CAT.ITEMS[hr.item].name + '，倉庫 ×' + hr.count + '，樹退回大樹矣';
+        msg = '收著 ' + hr.items.map(function (z) { return itemName(z.item) + ' ' + z.n; }).join('、') + (hr.big ? '　🎁 結著大粒！' : '') + '，樹退回大樹矣';
         draw(true);
         snd('harvest');
         var yd = el.querySelector('.hg-yard');
-        if (yd) { var fl = document.createElement('span'); fl.className = 'hg-fly'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = ITEM_ICON[hr.item] || '📦'; yd.appendChild(fl); setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 900); }
+        hr.items.forEach(function (z, i) { // 飛出个圖示照順序一個接一個
+          setTimeout(function () {
+            var yd2 = el.querySelector('.hg-yard');
+            if (!yd2) return;
+            var fl = document.createElement('span'); fl.className = 'hg-fly'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = ITEM_ICON[z.item] || '📦'; yd2.appendChild(fl);
+            setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 900);
+          }, i * 260);
+        });
+        return;
+      }
+      if (b.getAttribute('data-hg') === 'cutbig') {
+        var cr = cutBigAt(b.getAttribute('data-p'), parseInt(b.getAttribute('data-r'), 10));
+        if (!cr) { msg = '這粒切毋得'; draw(false); return; }
+        msg = '開著：' + cr.text;
+        draw(false);
+        snd('harvest'); snd('pop', 0.3);
+        showCut(cr);
+        return;
+      }
+      if (b.getAttribute('data-hg') === 'craft') {
+        var rid = b.getAttribute('data-r'), seq0 = mountSeq;
+        carryMsg = CAT.RECIPES[rid] ? craftText(rid) : ''; // 先備好：成功後外殼會重畫面板，新个 mount 接手顯示
+        var cres = craftIt(rid);
+        if (!cres.ok) carryMsg = '';
+        if (mountSeq !== seq0) return; // 合成之後外殼已經重畫面板（recompute → refresh），新个 mount 接手
+        msg = cres.text;
+        if (cres.ok) snd('harvest');
+        draw(false);
+        return;
+      }
+      if (b.getAttribute('data-hg') === 'putitem') {
+        var pi = b.getAttribute('data-k');
+        if (placing === 'item:' + pi) { placing = null; msg = '取消矣'; }
+        else { placing = 'item:' + pi; selDeco = null; msg = placeSpotMsg(pi); }
+        draw(false);
+        return;
+      }
+      if (b.getAttribute('data-hg') === 'unplace') {
+        var ud = (state.decos || []).filter(function (z) { return z.id === selDeco; })[0];
+        if (ud && unplaceItem(ud.id)) { selDeco = null; msg = '收回' + itemName(ud.k) + '矣，倉庫 ×' + (state.warehouse[ud.k] || 0); }
+        else msg = '收回毋成';
+        draw(false);
         return;
       }
       if (b.getAttribute('data-hg') === 'pour') {
@@ -1051,6 +1414,7 @@
         }
       } else if (b.getAttribute('data-hg') === 'prev' || b.getAttribute('data-hg') === 'next') {
         var step = b.getAttribute('data-hg') === 'next' ? 1 : -1, np = state.plots.length;
+        selDeco = null;
         selectPlot(((state.sel + step) % np + np) % np);
         msg = selInfo();
         draw(false);
@@ -1067,7 +1431,7 @@
       } else if (b.getAttribute('data-hg') === 'plant') {
         var pk = b.getAttribute('data-k');
         if (placing === pk) { placing = null; msg = '取消矣'; }
-        else { placing = pk; msg = '點地形上背，挑一位種' + SEEDS[pk].name + '（拖曳移動・滾輪或兩指縮放）'; }
+        else { placing = pk; selDeco = null; msg = '點地形上背，挑一位種' + SEEDS[pk].name + '（拖曳移動・滾輪或兩指縮放）'; }
         draw(false);
       } else if (b.getAttribute('data-hg') === 'demo') {
         dev.addBank(1);
@@ -1103,6 +1467,14 @@
       if (!canPlaceAt(g.px, g.py)) return { ok: false, why: '忒近別欉樹矣，挑較遠个位' };
       return { ok: true, x: g.px, y: g.py, g: g };
     }
+    // 3D：放裝飾个位置檢查（水裡、離樹太近）
+    function decoSpot3(ev) {
+      var g = v3 && v3.groundAt(ev.clientX, ev.clientY);
+      if (!g) return { ok: false, why: '這位看無地面' };
+      if (g.water) return { ok: false, why: '這位係小溪，放毋得', g: g };
+      var why = decoSpotWhy(g.px, g.py);
+      return why ? { ok: false, why: why, g: g } : { ok: true, x: g.px, y: g.py, g: g };
+    }
     function focusSel() { if (v3 && selPlot()) v3.focusPlot(selPlot()); } // 選著一欉，鏡頭柔和移過去
     function tapSelect3(ev) {
       var c = v3 ? v3.pick(ev.clientX, ev.clientY) : [];
@@ -1110,6 +1482,7 @@
       var idx = 0;
       if (c.length > 1 && lastPick3 && Math.hypot(ev.clientX - lastPick3.x, ev.clientY - lastPick3.y) < 10 && lastPick3.n === c.length) idx = (lastPick3.idx + 1) % c.length;
       lastPick3 = { x: ev.clientX, y: ev.clientY, idx: idx, n: c.length };
+      selDeco = null;
       selectPlot(c[idx].index);
       msg = selInfo() + (c.length > 1 ? '（這位疊著 ' + c.length + ' 欉，再點一下換下一欉）' : '');
       return true;
@@ -1133,7 +1506,7 @@
       if (!host) return;
       var three = is3(host), svg = three ? null : host;
       if (placing && !ptrs[ev.pointerId] && !(drag && drag.moved)) { // 種植預覽
-        if (three) { var sp = plantSpot3(ev); if (v3) v3.setGhost(sp.g ? { wx: sp.g.wx, wy: sp.g.wy, ok: sp.ok } : null); }
+        if (three) { var gi = placingItem(), sp = gi ? decoSpot3(ev) : plantSpot3(ev); if (v3) v3.setGhost(sp.g ? { wx: sp.g.wx, wy: sp.g.wy, ok: sp.ok, item: gi } : null); }
         else updateGhost(svg, ev.clientX, ev.clientY);
       }
       if (!ptrs[ev.pointerId]) return;
@@ -1183,16 +1556,31 @@
           var nowT = Date.now(), dbl = lastTap3 && nowT - lastTap3.t < 350 && Math.hypot(ev.clientX - lastTap3.x, ev.clientY - lastTap3.y) < 24;
           lastTap3 = { t: nowT, x: ev.clientX, y: ev.clientY };
           if (!placing && dbl && v3) { var gg = v3.groundAt(ev.clientX, ev.clientY); if (gg) { v3.focusPoint(gg.wx, gg.wy); return; } }
-          if (!placing) { if (tapSelect3(ev)) { draw(false); focusSel(); } }
-          else {
+          if (!placing) {
+            var pd = v3 && v3.pickDeco ? v3.pickDeco(ev.clientX, ev.clientY) : null;
+            if (pd) { selectDeco(pd.id); draw(false); }
+            else if (tapSelect3(ev)) { draw(false); focusSel(); }
+          } else if (placingItem()) {
+            var ip = placingItem(), ds = decoSpot3(ev);
+            if (!ds.ok) { msg = ds.why; draw(false); }
+            else if (placeItem(ip, ds.x, ds.y)) { snd('dig'); placing = null; msg = '放下' + itemName(ip) + '矣！點一下可以選著它、收回'; draw(true); }
+            else { msg = '毋做得放'; placing = null; draw(false); }
+          } else {
             var sp = plantSpot3(ev);
             if (!sp.ok) { msg = sp.why; draw(false); }
             else if (plant(placing, { x: sp.x, y: sp.y })) { snd('dig'); var k3 = placing; placing = null; msg = '種下去矣！第 ' + state.plots.length + ' 塊地（' + SEEDS[k3].name + '）'; draw(true); focusSel(); }
             else { msg = '毋做得種'; placing = null; draw(false); }
           }
-        } else if (!placing && svg) { // 點一下：選樹
+        } else if (!placing && svg) { // 點一下：選裝飾、抑選樹
           var vb0 = toVB(svg, ev.clientX, ev.clientY);
-          if (vb0 && tapSelect(vb0, ev.clientX, ev.clientY)) draw(false);
+          var pd2 = vb0 && pickDeco2(vb0);
+          if (pd2) { selectDeco(pd2.id); draw(false); }
+          else if (vb0 && tapSelect(vb0, ev.clientX, ev.clientY)) draw(false);
+        } else if (placingItem() && svg) { // 點一下：放裝飾
+          var ip2 = placingItem(), vbi = toVB(svg, ev.clientX, ev.clientY), gri = vbi && groundFromVB(vbi), whyi = !gri ? '這位放毋得（愛放佇前景个坡地，毋好放佇小溪）' : decoSpotWhy(gri.x, gri.y);
+          if (whyi) { msg = whyi; draw(false); }
+          else if (placeItem(ip2, gri.x, gri.y)) { snd('dig'); placing = null; msg = '放下' + itemName(ip2) + '矣！點一下可以選著它、收回'; draw(true); }
+          else { msg = '毋做得放'; placing = null; draw(false); }
         } else if (placing && svg) { // 點一下：種在該位
           var vb = toVB(svg, ev.clientX, ev.clientY), gr = vb && groundFromVB(vb);
           if (!gr) { msg = '這位毋做得種（愛種佇前景个坡地，毋好種佇小溪）'; draw(false); }
@@ -1251,6 +1639,7 @@
       });
     }
     draw(false);
+    startCraftTimer();
   }
 
   // ---- 音檔播放計滴：任何 audio（主表、日日一詞；遊戲裡肚毋算）完整播完，每 AUDIO_PER_DROP 擺 1 滴 ----
@@ -1296,6 +1685,10 @@
     pour: pour,
     syncSettled: releaseUnlockHold, // cloud-sync.js：第一次同步結束（成功、失敗、離線都算）後呼叫，才判斷解鎖
     harvest: harvest,
+    cutBig: cutBigAt,
+    craft: craftIt,
+    placeItem: placeItem,
+    unplaceItem: unplaceItem,
     buySeed: buySeed,
     plant: plant,
     canPlaceAt: canPlaceAt,
@@ -1303,7 +1696,8 @@
     recompute: function () { rebuild(); if (dock.refresh) dock.refresh(); }, // 合成紀錄（guarden 欄位）有變，重算倉庫
     getLedger: function () { return JSON.parse(JSON.stringify(G)); }, // 原始帳本（除錯、測試用）
     getDevice: function () { return local.dev; },
-    __treeSvg: function (stage, lod, kind) { return treeSvg(stage, lod, kind); }, // 測試、截圖用：樹个 SVG 內容
+    __treeSvg: function (stage, lod, kind, big) { return treeSvg(stage, lod, kind, big); }, // 測試、截圖用：樹个 SVG 內容
+    __decoSvg: function (k, lod) { return decoSvg(k, lod); }, // 測試、截圖用：裝飾个 SVG 內容
     __cam: function () { return saved3 ? JSON.parse(JSON.stringify(saved3)) : null; }, // 測試、除錯用
     __view: function () { return allViews.length ? allViews[allViews.length - 1] : null; },
     exportForSync: exportForSync, // cloud-sync.js 匯出用
@@ -1328,6 +1722,7 @@
 
   // 離開庭院分頁（外殼切分頁、關面板）：停掉 3D 渲染器排隊中个動畫摎尺寸監聽
   function unmount() {
+    if (craftTimer) { clearInterval(craftTimer); craftTimer = 0; }
     allViews.forEach(function (v) { try { if (v.destroy) v.destroy(); } catch (e) { /* 無 */ } });
     allViews = [];
     if (ro3Live) { try { ro3Live.disconnect(); } catch (e) { /* 無 */ } ro3Live = null; }
