@@ -82,9 +82,11 @@
   let autoChk = null;
   let sandhiChk = null;
   let joinSel = null;
+  let scriptSel = null;
   let inputEl = null;
   let tokensEl = null;
   let outputEl = null;
+  let outputLabelEl = null;
   let noteEl = null;
   let certBadgeEl = null;
   let statusEl = null;
@@ -296,6 +298,12 @@
           <option value="hyphen">連字號（-）</option>
           <option value="space">分音節（空格）</option>
         </select>
+        <select id="wbScriptSelect" aria-label="書寫系統">
+          <option value="auto">書寫：跟隨全站</option>
+          <option value="hpp">書寫：HPP</option>
+          <option value="pfs">書寫：四 PFS</option>
+          <option value="gip">書寫：GIP</option>
+        </select>
         <label class="wb-check"><input type="checkbox" id="wbAutoToggle" checked /> 自動斷詞</label>
         <label class="wb-check"><input type="checkbox" id="wbSandhiToggle" checked /> 變調標示</label>
       </div>
@@ -323,7 +331,7 @@
 
       <div class="wb-section">
         <div class="wb-output-head">
-          <span class="wb-label">羅馬字輸出（HPP）</span>
+          <span class="wb-label" id="wbOutputLabel">羅馬字輸出（HPP）</span>
           <button type="button" id="wbCopyBtn" class="wb-btn wb-btn-sm">複製</button>
         </div>
         <div class="wb-output-box" id="wbOutputHpp"></div>
@@ -353,9 +361,11 @@
     autoChk = document.getElementById('wbAutoToggle');
     sandhiChk = document.getElementById('wbSandhiToggle');
     joinSel = document.getElementById('wbJoiningMode');
+    scriptSel = document.getElementById('wbScriptSelect');
     inputEl = document.getElementById('wbInputHan');
     tokensEl = document.getElementById('wbTokensWrap');
     outputEl = document.getElementById('wbOutputHpp');
+    outputLabelEl = document.getElementById('wbOutputLabel');
     noteEl = document.getElementById('wbNoteInput');
     certBadgeEl = document.getElementById('wbCertBadge');
     statusEl = document.getElementById('wbStatusLine');
@@ -429,6 +439,10 @@
       render();
     });
 
+    if (scriptSel) {
+      scriptSel.addEventListener('change', render);
+    }
+
     sandhiChk.addEventListener('change', render);
 
     document.getElementById('wbConvertBtn').addEventListener('click', () => {
@@ -450,7 +464,7 @@
       if (!txt) return;
       try {
         await navigator.clipboard.writeText(txt);
-        setStatus('已複製 HPP 結果');
+        setStatus(`已複製 ${getResolvedScript().toUpperCase()} 結果`);
       } catch {
         setStatus('複製失敗，請手動選取');
       }
@@ -480,6 +494,10 @@
         });
       }
       if (isOpen) render();
+    });
+
+    window.addEventListener('hakfaDisplayScriptChanged', () => {
+      if (isOpen || currentTokens.length > 0) render();
     });
 
     updateLocalCount();
@@ -656,20 +674,33 @@
     render();
   }
 
+  function getWorkbenchScript() {
+    return scriptSel && scriptSel.value ? scriptSel.value : 'auto';
+  }
+
+  function getResolvedScript() {
+    const raw = getWorkbenchScript();
+    if (engine && typeof engine._resolveDisplayScript === 'function') {
+      return engine._resolveDisplayScript(raw);
+    }
+    return 'hpp';
+  }
+
   function getPlainJoinedOutput() {
     if (!engine || !currentTokens.length) return '';
     const mode = joinSel ? joinSel.value : 'none';
+    const script = getWorkbenchScript();
     if (engineDialect === 'ngiaupin') {
       const tracks = raopingTracks.length ? raopingTracks : ['zhuk'];
       if (tracks.length === 1) {
-        return engine.formatTokensToHppForVariant(currentTokens, mode, tracks[0]);
+        return engine.formatTokensToHppForVariant(currentTokens, mode, tracks[0], script);
       }
       const lbl = { zhuk: '竹', zhuolan: '卓', taoyuan: '桃' };
       return tracks
-        .map((t) => `[${lbl[t]}] ${engine.formatTokensToHppForVariant(currentTokens, mode, t)}`)
+        .map((t) => `[${lbl[t]}] ${engine.formatTokensToHppForVariant(currentTokens, mode, t, script)}`)
         .join('\n');
     }
-    return engine.formatTokensToHpp(currentTokens, mode);
+    return engine.formatTokensToHpp(currentTokens, mode, script);
   }
 
   function toggleTokenCase(tokIdx) {
@@ -701,7 +732,10 @@
 
     const hppSpan = document.createElement('span');
     hppSpan.className = 'wb-cand-hpp';
-    hppSpan.textContent = c.hpp;
+    const script = getWorkbenchScript();
+    hppSpan.textContent = engine && typeof engine.formatWordHpp === 'function'
+      ? engine.formatWordHpp(c.hpp, 'none', null, script)
+      : c.hpp;
     btn.appendChild(hppSpan);
 
     const gloss = lookupCandidateMeaning(han, c.hpp);
@@ -944,7 +978,7 @@
 
         const hppSpan = document.createElement('span');
         hppSpan.className = 'wb-tok-hpp';
-        hppSpan.textContent = engine.formatWordHpp(tok.hpp, joinSel ? joinSel.value : 'none', tok.sylBoundaries);
+        hppSpan.textContent = engine.formatWordHpp(tok.hpp, joinSel ? joinSel.value : 'none', tok.sylBoundaries, getWorkbenchScript());
         chip.appendChild(hppSpan);
 
         const caseBtn = document.createElement('button');
@@ -969,6 +1003,13 @@
 
     const mode = joinSel ? joinSel.value : 'none';
     const useSandhi = Boolean(sandhiChk && sandhiChk.checked);
+    const script = getWorkbenchScript();
+    const resolved = getResolvedScript();
+    if (outputLabelEl) {
+      const rawChoice = getWorkbenchScript();
+      const note = rawChoice === 'pfs' && resolved !== 'pfs' ? '（PFS 僅四縣）' : '';
+      outputLabelEl.textContent = `羅馬字輸出（${resolved.toUpperCase()}）${note}`;
+    }
     if (engineDialect === 'ngiaupin' && (raopingTracks.length > 1 || raopingTracks[0] !== 'zhuk')) {
       const tracks = raopingTracks.length ? raopingTracks : ['zhuk'];
       const meta = {
@@ -987,10 +1028,10 @@
           let noteHtml = '';
           if (t === 'zhuk') {
             bodyHtml = useSandhi
-              ? engine.formatTokensToSandhiHtml(currentTokens, mode)
-              : engine.formatTokensToHpp(currentTokens, mode);
+              ? engine.formatTokensToSandhiHtml(currentTokens, mode, null, script)
+              : engine.formatTokensToHpp(currentTokens, mode, script);
           } else {
-            bodyHtml = engine.formatTokensToVariantHtml(currentTokens, mode, t, italicUnverified);
+            bodyHtml = engine.formatTokensToVariantHtml(currentTokens, mode, t, italicUnverified, script);
             if (useSandhi) {
               noteHtml = '<span class="wb-no-sandhi-note" title="尚無官方卓蘭／桃園連讀變調規則">本調</span>';
             }
@@ -1000,9 +1041,9 @@
         .join('');
       outputEl.innerHTML = `<div class="wb-track-list">${rowsHtml}</div>`;
     } else if (useSandhi) {
-      outputEl.innerHTML = engine.formatTokensToSandhiHtml(currentTokens, mode);
+      outputEl.innerHTML = engine.formatTokensToSandhiHtml(currentTokens, mode, null, script);
     } else {
-      outputEl.textContent = engine.formatTokensToHpp(currentTokens, mode);
+      outputEl.textContent = engine.formatTokensToHpp(currentTokens, mode, script);
     }
   }
 

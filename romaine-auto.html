@@ -378,6 +378,12 @@
       ruby.sandhi-t53 { color: #f48fb1; }
       .cert-audio-btn.playing { color: #0f172a; }
     }
+    .gip-t {
+      font-size: 0.72em;
+      vertical-align: 0.5em;
+      line-height: 0;
+      margin-left: 0.03em;
+    }
   </style>
 </head>
 <body>
@@ -415,6 +421,11 @@
           <option value="none">連寫（標準 HPP）</option>
           <option value="hyphen">連字號（-）</option>
           <option value="space">空格（　）</option>
+        </select>
+        <select id="scriptModeSelect" title="書寫系統">
+          <option value="hpp">書寫：HPP</option>
+          <option value="pfs">書寫：四 PFS</option>
+          <option value="gip">書寫：GIP</option>
         </select>
         <button class="primary" id="runBtn">立即轉換</button>
         <button id="loadSampleBtn">載入 P0 範例</button>
@@ -506,9 +517,11 @@
 
   <script src="exclusions.js"></script>
   <script src="NAmedias.js"></script>
-  <script src="js/gip-converter.js"></script>
   <script src="js/romaine-join.js"></script>
-  <script src="js/romaine-auto.js?v=22"></script>
+  <script src="js/gip-converter.js"></script>
+  <script src="js/pfs-converter.js"></script>
+  <script src="js/gip-superscript.js"></script>
+  <script src="js/romaine-auto.js?v=23"></script>
   <script>
     const DIALECT_LABELS = {
       xiien: '四縣',
@@ -531,6 +544,21 @@
     const autoToggle = document.getElementById('autoToggle');
     const sandhiToggle = document.getElementById('sandhiToggle');
     const joiningMode = document.getElementById('joiningMode');
+    const scriptModeSelect = document.getElementById('scriptModeSelect');
+    if (scriptModeSelect && window.pfsConverter) {
+      try {
+        scriptModeSelect.value = window.pfsConverter.normalizeDisplayScript(localStorage.getItem('hakfaDisplayScript'));
+      } catch {}
+      scriptModeSelect.addEventListener('change', () => {
+        try {
+          localStorage.setItem('hakfaDisplayScript', scriptModeSelect.value);
+        } catch {}
+        window.dispatchEvent(new CustomEvent('hakfaDisplayScriptChanged', { detail: { script: scriptModeSelect.value } }));
+        render();
+        refreshCertVerifiedHighlights();
+      });
+    }
+    const getScriptMode = () => (scriptModeSelect ? scriptModeSelect.value : 'hpp');
     const unverifiedItalicToggle = document.getElementById('unverifiedItalicToggle');
     const trustUnderlineToggle = document.getElementById('trustUnderlineToggle');
     const noSandhiMarkerRadios = Array.from(document.querySelectorAll('input[name="noSandhiMarker"]'));
@@ -852,7 +880,7 @@
         if (!tok.punct && !tok.nonCjk) {
           const hppEl = document.createElement('span');
           hppEl.className = 'tok-hpp';
-          hppEl.textContent = engine.formatWordHpp(tok.hpp, joiningMode.value, tok.sylBoundaries);
+          hppEl.textContent = engine.formatWordHpp(tok.hpp, joiningMode.value, tok.sylBoundaries, getScriptMode());
           chip.appendChild(hppEl);
 
           // Hover U / l 快速切換大細寫鈕
@@ -874,9 +902,9 @@
         tokensWrap.appendChild(chip);
       });
       if (sandhiToggle.checked) {
-        outputHpp.innerHTML = engine.formatTokensToSandhiHtml(currentTokens, joiningMode.value);
+        outputHpp.innerHTML = engine.formatTokensToSandhiHtml(currentTokens, joiningMode.value, null, getScriptMode());
       } else {
-        outputHpp.textContent = engine.formatTokensToHpp(currentTokens, joiningMode.value);
+        outputHpp.textContent = engine.formatTokensToHpp(currentTokens, joiningMode.value, getScriptMode());
       }
     }
 
@@ -1123,9 +1151,11 @@
     document.getElementById('runBtn').addEventListener('click', runConvert);
 
     document.getElementById('copyBtn').addEventListener('click', async () => {
-      const plain = engine.formatTokensToHpp(currentTokens, joiningMode.value);
+      const script = getScriptMode();
+      const plain = engine.formatTokensToHpp(currentTokens, joiningMode.value, script);
       await navigator.clipboard.writeText(plain);
-      statusLine.textContent = '已複製 HagPinPlus 結果。';
+      const resolved = engine._resolveDisplayScript ? engine._resolveDisplayScript(script) : script;
+      statusLine.textContent = `已複製 ${resolved.toUpperCase()} 結果。`;
     });
 
     document.getElementById('loadSampleBtn').addEventListener('click', async () => {
@@ -1728,9 +1758,9 @@
           };
         });
         if (sandhiToggle.checked && engine.sandhiRules) {
-          hppEl.innerHTML = engine.formatTokensToSandhiHtml(toks, joiningMode.value);
+          hppEl.innerHTML = engine.formatTokensToSandhiHtml(toks, joiningMode.value, null, getScriptMode());
         } else {
-          hppEl.textContent = engine.formatTokensToHpp(toks, joiningMode.value);
+          hppEl.textContent = engine.formatTokensToHpp(toks, joiningMode.value, getScriptMode());
         }
       } else {
         hppEl.textContent = verifiedItem.joined_hpp || '';

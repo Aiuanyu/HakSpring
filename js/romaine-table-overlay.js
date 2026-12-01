@@ -302,10 +302,22 @@
     });
   }
 
+  function formatPlainFallbackByScript(text, eng) {
+    if (!text || !eng || typeof eng._resolveDisplayScript !== 'function') return text || '';
+    const resolved = eng._resolveDisplayScript('auto');
+    if (resolved === 'pfs' && window.pfsConverter) {
+      return window.pfsConverter.toPFS(text, { useHyphen: false });
+    }
+    if (resolved === 'gip' && window.gipConverter) {
+      return window.gipConverter.toGIP(text);
+    }
+    return text;
+  }
+
   function renderVerifiedHtml(item, eng) {
-    if (!item || !item.tokens || !eng) return item ? item.joined_hpp || '' : '';
+    if (!item || !item.tokens || !eng) return item ? formatPlainFallbackByScript(item.joined_hpp || '', eng) : '';
     const toks = renderVerifiedTokens(item);
-    return eng.formatTokensToSandhiHtml(toks, 'none');
+    return eng.formatTokensToSandhiHtml(toks, 'none', null, 'auto');
   }
 
   function applyHppVariantColors(html, dialectKey) {
@@ -774,13 +786,15 @@
       if (rowTokens && dialect === 'xiien' && typeof eng.populateNanSubTokens === 'function') {
         eng.populateNanSubTokens(rowTokens);
       }
-      rawHppHtml = rowTokens ? eng.formatTokensToSandhiHtml(rowTokens, 'none') : (verifiedItem.joined_hpp || '');
+      rawHppHtml = rowTokens
+        ? eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto')
+        : formatPlainFallbackByScript(verifiedItem.joined_hpp || '', eng);
       if (useMultiRaoping && rowTokens) {
         for (const tk of raopingTracks) {
           const html =
             tk === 'zhuk'
               ? rawHppHtml
-              : eng.formatTokensToVariantHtml(rowTokens, 'none', tk, false);
+              : eng.formatTokensToVariantHtml(rowTokens, 'none', tk, false, 'auto');
           const lines = html.split('\n');
           trackLinesMap[tk] = lines;
           if (lines.length > pairCount) pairCount = lines.length;
@@ -795,7 +809,7 @@
           ? window.RomaineAutoEngine.expandRaopingSentenceVariants(sentText)
           : { hasVariant: false, zhuk: sentText, zhuolan: sentText, taoyuan: sentText };
       const zhukToks = eng.segmentAndConvert(exp.zhuk, ob.mainMap);
-      const zhukHtml = eng.formatTokensToSandhiHtml(zhukToks, 'none');
+      const zhukHtml = eng.formatTokensToSandhiHtml(zhukToks, 'none', null, 'auto');
 
       for (const tk of raopingTracks) {
         let html = '';
@@ -824,7 +838,7 @@
               }
             }
           }
-          html = eng.formatTokensToVariantHtml(subToks, 'none', tk, false);
+          html = eng.formatTokensToVariantHtml(subToks, 'none', tk, false, 'auto');
         }
         const lines = html.split('\n');
         trackLinesMap[tk] = lines;
@@ -832,7 +846,7 @@
       }
     } else {
       rowTokens = eng.segmentAndConvert(sentText, openBookMap);
-      rawHppHtml = eng.formatTokensToSandhiHtml(rowTokens, 'none');
+      rawHppHtml = eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto');
       trackLinesMap.zhuk = rawHppHtml.split('\n');
       if (trackLinesMap.zhuk.length > pairCount) pairCount = trackLinesMap.zhuk.length;
     }
@@ -1178,6 +1192,16 @@
       if (e && e.detail && e.detail.key === 'romaineRaopingTracks' && enabled) {
         rerenderRaopingRows();
       }
+    });
+
+    window.addEventListener('hakfaDisplayScriptChanged', () => {
+      if (!enabled) return;
+      const generated = document.getElementById('generated');
+      if (!generated) return;
+      for (const row of generated.querySelectorAll('tr')) {
+        resetRowOverlay(row);
+      }
+      scheduleApply();
     });
 
     window.addEventListener('storage', (e) => {

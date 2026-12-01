@@ -1798,29 +1798,78 @@
       return (isUpper ? subFirst.toUpperCase() : subFirst.toLowerCase()) + subHpp.slice(1);
     }
 
-    /** 依目前連詞模式格式化單一詞條或候選讀音 */
-    formatWordHpp(hppStr, joiningMode = 'none', sylBoundaries = null) {
-      const join = root.romaineJoin;
-      const syls = (hppStr || '').trim().split(/\s+/).filter(Boolean);
-      if (syls.length <= 1 || !join) {
-        return syls.join('');
+    /** 依目前連詞模式與目標書寫系統（'hpp'|'pfs'|'gip'|'auto'）解析實際書寫 */
+    _resolveDisplayScript(script) {
+      if (!script || script === 'hpp') return 'hpp';
+      const pfs = root.pfsConverter || (typeof require === 'function' ? (() => { try { return require('./pfs-converter.js'); } catch { return null; } })() : null);
+      const gip = root.gipConverter || (typeof require === 'function' ? (() => { try { return require('./gip-converter.js'); } catch { return null; } })() : null);
+      let target = script;
+      if (target === 'auto') {
+        target = pfs && typeof pfs.getEffectiveScript === 'function'
+          ? pfs.getEffectiveScript(this.dialectLabel)
+          : 'hpp';
       }
-      let wordOut = syls[0];
-      for (let i = 1; i < syls.length; i++) {
+      if (target === 'pfs') {
+        return pfs && typeof pfs.isSiXianDialect === 'function' && pfs.isSiXianDialect(this.dialectLabel)
+          ? 'pfs'
+          : 'hpp';
+      }
+      if (target === 'gip') {
+        return gip ? 'gip' : 'hpp';
+      }
+      return 'hpp';
+    }
+
+    /** 將單一 HPP 音節轉成目標書寫系統 */
+    _convertSyllableForScript(syl, resolvedScript) {
+      if (!syl || resolvedScript === 'hpp') return syl;
+      if (resolvedScript === 'pfs') {
+        const pfs = root.pfsConverter || (typeof require === 'function' ? (() => { try { return require('./pfs-converter.js'); } catch { return null; } })() : null);
+        return pfs ? pfs.toPFS(syl, { useHyphen: false }) : syl;
+      }
+      if (resolvedScript === 'gip') {
+        const gip = root.gipConverter || (typeof require === 'function' ? (() => { try { return require('./gip-converter.js'); } catch { return null; } })() : null);
+        return gip ? gip.toGIP(syl) : syl;
+      }
+      return syl;
+    }
+
+    /** 依目標書寫系統與連詞模式取得詞內相鄰兩音節間的分隔符 */
+    _getScriptSeparator(resolvedScript, joiningMode, forced, prevRawSyl, prevDispSyl, currRawSyl) {
+      if (forced === 'space') return ' ';
+      if (forced === 'hyphen') return resolvedScript === 'gip' ? ' ' : '-';
+      if (resolvedScript === 'pfs') {
+        return joiningMode === 'space' ? ' ' : '-';
+      }
+      if (resolvedScript === 'gip') {
+        if (joiningMode === 'space') return ' ';
+        const gip = root.gipConverter || (typeof require === 'function' ? (() => { try { return require('./gip-converter.js'); } catch { return null; } })() : null);
+        return gip && gip.endsWithToneSymbol(prevDispSyl) ? '' : ' ';
+      }
+      const join = root.romaineJoin;
+      return join ? join.getJoiningSeparator(joiningMode, false, prevRawSyl, prevRawSyl, currRawSyl) : ' ';
+    }
+
+    /** 依目前連詞模式格式化單一詞條或候選讀音（可選 script: 'hpp'|'pfs'|'gip'|'auto'） */
+    formatWordHpp(hppStr, joiningMode = 'none', sylBoundaries = null, script = 'hpp') {
+      const resolved = this._resolveDisplayScript(script);
+      const join = root.romaineJoin;
+      const rawSyls = (hppStr || '').trim().split(/\s+/).filter(Boolean);
+      const dispSyls = rawSyls.map((s) => this._convertSyllableForScript(s, resolved));
+      if (dispSyls.length <= 1 || (!join && resolved === 'hpp')) {
+        return dispSyls.join('');
+      }
+      let wordOut = dispSyls[0];
+      for (let i = 1; i < dispSyls.length; i++) {
         const forced = sylBoundaries && sylBoundaries[i - 1];
-        if (forced === 'hyphen') {
-          wordOut += '-';
-        } else if (forced === 'space') {
-          wordOut += ' ';
-        } else {
-          wordOut += join.getJoiningSeparator(joiningMode, false, syls[i - 1], syls[i - 1], syls[i]);
-        }
-        wordOut += syls[i];
+        wordOut += this._getScriptSeparator(resolved, joiningMode, forced, rawSyls[i - 1], dispSyls[i - 1], rawSyls[i]);
+        wordOut += dispSyls[i];
       }
       return wordOut;
     }
 
-    formatTokensToHpp(tokens, joiningMode = 'none') {
+    formatTokensToHpp(tokens, joiningMode = 'none', script = 'hpp') {
+      const resolved = this._resolveDisplayScript(script);
       let out = '';
       let prevWasWord = false;
 
@@ -1855,10 +1904,10 @@
         if (tok.nonCjk) {
           out += tok.hpp;
         } else {
-          out += this.formatWordHpp(tok.hpp, joiningMode, tok.sylBoundaries);
+          out += this.formatWordHpp(tok.hpp, joiningMode, tok.sylBoundaries, resolved);
           if (tok.nanHpp) {
             const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
-            out += ' (' + this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries) + ')';
+            out += ' (' + this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries, resolved) + ')';
           }
         }
         prevWasWord = true;
@@ -1866,21 +1915,22 @@
       return out.trim();
     }
 
-    formatTokensToHppForVariant(tokens, joiningMode = 'none', variant = 'zhuk') {
+    formatTokensToHppForVariant(tokens, joiningMode = 'none', variant = 'zhuk', script = 'hpp') {
       if (variant === 'zhuk' || this.dialect !== 'ngiaupin') {
-        return this.formatTokensToHpp(tokens, joiningMode);
+        return this.formatTokensToHpp(tokens, joiningMode, script);
       }
       const field = variant === 'zhuolan' ? 'zhuolanHpp' : 'taoyuanHpp';
       const mapped = tokens.map((tok) => {
         if (!tok || tok.punct || tok.nonCjk || tok.isComment) return tok;
         return { ...tok, hpp: tok[field] || tok.hpp, nanHpp: null };
       });
-      return this.formatTokensToHpp(mapped, joiningMode);
+      return this.formatTokensToHpp(mapped, joiningMode, script);
     }
 
-    formatTokensToVariantHtml(tokens, joiningMode = 'none', variant = 'zhuk', italicUnverified = false) {
+    formatTokensToVariantHtml(tokens, joiningMode = 'none', variant = 'zhuk', italicUnverified = false, script = 'hpp') {
+      const resolved = this._resolveDisplayScript(script);
       if (variant === 'zhuk' || this.dialect !== 'ngiaupin') {
-        return this.formatTokensToHpp(tokens, joiningMode);
+        return this.formatTokensToHpp(tokens, joiningMode, resolved);
       }
       const esc = (s) =>
         String(s)
@@ -1922,7 +1972,7 @@
         if (tok.nonCjk) {
           out += esc(tok.hpp);
         } else {
-          const wordText = this.formatWordHpp(tok[hppField] || tok.hpp, joiningMode, tok.sylBoundaries);
+          const wordText = this.formatWordHpp(tok[hppField] || tok.hpp, joiningMode, tok.sylBoundaries, resolved);
           const isDerived = tok[trustField] !== 'official';
           if (isDerived) {
             const cls = italicUnverified ? 'wb-derived-word is-italic' : 'wb-derived-word';
@@ -1989,8 +2039,9 @@
       return rule.else || null;
     }
 
-    /** 依目前連詞模式產出整句含連讀變調 <ruby> 標記的 HTML */
-    formatTokensToSandhiHtml(tokens, joiningMode = 'none', noSandhiMarkerOverride = null) {
+    /** 依目前連詞模式產出整句含連讀變調 <ruby> 標記的 HTML（可選 script: 'hpp'|'pfs'|'gip'|'auto'） */
+    formatTokensToSandhiHtml(tokens, joiningMode = 'none', noSandhiMarkerOverride = null, script = 'hpp') {
+      const resolved = this._resolveDisplayScript(script);
       const esc = (s) =>
         String(s)
           .replace(/&/g, '&amp;')
@@ -2000,9 +2051,7 @@
       const noSandhiSym = noSandhiMarkerOverride === '#' || noSandhiMarkerOverride === '~'
         ? noSandhiMarkerOverride
         : getNoSandhiMarker();
-      const join = root.romaineJoin;
       const dialectCode = this.sandhiCode || this.kiong;
-      const BLOCK_PUNCT_RE = /[()（）【】、，,；;。.!?]/;
 
       // 攤平為音節與邊界事件流，確保連寫模式下詞內音節也能正確判斷前後音節變調
       const stream = [];
@@ -2037,26 +2086,21 @@
           stream.push({ type: 'block', text: tok.hpp });
         } else {
           const syls = (tok.hpp || '').trim().split(/\s+/).filter(Boolean);
+          const dispSyls = syls.map((s) => this._convertSyllableForScript(s, resolved));
           for (let i = 0; i < syls.length; i++) {
             let sepBefore = '';
             if (i > 0) {
               const forced = tok.sylBoundaries && tok.sylBoundaries[i - 1];
-              if (forced === 'hyphen') {
-                sepBefore = '-';
-              } else if (forced === 'space') {
-                sepBefore = ' ';
-              } else if (join) {
-                sepBefore = join.getJoiningSeparator(joiningMode, false, syls[i - 1], syls[i - 1], syls[i]);
-              }
+              sepBefore = this._getScriptSeparator(resolved, joiningMode, forced, syls[i - 1], dispSyls[i - 1], syls[i]);
             }
             if (sepBefore) stream.push({ type: 'sep', text: sepBefore });
-            stream.push({ type: 'syl', text: syls[i], noSandhi: Boolean(tok.noSandhi && tok.noSandhi[i]) });
+            stream.push({ type: 'syl', text: syls[i], dispText: dispSyls[i], noSandhi: Boolean(tok.noSandhi && tok.noSandhi[i]) });
           }
           if (tok.nanHpp) {
             const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
             stream.push({ type: 'word-space' });
             stream.push({ type: 'open-paren', text: '(' });
-            stream.push({ type: 'block', text: this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries) });
+            stream.push({ type: 'block', text: this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries, resolved) });
             stream.push({ type: 'punct', text: ')' });
           }
         }
@@ -2082,9 +2126,10 @@
           if (item.type === 'block') prevSyl = '';
           out = out.replace(/[ ]+$/, '') + esc(item.text);
         } else if (item.type === 'syl') {
+          const disp = item.dispText || item.text;
           if (item.noSandhi) {
             prevSyl = '';
-            out += `<ruby class="sandhi-none">${esc(item.text)}<rt>${esc(noSandhiSym)}</rt></ruby>`;
+            out += `<ruby class="sandhi-none">${esc(disp)}<rt>${esc(noSandhiSym)}</rt></ruby>`;
             continue;
           }
           let nextSyl = null;
@@ -2105,9 +2150,9 @@
             : null;
           prevSyl = item.text;
           if (newTone) {
-            out += `<ruby class="sandhi-t${esc(newTone)}">${esc(item.text)}<rt>${esc(newTone)}</rt></ruby>`;
+            out += `<ruby class="sandhi-t${esc(newTone)}">${esc(disp)}<rt>${esc(newTone)}</rt></ruby>`;
           } else {
-            out += esc(item.text);
+            out += esc(disp);
           }
         }
       }
