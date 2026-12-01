@@ -246,6 +246,9 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 | 雲端同步金鑰 | `hakkaSyncKey` | —（伺服器淨存雜湊） | ❌ | 不同步、毋進備份檔／手動共步網址（等於帳號密碼，淨存本機，使用者自家抄去別台輸入） |
 | 雲端版本號 | `hakkaSyncCloudRev` | — | ❌ | 不同步（本機看著个雲端 `updated_at`，樂觀鎖用；換金鑰會清掉） |
 | 腔級播放設定 | `hakkaAudioProfiles` | `audio_profiles` | ✅ | 逐 key LWW（`mergeAudioProfiles`；值 `[速度, 擺數, 時間戳ms, 刪除旗標]`，刪除用 tombstone；有設定个腔級優先於全域播放速度／擺數；使用者在播放面板改速度／擺數，摎基準無共樣就自動記入該腔級，共樣就移掉） |
+| 庭院帳本 | `hakfaGarden` | `garden` | ✅ | 專屬「帳本」合併（`js/garden/garden-data.js` 个 `merge`：同格取大／聯集，毋係 LWW；高紀元整包取代低紀元；伺服器原樣存，用戶端無送時保留雲端原本个；資料比本機認得个版本新就毋讀毋改毋推） |
+| 庭院本機私人狀態 | `hakfaGardenLocal`、`hakfaGardenDockOpen`、`hakfaGardenDev` | — | ❌ | 不同步（裝置 id、目前選著个地塊、面板開關、開發者面板） |
+| 庭院升級前備份 | `hakfaGardenBackup-v<舊版>-<時間>` | — | ❌ | 不同步（留最近 3 份，進度毋見時可由此還原） |
 | 播放速度 | `playbackSpeed` | — | ❌ | 不同步（跟裝置／使用情境有關，本機偏好） |
 | 播放重複次數 | `globalRepeatCount`、`certAdvancedRepeatCount` | — | ❌ | 不同步（本機偏好） |
 
@@ -256,6 +259,26 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 - 並在分類表補一列。
 
 - **鐵則**：絕不把「相加型」資料套 LWW/取大（會少算），也絕不把「累積型進度」套 LWW（會弄丟一邊）。合併法選錯是同步最常見、最難察覺的資料損毀來源。
+
+### 庭院資料結構改版守則（`js/garden/garden-data.js`）
+庭院是試玩中个功能，進度毋可以因為改版抑係同步前功盡棄。改庭院資料結構愛守：
+1. **加欄位／改推算規則**：盡量淨加欄位、改 `derive` 个推算，免轉存檔。欄位只增不減，合併用「同格取大」或「聯集」。
+2. **要升級舊資料**：`SCHEMA` 加一，並在 `MIGRATIONS` 加一步 `{ from, to, consent, describe, run }`；升級前 `garden.js` 會自動備份原始資料。**會改變使用者看得著个內容（大轉換）就設 `consent: true`**，愛使用者按同意正執行。
+3. **愛歸零抑係降階（減少）**：帳本做無到，用新紀元（`newEpoch`），高紀元會取代所有裝置个舊紀元資料；毋可偷偷做。
+4. **改版前先看測試**：`tests/garden_data_test.js`（升級、合併、紀元）摎 `tests/garden_sync_test.js`（兩台裝置、新版本保護、伺服器保留欄位）愛全過。
+5. 比本機認得个版本新个資料（`v` 較大）一律毋讀、毋改、毋推。
+6. **現行帳本 v5 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（觸發紀錄摎日期）、`uns`（已解鎖樹種摎首次日期，聯集；**解鎖只增不收**，兩台對同一觸發抽著無共樣就兩種都留）、`rid`（帳本代號，建立時隨機一次、永遠毋變，解鎖抽籤用它，**毋用地圖種子**）、`sv`（地圖種子版本號，大者勝）。已解鎖樹種＝`uns` ∪ `unl` 个值 ∪ 已種下个樹種。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+   - **「重生地圖」毋開新紀元**（改 `seed`＋`sv`＋1）；新紀元會整包取代別台未同步个進度，淨有「全部重置」這類本來就愛歸零个操作正用。
+   - **先同步、再解鎖**：有同步金鑰時，`garden.js` 等 `cloud-sync.js` 第一次同步結束（`hakfaGarden.syncSettled()`；成敗都呼叫，另有 8 秒保險）才判斷解鎖觸發。
+7. **所有數字（樹種、級別、價錢、階段門檻、解鎖觸發、入帳比率）淨放 `js/garden/garden-catalog.js`**，毋在別位寫死；`garden-catalog.js` 愛在 `garden-data.js` 前背載入（`index.html`、`garden-poc.html`、測試、`tests/manual/garden/fixture.html`）。樹種／物品个客話名愛另外查證，毋好手打。改數值後重跑 `node tools/guarden-economy.js` 更新 `docs/guarden-economy.md`（`--check` 可檢查有無過時）。
+8. 新樹種、收成、解鎖規則相關測試：`tests/garden_v4_test.js`、`tests/garden_v5_test.js`（CI 有跑）。
+
+### Guarden 架構說明（`js/guarden/`、`js/garden/`）
+- **Guarden**＝產品名（Guard＋Garden）：一個共用「學習事件→入帳」核心，加上各自獨立个玩法。**garden**（庭院，`js/garden/`）係其中一個玩法；往後个政略線另有自家同步欄位摎版本號。
+- **共用層用 `guarden` 命名**：`js/guarden/learn-events.js`（`window.guardenLearnEvents`）淨回答「發生了哪兜學習行為」（`counts(day)`、完整播完音檔、答題統計有變），**毋懂水滴、毋懂貝殼**；玩法用 `subscribe(fn)` 訂閱，各自換算。音檔擺數記在各玩法自家个帳本。
+- **歷史鍵名毋改名**：`hakfaGarden*`（localStorage 鍵、`window.hakfaGarden`、同步欄位 `garden`）維持原樣，改名會斷存檔摎同步。
+- 音檔偵測个旗標係 `HTMLMediaElement.prototype.__guardenPatched`（保留對舊旗標 `__hakfaGardenPatched` 个判斷，避免重複包）。載入順序：`learn-events.js`、`garden-catalog.js`、`garden-data.js` 愛在 `garden.js` 前背。
+- 測試：`tests/guarden_learn_events_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`。
 
 ### 加新同步欄位時必查（血淚教訓）
 加一個要同步的欄位，**下面四處要一起改，缺一不可**，尤其「用戶端匯出」摎「伺服器白名單」要**對稱**：

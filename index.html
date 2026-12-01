@@ -74,7 +74,7 @@
     ></script>
     <script type="text/javascript" src="js/md-dynamic.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/audio-breaker.js?v=1.1.0" defer></script>
-    <script type="text/javascript" src="main.js?v=4.5.125" defer></script>
+    <script type="text/javascript" src="main.js?v=4.5.129" defer></script>
     <script type="text/javascript" src="js/sync-survey.js?v=1.1.1" defer></script>
     <script
       type="text/javascript"
@@ -94,7 +94,7 @@
     ></script>
     <script
       type="text/javascript"
-      src="js/game/game-data.js?v=4.3.5"
+      src="js/game/game-data.js?v=4.3.6"
       defer
     ></script>
     <script
@@ -113,14 +113,20 @@
       src="js/familiarity.js?v=1.0.2"
       defer
     ></script>
+    <script type="text/javascript" src="js/guarden/learn-events.js?v=1.0.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden-catalog.js?v=1.0.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden-data.js?v=1.4.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden-3d.js?v=1.6.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden-sound.js?v=1.1.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden.js?v=1.12.0" defer></script>
     <script
       type="text/javascript"
-      src="js/game/game-ui.js?v=4.10.19"
+      src="js/game/game-ui.js?v=4.10.22"
       defer
     ></script>
     <script
       type="text/javascript"
-      src="js/cloud-sync.js?v=4.7.7"
+      src="js/cloud-sync.js?v=4.8.2"
       defer
     ></script>
     <script
@@ -732,7 +738,7 @@
       <div id="learning-mode-controls">
         <details id="learningSelectionPanel" open>
           <summary>
-            <span>認證詞彙學習主控板</span>
+            <span>分類詞彙學習主控板</span>
           </summary>
           <p>
             先擇腔調摎級別，
@@ -777,13 +783,22 @@
               <span data-varname="安高"><a href="#">高級</a></span>
             </span>
           </p>
-          <p id="lwDialectRow" class="lw-dialect-row" style="display: none">
-            客委會外來語：
-            <span class="dialect 四縣"><span data-varname="四外"><a href="#">四縣</a></span></span>
-            <span class="dialect 海陸"><span data-varname="海外"><a href="#">海陸</a></span></span>
-            <span class="dialect 大埔"><span data-varname="大外"><a href="#">大埔</a></span></span>
-            <span class="dialect 饒平"><span data-varname="平外"><a href="#">饒平</a></span></span>
-            <span class="dialect 詔安"><span data-varname="安外"><a href="#">詔安</a></span></span>
+          <p class="lw-dialect-row">
+            教典：
+            <span class="dialect 四縣"><span data-varname="教典四"><a href="#">四縣</a></span></span>
+            <span class="dialect 四縣"><span data-varname="教典南"><a href="#">南四縣</a></span></span>
+            <span class="dialect 海陸"><span data-varname="教典海"><a href="#">海陸</a></span></span>
+            <span class="dialect 大埔"><span data-varname="教典大"><a href="#">大埔</a></span></span>
+            <span class="dialect 饒平"><span data-varname="教典平"><a href="#">饒平</a></span></span>
+            <span class="dialect 詔安"><span data-varname="教典安"><a href="#">詔安</a></span></span>
+            <span id="lwDialectRow" style="display: none; margin-left: 1em;">
+              客委會外來語：
+              <span class="dialect 四縣"><span data-varname="四外"><a href="#">四縣</a></span></span>
+              <span class="dialect 海陸"><span data-varname="海外"><a href="#">海陸</a></span></span>
+              <span class="dialect 大埔"><span data-varname="大外"><a href="#">大埔</a></span></span>
+              <span class="dialect 饒平"><span data-varname="平外"><a href="#">饒平</a></span></span>
+              <span class="dialect 詔安"><span data-varname="安外"><a href="#">詔安</a></span></span>
+            </span>
           </p>
           <!-- 類別面板由 main.js 的 renderCategoryPanel() 動態渲染 -->
           <div id="cat-panel">再擇類別：</div>
