@@ -693,6 +693,7 @@
 
   // ---- 類 3D 地形（js/garden/garden-3d.js）：模式、貼圖、色票 ----
   var GD3 = window.hakfaGarden3D;
+  var ro3Live = null;       // 目前面板个 ResizeObserver（unmount 時放掉）
   var allViews = [];        // 所有還活著个 3D 渲染器（面板；每次重畫會重建，鏡頭狀態共用 saved3）
   var saved3 = null;        // 鏡頭 { yaw, pitch, dist, tx, ty }：淨在本機、毋同步、毋存
   var spriteCache = {}, spriteLoading = {}, spriteWaiters = [];
@@ -916,7 +917,7 @@
       if (saved3) { v.cam.yaw = saved3.yaw; v.cam.pitch = saved3.pitch; v.cam.dist = saved3.dist; v.cam.tx = saved3.tx; v.cam.ty = saved3.ty; }
       saved3 = v.cam; v3 = v; allViews = allViews.filter(function (x) { return x.alive(); }); allViews.push(v);
       if (ro3) { try { ro3.disconnect(); } catch (e) { /* 無 */ } ro3 = null; }
-      if (window.ResizeObserver) { ro3 = new ResizeObserver(function () { if (v3 === v) v.resize(); }); ro3.observe(base); }
+      if (window.ResizeObserver) { ro3 = new ResizeObserver(function () { if (v3 === v) v.resize(); }); ro3.observe(base); ro3Live = ro3; }
       v.now();
     }
 
@@ -1303,83 +1304,42 @@
     }
   };
 
-  // ---- 浮動「庭院」鈕摎面板：主站任何頁面都做得開，答題時繼續開著，看水滴累積 ----
-  // 按鈕疊在「日日一詞」鈕上背；寬螢幕係右側面板，窄螢幕係底部抽屜。
-  var dock = {};
-  var DOCK_OPEN_KEY = 'hakfaGardenDockOpen';
+  // ---- 浮動鈕摎面板：由 Guarden 外殼（js/guarden/shell.js）管；庭院登記做一個玩法，外殼負責鈕、面板摎分頁 ----
+  // 按鈕疊在「日日一詞」鈕上背；寬螢幕係右側面板，窄螢幕係底部抽屜。主站任何頁面都做得開，答題時繼續開著，看水滴累積。
   var EXPAND_PLOTS = 12; // 種到這麼濟塊地，面板就占到視窗寬度个 80%（暫定）
+  var dock = {
+    // 庭院資料有變：通知外殼更新鈕摎面板（無外殼个獨立頁就免）
+    refresh: function () { if (window.guardenShell) window.guardenShell.refresh('garden'); }
+  };
 
-  function initDock() {
-    // 淨有主站（有浮動遊戲鈕）正掛；garden-poc.html 等獨立頁毋掛
-    if (!document.getElementById('floatingStartGameBtn') || document.getElementById('gardenDockBtn')) return;
-    injectStyle();
-
-    var btn = document.createElement('button');
-    btn.id = 'gardenDockBtn';
-    btn.type = 'button';
-    btn.className = 'hg-dock-btn';
-    btn.setAttribute('aria-label', gardenTitle());
-    btn.setAttribute('aria-expanded', 'false');
-    btn.innerHTML = '<span aria-hidden="true">💧</span><span class="hg-badge" id="gardenDockBadge" hidden>0</span>';
-    var pane = document.createElement('aside');
-    pane.id = 'gardenDockPane';
-    pane.className = 'hg-dock-pane';
-    pane.setAttribute('aria-label', gardenTitle());
-    pane.hidden = true;
-    var closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'hg-dock-close';
-    closeBtn.setAttribute('aria-label', '關閉庭院');
-    closeBtn.textContent = '✕';
-    var body = document.createElement('div');
-    body.className = 'hg-dock-body';
-    pane.appendChild(closeBtn);
-    pane.appendChild(body);
-    document.body.appendChild(btn);
-    document.body.appendChild(pane);
-
-    function updateBadge() {
-      var b = document.getElementById('gardenDockBadge');
-      if (!b) return;
-      b.textContent = String(state.bank);
-      b.hidden = state.bank < 1;
-      btn.title = '庭院：水缸有 ' + state.bank + ' 滴水';
-    }
-    // 庭院愈種愈大：面板寬度由 340px 慢慢長到視窗 80%（驚喜感）；窄螢幕係底部抽屜，毋變
-    function applySize() {
-      var vw = window.innerWidth;
-      if (vw <= 768) { pane.style.width = ''; return; }
-      var t = Math.max(0, Math.min(1, (state.plots.length - 1) / (EXPAND_PLOTS - 1)));
-      var max = Math.max(340, Math.floor(vw * 0.8));
-      pane.style.width = Math.round(340 + t * (max - 340)) + 'px';
-    }
-    function setOpen(open) {
-      pane.hidden = !open;
-      applySize();
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) { mount(body); body.scrollTop = 0; } // 打開當下一律由頂端開始，標題摎關閉鈕看得著
-      try { localStorage.setItem(DOCK_OPEN_KEY, open ? '1' : '0'); } catch (e) { /* 無法存就算 */ }
-    }
-    dock.refresh = function () {
-      btn.setAttribute('aria-label', gardenTitle());
-      pane.setAttribute('aria-label', gardenTitle());
-      updateBadge();
-      applySize();
-      if (!pane.hidden) mount(body);
-    };
-
-    btn.addEventListener('click', function () { setOpen(pane.hidden); });
-    closeBtn.addEventListener('click', function () { setOpen(false); });
-    window.addEventListener('hakfa-garden-change', function () { updateBadge(); applySize(); });
-    window.addEventListener('resize', applySize);
-
-    sync();
-    updateBadge();
-    var wasOpen = false;
-    try { wasOpen = localStorage.getItem(DOCK_OPEN_KEY) === '1'; } catch (e) { /* 無法讀就當關 */ }
-    if (wasOpen) setOpen(true);
+  // 離開庭院分頁（外殼切分頁、關面板）：停掉 3D 渲染器排隊中个動畫摎尺寸監聽
+  function unmount() {
+    allViews.forEach(function (v) { try { if (v.destroy) v.destroy(); } catch (e) { /* 無 */ } });
+    allViews = [];
+    if (ro3Live) { try { ro3Live.disconnect(); } catch (e) { /* 無 */ } ro3Live = null; }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDock);
-  else initDock();
+  // 庭院登記成 Guarden 个一個玩法（id＝同步欄位名 garden）；hakfaGarden 保留當相容入口
+  if (window.guardenGames) {
+    window.guardenGames.register({
+      id: 'garden',
+      label: '庭院',
+      icon: '💧',
+      mount: mount,
+      unmount: unmount,
+      exportForSync: exportForSync,
+      mergeIncoming: mergeIncoming,
+      syncSettled: releaseUnlockHold,
+      prepare: function () { injectStyle(); sync(); },
+      badge: function () {
+        return { n: state.bank, title: '庭院：水缸有 ' + state.bank + ' 滴水', label: gardenTitle() };
+      },
+      // 庭院愈種愈大：面板寬度由 340px 慢慢長到視窗 80%（驚喜感）
+      panelWidth: function (vw) {
+        var t = Math.max(0, Math.min(1, (state.plots.length - 1) / (EXPAND_PLOTS - 1)));
+        var max = Math.max(340, Math.floor(vw * 0.8));
+        return 340 + t * (max - 340);
+      }
+    });
+  }
 })();

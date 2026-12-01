@@ -38,7 +38,7 @@
   if (mobile) { document.getElementById('g').style.display = 'none'; localStorage.setItem('hakfaGardenDockOpen', '1'); document.getElementById('floatingStartGameBtn').style.display = 'block'; }
   window.__errs = []; window.addEventListener('error', function (e) { window.__errs.push(e.message); });
   var base = '../../../js/garden/';
-  ['../guarden/learn-events.js', 'garden-catalog.js', 'garden-data.js', 'garden-3d.js', 'garden-sound.js', 'garden.js'].reduce(function (p, f) {
+  ['../guarden/learn-events.js', '../guarden/registry.js', 'garden-catalog.js', 'garden-data.js', 'garden-3d.js', 'garden-sound.js', 'garden.js', '../guarden/shell.js'].reduce(function (p, f) {
     return p.then(function () { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = base + f; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); });
   }, Promise.resolve()).then(function () { if (!mobile) hakfaGarden.mount(document.getElementById('g')); window.__ready = true; });
 })();

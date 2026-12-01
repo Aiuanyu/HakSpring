@@ -29,6 +29,9 @@ on:
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
       - 'tests/guarden_learn_events_test.js'
+      - 'tests/guarden_registry_test.js'
+      - 'tests/nation_data_test.js'
+      - 'js/nation/**'
       - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
@@ -88,6 +91,9 @@ on:
       - 'tests/garden_3d_test.js'
       - 'tests/garden_sound_test.js'
       - 'tests/guarden_learn_events_test.js'
+      - 'tests/guarden_registry_test.js'
+      - 'tests/nation_data_test.js'
+      - 'js/nation/**'
       - 'js/guarden/**'
       - 'js/garden/**'
       - 'tests/sync_preserve_garden_test.js'
@@ -157,6 +163,8 @@ jobs:
           node tests/garden_3d_test.js
           node tests/garden_sound_test.js
           node tests/guarden_learn_events_test.js
+          node tests/guarden_registry_test.js
+          node tests/nation_data_test.js
       - name: Sync preserve garden field tests
         run: |
           node tests/sync_preserve_garden_test.js
