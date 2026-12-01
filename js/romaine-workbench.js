@@ -112,7 +112,7 @@
       for (const it of raw) {
         if (!it) continue;
         const ref = it.cert_ref;
-        const isCert = Boolean(ref && (ref.sourceType === 'cert' || (!ref.sourceType && ref.level)));
+        const isCert = Boolean(ref && (ref.sourceType === 'cert' || ref.sourceType === 'loanwords' || (!ref.sourceType && ref.level)));
         const isGip = Boolean(ref && (ref.sourceType === 'gip' || (!ref.level && (ref.id || ref.word))));
         if (isCert && normDialect(ref.dialect || it.dialect) === 'namxiian') {
           it.dialect = 'xiien';
@@ -124,6 +124,20 @@
           if (cleanWord && ref.word !== cleanWord) {
             ref.word = cleanWord;
             changed = true;
+          }
+        }
+        if (ref && !ref.level && ref.id && String(ref.id).includes('-')) {
+          const lwCharMap = { xiien: '四', hoiliug: '海', taibu: '大', ngiaupin: '平', zhioon: '安' };
+          const lwChar = lwCharMap[normDialect(ref.dialect || it.dialect)];
+          const lwObj = lwChar ? window[`${lwChar}外`] : null;
+          if (lwObj && Array.isArray(lwObj.content)) {
+            const hit = lwObj.content.find((e) => e && e.編號 === ref.id);
+            if (hit) {
+              ref.sourceType = 'loanwords';
+              ref.level = '外來';
+              if (!ref.word && hit.客家語) ref.word = hit.客家語;
+              changed = true;
+            }
           }
         }
         const k = buildItemIdentity(it);
@@ -169,7 +183,7 @@
       const ref = it.cert_ref || null;
       const dk = normDialect((ref && ref.dialect) || it.dialect || 'xiien');
       const dLabel = DIALECT_OPTIONS.find((x) => x.key === dk)?.label || dk;
-      const isCert = Boolean(ref && (ref.sourceType === 'cert' || (!ref.sourceType && ref.level)));
+      const isCert = Boolean(ref && (ref.sourceType === 'cert' || ref.sourceType === 'loanwords' || (!ref.sourceType && ref.level)));
       const isGip = Boolean(ref && (ref.sourceType === 'gip' || (!ref.level && (ref.id || ref.word))));
       const canJump = isCert || isGip;
 

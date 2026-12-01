@@ -5071,7 +5071,7 @@ function initializeAppUI() {
 
   function mapTableNameToDataVar(tableName) {
     if (!tableName) return null;
-    let simplified = tableName.replace('級', '');
+    let simplified = tableName.replace(/[級語]/g, '');
     const mapping = {
       四縣基礎: '四基',
       四縣初: '四初',
@@ -5098,6 +5098,11 @@ function initializeAppUI() {
       詔安中: '安中',
       詔安中高: '安中高',
       詔安高: '安高',
+      四縣外來: '四外',
+      海陸外來: '海外',
+      大埔外來: '大外',
+      饒平外來: '平外',
+      詔安外來: '安外',
     };
     return mapping[simplified] || null;
   }
@@ -6718,6 +6723,8 @@ function initializeAppUI() {
       levelCode = '3'; // 中高級對應代碼 3
     } else if (tableName.endsWith('高級')) {
       levelCode = '4'; // 高級對應代碼 4
+    } else if (tableName.endsWith('外來語') || tableName.endsWith('外來')) {
+      levelCode = 'lw'; // 客委會《客語外來語》
     } else {
       console.error('無法從 tableName 解析級別:', tableName);
       return null; // 無法識別級別
@@ -9526,6 +9533,9 @@ function initializeAppUI() {
         case '4':
           levelName = '高級';
           break;
+        case 'lw':
+          levelName = '外來語';
+          break;
       }
 
       if (dialectName && levelName) {
@@ -9716,7 +9726,7 @@ function initializeAppUI() {
       zhioon: '詔安',
     };
     const dialectName = DIALECT_KEY_TO_NAME[ref.dialect] || ref.dialect || '四縣';
-    const isCert = ref.sourceType === 'cert' || (!ref.sourceType && Boolean(ref.level));
+    const isCert = ref.sourceType === 'cert' || ref.sourceType === 'loanwords' || (!ref.sourceType && Boolean(ref.level));
 
     if (isCert && ref.level) {
       const certDialect = dialectName === '南四縣' ? '四縣' : dialectName;
@@ -11210,19 +11220,21 @@ function toggleAccordion(event, line, dialectInfo) {
 function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   const item = document.createElement('tr');
   item.className = dialectInfo.腔名; // Add dialect class for styling
+  const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外') || (line && line.sourceType === 'loanwords');
   if (isGip && line && line.編號) {
     item.dataset.gipId = String(line.編號).trim();
     item.dataset.sourceType = 'gip';
   } else if (!isGip && line && line.編號) {
     item.dataset.lineNo = String(line.編號).trim();
-    item.dataset.sourceType = 'cert';
-    if (dialectInfo && (dialectInfo.級名 || dialectInfo.級)) {
+    item.dataset.sourceType = isLoanwords ? 'loanwords' : 'cert';
+    if (isLoanwords) {
+      item.dataset.level = '外來';
+    } else if (dialectInfo && (dialectInfo.級名 || dialectInfo.級)) {
       item.dataset.level = dialectInfo.級名 || dialectInfo.級;
     }
   }
 
   // Audio setup using unified helpers
-  const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外') || line.sourceType === 'loanwords';
   let fullSourceName = '';
   if (isLoanwords) {
     fullSourceName = 'loanwords';

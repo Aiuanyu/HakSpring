@@ -732,41 +732,50 @@
             let tHppRaw = pInner;
             if (pInner.includes('/')) {
               const parts = pInner.split('/').map((s) => s.trim()).filter(Boolean);
+              const stripParen = (s) => s.replace(/[（(][^（）()]*[）)]/g, '').trim();
               const zHanLen = Array.from((cleanHanVariants(zHanRaw)[0] || primaryMainHan)).length;
               const tHanLen = Array.from((cleanHanVariants(tHanRaw)[0] || primaryMainHan)).length;
               if (
                 parts.length === 2 &&
-                parts[0].split(/\s+/).length === zHanLen &&
-                parts[1].split(/\s+/).length === tHanLen
+                stripParen(parts[0]).split(/\s+/).filter(Boolean).length === zHanLen &&
+                stripParen(parts[1]).split(/\s+/).filter(Boolean).length === tHanLen
               ) {
                 zHppRaw = parts[0];
                 tHppRaw = parts[1];
               }
             }
 
-            const zHans = cleanHanVariants(zHanRaw);
-            const tHans = cleanHanVariants(tHanRaw);
-            const zHpps = cleanHppVariants(zHppRaw);
-            const tHpps = cleanHppVariants(tHppRaw);
+            const addRaopingSubEntry = (targetLex, targetStats, hanRaw, hppRaw, subLabel) => {
+              const hanNoBr = (hanRaw || '').replace(/【.*?】/g, '');
+              const hppNoBr = (hppRaw || '').replace(/【.*?】/g, '');
+              const hanParenM = hanNoBr.match(/[（(]([^）)]+)[）)]/);
+              const hppParenM = hppNoBr.match(/[（(]([^）)]+)[）)]/);
+              const mainHanSrc = hanParenM ? hanNoBr.replace(/[（(][^）)]+[）)]/g, '') : hanRaw;
+              const mainHppSrc = (hanParenM && hppParenM) ? hppNoBr.replace(/[（(][^）)]+[）)]/g, '') : hppRaw;
+              for (const h of cleanHanVariants(mainHanSrc)) {
+                const len = Array.from(h).length;
+                for (const item of cleanHppVariants(mainHppSrc)) {
+                  if (item.hpp.split(' ').length === len) {
+                    addSubLex(targetLex, h, item.hpp, 'official', subLabel);
+                    recordSubCharStats(targetStats, primaryMainHan, primaryMainHpp, h, item.hpp);
+                  }
+                }
+              }
+              if (hanParenM && hppParenM) {
+                for (const h of cleanHanVariants(hanParenM[1])) {
+                  const len = Array.from(h).length;
+                  for (const item of cleanHppVariants(hppParenM[1])) {
+                    if (item.hpp.split(' ').length === len) {
+                      addSubLex(targetLex, h, item.hpp, 'official', subLabel);
+                      recordSubCharStats(targetStats, primaryMainHan, primaryMainHpp, h, item.hpp);
+                    }
+                  }
+                }
+              }
+            };
 
-            for (const zh of zHans) {
-              const zLen = Array.from(zh).length;
-              for (const item of zHpps) {
-                if (item.hpp.split(' ').length === zLen) {
-                  addSubLex(this.zhuolanLexicon, zh, item.hpp, 'official', '認證·卓蘭');
-                  recordSubCharStats(zhuolanCharStats, primaryMainHan, primaryMainHpp, zh, item.hpp);
-                }
-              }
-            }
-            for (const th of tHans) {
-              const tLen = Array.from(th).length;
-              for (const item of tHpps) {
-                if (item.hpp.split(' ').length === tLen) {
-                  addSubLex(this.taoyuanLexicon, th, item.hpp, 'official', '認證·桃園');
-                  recordSubCharStats(taoyuanCharStats, primaryMainHan, primaryMainHpp, th, item.hpp);
-                }
-              }
-            }
+            addRaopingSubEntry(this.zhuolanLexicon, zhuolanCharStats, zHanRaw, zHppRaw, '認證·卓蘭');
+            addRaopingSubEntry(this.taoyuanLexicon, taoyuanCharStats, tHanRaw, tHppRaw, '認證·桃園');
           }
         }
         this.certLevels.push({

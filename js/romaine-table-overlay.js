@@ -197,7 +197,7 @@
     const levelHint = isComparisonRow
       ? `${row.dataset.level || ''} ${srcText}`
       : `${row.dataset.level || ''} ${srcText} ${document.getElementById('summary-text-content')?.textContent || ''}`;
-    for (const lvl of ['基礎級', '初級', '中級', '中高級', '高級']) {
+    for (const lvl of ['基礎級', '初級', '中級', '中高級', '高級', '外來']) {
       if (levelHint.includes(lvl)) {
         level = lvl;
         break;
@@ -236,7 +236,9 @@
       row.dataset.sourceType ||
       (row.dataset.gipId || srcText.includes('教典')
         ? 'gip'
-        : (level || row.dataset.lineNo || srcText.includes('認證') ? 'cert' : ''));
+        : (level === '外來' || srcText.includes('外來語')
+            ? 'loanwords'
+            : (level || row.dataset.lineNo || srcText.includes('認證') ? 'cert' : '')));
 
     return { dialect, level, rowId, sourceType };
   }
