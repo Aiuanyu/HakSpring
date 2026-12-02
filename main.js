@@ -1036,6 +1036,12 @@ const DATA_FILES_TO_CACHE = [
   'data/curated/加詞-大.json',
   'data/curated/加詞-平.json',
   'data/curated/加詞-安.json',
+  // 客委會《客語外來語》（LW）
+  'data/loanwords/外來語-四.json',
+  'data/loanwords/外來語-海.json',
+  'data/loanwords/外來語-大.json',
+  'data/loanwords/外來語-平.json',
+  'data/loanwords/外來語-安.json',
   // 其他資料
   'tone_mapping.json',
   'reverse_tone_mapping.json',
@@ -1170,14 +1176,31 @@ function applyAudioProxy(url) {
 }
 
 function getDialectInfo(腔, 級) {
-  const selected例外音檔 = window[LEVEL_TO_EXCEPTION_FILE[級]] || [];
   const { 檔腔, 腔名 } = ACCENT_INFO[腔] || { 檔腔: '', 腔名: '' };
-  const { 目錄級, 目錄另級, 檔級, 級名 } = LEVEL_INFO[級] || {
-    目錄級: '',
-    目錄另級: undefined,
-    檔級: '',
-    級名: '',
-  };
+  if (級 === '外') {
+    return {
+      腔,
+      級,
+      例外音檔: [],
+      fullLvlName: 腔名 ? `${腔名}外來語` : '外來語',
+      generalMediaYr: '',
+      目錄級: '',
+      目錄另級: undefined,
+      檔級: '',
+      腔名,
+      級名: '外來語',
+    };
+  }
+  const selected例外音檔 = window[LEVEL_TO_EXCEPTION_FILE[級]] || [];
+  const { 目錄級, 目錄另級, 檔級, 級名 } =
+    級 === '教典'
+      ? { 目錄級: '', 目錄另級: undefined, 檔級: '', 級名: '教典' }
+      : LEVEL_INFO[級] || {
+          目錄級: '',
+          目錄另級: undefined,
+          檔級: '',
+          級名: '',
+        };
 
   if (!腔名 || !級名) {
     console.warn(`Could not get full dialect info for 腔: ${腔}, 級: ${級}`);
@@ -1334,9 +1357,9 @@ const PHONETIC_NOTE_NAMES = [
 const PHONETIC_NOTE_ALT = PHONETIC_NOTE_NAMES.join('|');
 // 已經包好【】个註記 → 轉做 label（split 帶捕獲群組）
 const PHONETIC_NOTE_BRACKETED_REGEX = new RegExp(`【(${PHONETIC_NOTE_ALT})】`, 'g');
-// 教典原始資料个註記無【】：出現在開頭抑係空白／逗號等分隔後背，且後背接標音（可有「2.」等編號）
+// 教典原始資料个註記無【】：出現在開頭抑係空白／逗號等分隔後背，且後背接標音（可有「2.」等編號，含帶調符拉丁字母）
 const PHONETIC_NOTE_RAW_REGEX = new RegExp(
-  `(^|[\\s\u3000，、；])(${PHONETIC_NOTE_ALT})(?=\\s*[0-9.]*\\s*[a-zA-Z])`,
+  `(^|[\\s\u3000，、；])(${PHONETIC_NOTE_ALT})(?=\\s*[0-9.]*\\s*[a-zA-Z\\u00C0-\\u024F\\u1E00-\\u1EFF])`,
   'g',
 );
 
@@ -1648,6 +1671,8 @@ function constructWordAudioUrl(lineData, fullSourceName) {
   if (fullSourceName.startsWith('supp') || fullSourceName.includes('補字典')) return null;
   // 愛灣語加詞係人工加个字詞，嗄無音檔
   if (fullSourceName.startsWith('curated') || fullSourceName.includes('愛灣語加詞')) return null;
+  // 客委會外來語（LW）無認證音檔
+  if (fullSourceName.startsWith('loanwords') || fullSourceName.includes('外來語')) return null;
   const isGip = fullSourceName.startsWith('gip') || fullSourceName.includes('教典');
   const isCert = fullSourceName.startsWith('cert') || (!isGip && typeof getDialectInfo === 'function'); // Fallback
 
@@ -1666,6 +1691,7 @@ function constructWordAudioUrl(lineData, fullSourceName) {
     let sourceName = fullSourceName.replace(/^cert/, '');
     const 腔 = sourceName.substring(0, 1);
     const 級 = sourceName.substring(1);
+    if (級 === '外') return null;
     const dialectInfo = getDialectInfo(腔, 級);
 
     const missingAudioInfo =
@@ -3522,6 +3548,12 @@ function getKeyNameFromPath(filePath) {
     return '愛灣語' + fileName.replace('-', '');
   }
 
+  if (filePath.includes('/loanwords/')) {
+    // 外來語檔：'外來語-四' → '四外'
+    const lwChar = fileName.split('-')[1];
+    return `${lwChar}外`;
+  }
+
   // 3. 處理其餘的特殊檔案
   const otherMap = {
     tone_mapping: 'toneMappingData',
@@ -3592,6 +3624,9 @@ function getFullLevelName(varName) {
       break;
     case '高':
       full級別 = '高級';
+      break;
+    case '外':
+      full級別 = '外來語';
       break;
     default:
       full級別 = '級別';
@@ -4495,6 +4530,10 @@ function initializeAppUI() {
       const statsModalTitle = document.getElementById('statsModalTitle');
       if (statsModalTitle) statsModalTitle.textContent = '學習戰績面板';
     }
+    // 庭院標題摎使用者名仔連動
+    if (window.hakfaGarden && typeof window.hakfaGarden.refresh === 'function') {
+      window.hakfaGarden.refresh();
+    }
   }
 
   // 暴露給全域以便設定視窗儲存後呼叫
@@ -4885,6 +4924,36 @@ function initializeAppUI() {
     南四縣: window['愛灣語加詞南'],
   };
 
+  // --- 客委會《客語外來語》（LW） ---
+  const LOANWORDS_STORAGE_KEY = 'showLoanwordsData';
+  function isLoanwordsEnabled() {
+    try {
+      return localStorage.getItem(LOANWORDS_STORAGE_KEY) === 'true';
+    } catch (e) {
+      return false;
+    }
+  }
+  function applyLoanwordsVisibility(enabled) {
+    const lwRow = document.getElementById('lwDialectRow');
+    if (lwRow) {
+      lwRow.style.display = enabled ? '' : 'none';
+    }
+    const toggle = document.getElementById('showLoanwordsToggle');
+    if (toggle) {
+      toggle.checked = !!enabled;
+    }
+  }
+  window.isLoanwordsEnabled = isLoanwordsEnabled;
+  window.applyLoanwordsVisibility = applyLoanwordsVisibility;
+
+  const lwData = {
+    四縣: window['四外'],
+    海陸: window['海外'],
+    大埔: window['大外'],
+    饒平: window['平外'],
+    詔安: window['安外'],
+  };
+
   function updateProgressDropdown() {
     const progressDropdown = document.getElementById('progressDropdown');
     const progressDetailsSpan = document.getElementById('progressDetails');
@@ -4893,7 +4962,9 @@ function initializeAppUI() {
 
     const previousValue = progressDropdown.value;
 
-    let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
+    let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
+      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
+    );
     const deduped = deduplicateBookmarks(bookmarks);
     if (deduped.length !== bookmarks.length) {
       bookmarks = deduped;
@@ -5030,7 +5101,10 @@ function initializeAppUI() {
     isLevelFinished = false,
     restartCat = null,
   ) {
-    let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
+    if (tableName && tableName.endsWith('教典')) return;
+    let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
+      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
+    );
     bookmarks = deduplicateBookmarks(bookmarks);
 
     const targetFilter = currentFamiliarityFilter || 'all';
@@ -5181,6 +5255,17 @@ function initializeAppUI() {
       詔安中: '安中',
       詔安中高: '安中高',
       詔安高: '安高',
+      四縣教典: '教典四',
+      南四縣教典: '教典南',
+      海陸教典: '教典海',
+      大埔教典: '教典大',
+      饒平教典: '教典平',
+      詔安教典: '教典安',
+      四縣外來語: '四外',
+      海陸外來語: '海外',
+      大埔外來語: '大外',
+      饒平外來語: '平外',
+      詔安外來語: '安外',
     };
     return mapping[simplified] || null;
   }
@@ -5301,6 +5386,22 @@ function initializeAppUI() {
         item.sourceType = 'curated';
       });
       combinedData = combinedData.concat(curatedParsedData);
+    }
+
+    // 客委會《客語外來語》（LW）：需於設定開啟「顯示客委會外來語資料」才納入查詞
+    const lwDialectData = lwData[selectedDialect];
+    if (
+      isLoanwordsEnabled() &&
+      lwDialectData &&
+      lwDialectData.content &&
+      Array.isArray(lwDialectData.content)
+    ) {
+      const lwParsedData = lwDialectData.content;
+      lwParsedData.forEach((item) => {
+        item.sourceName = lwDialectData.name;
+        item.sourceType = 'loanwords';
+      });
+      combinedData = combinedData.concat(lwParsedData);
     }
 
     let results;
@@ -5701,9 +5802,30 @@ function initializeAppUI() {
         td1.appendChild(copyGipLinkBtn);
       }
 
-      if (line.sourceType === 'cert' && line.編號 && line.分類) {
+      let hasGipCatTags = false;
+      if (isGip && line.分類) {
+        const cats = line.分類.split('｜').map((c) => c.trim()).filter(Boolean);
+        if (cats.length > 0) {
+          const tagsWrap = document.createElement('div');
+          tagsWrap.className = 'gip-cat-tags';
+          cats.forEach((cat) => {
+            const tag = document.createElement('span');
+            tag.className =
+              cat === '官方毋曾分類'
+                ? 'gip-cat-tag uncategorized'
+                : 'gip-cat-tag';
+            tag.textContent = cat;
+            tagsWrap.appendChild(tag);
+          });
+          td1.appendChild(tagsWrap);
+          hasGipCatTags = true;
+        }
+      }
+
+      if ((line.sourceType === 'cert' || line.sourceType === 'loanwords' || isGip) && line.編號 && line.分類) {
         const dataObject = window[line.sourceName];
-        const categoryName = line.分類.replace(/^\d+/, '');
+        const primaryCat = line.分類.split('｜')[0].trim();
+        const categoryName = primaryCat.replace(/^\d+/, '');
         const rowId = line.編號.includes('-') ? line.編號.split('-')[1] : line.編號;
         if (dataObject && categoryName && rowId) {
           const contextBtn = document.createElement('button');
@@ -5729,7 +5851,9 @@ function initializeAppUI() {
             }
             generate(dataObject, categoryName, null, rowId);
           });
-          td1.appendChild(document.createElement('br'));
+          if (!hasGipCatTags) {
+            td1.appendChild(document.createElement('br'));
+          }
           td1.appendChild(contextBtn);
         }
       }
@@ -5751,14 +5875,8 @@ function initializeAppUI() {
         audio.preload = 'none';
         audio.src = audioSrc;
         td2.appendChild(audio);
-        wordAudioElem = audio;
-      }
-
-      if (
-        (line.sourceType !== 'gip' && !isSupp) ||
-        (line.sourceType === 'gip' && line['詞目音檔名'])
-      ) {
         td2.appendChild(document.createElement('br'));
+        wordAudioElem = audio;
       }
       const meaningText = document.createElement('span');
       const processedMeaning = ((borrowed && borrowed.meaning) || line['華語詞義'])
@@ -6553,7 +6671,7 @@ function initializeAppUI() {
   function preprocessAllData() {
     console.log('開始根據快取資料建立搜尋索引...');
     const startTime = performance.now();
-    const allDataSourceVars = [...allKnownDataVars, ...allKnownGipDataVars];
+    const allDataSourceVars = [...allKnownDataVars, ...allKnownGipDataVars, ...allKnownLwDataVars];
 
     // 清空舊的快取，確保索引是最新的
     preprocessedDataCache = {};
@@ -6578,6 +6696,7 @@ function initializeAppUI() {
     for (const dataVarName in preprocessedDataCache) {
       const vocabularyArray = preprocessedDataCache[dataVarName];
       const isGipData = dataVarName.startsWith('教典');
+      const isLwData = dataVarName.endsWith('外');
       let sourceName;
 
       if (isGipData) {
@@ -6598,7 +6717,7 @@ function initializeAppUI() {
         const rawTerm = line.客家語 ? line.客家語.trim() : null;
         if (!rawTerm || rawTerm.length === 0) return;
         const v = typeof getLineVariants === 'function'
-          ? getLineVariants({ ...line, sourceName, sourceType: isGipData ? 'gip' : 'cert' })
+          ? getLineVariants({ ...line, sourceName, sourceType: isGipData ? 'gip' : (isLwData ? 'loanwords' : 'cert') })
           : null;
         const hasV = v && v.hasVariants;
         const entryDialect = hasV ? v.dialectType : (line.腔調 || sourceName);
@@ -6617,7 +6736,7 @@ function initializeAppUI() {
           mandarinMeaning: line.華語詞義,
           audioDetails: {
             lineData: { ...line },
-            fullSourceName: isGipData ? 'gip' : 'cert' + dataVarName,
+            fullSourceName: isGipData ? 'gip' : (isLwData ? 'loanwords' : 'cert' + dataVarName),
           },
           variantType: hasV ? v.dialectType : null,
           mainVariant: hasV
@@ -6763,7 +6882,9 @@ function initializeAppUI() {
     let levelCode = '';
 
     // 提取腔調部分
-    if (tableName.startsWith('四縣')) {
+    if (tableName.startsWith('南四縣')) {
+      dialectCode = 'na';
+    } else if (tableName.startsWith('四縣')) {
       dialectCode = 'si';
     } else if (tableName.startsWith('海陸')) {
       dialectCode = 'ha';
@@ -6789,6 +6910,10 @@ function initializeAppUI() {
       levelCode = '3'; // 中高級對應代碼 3
     } else if (tableName.endsWith('高級')) {
       levelCode = '4'; // 高級對應代碼 4
+    } else if (tableName.endsWith('教典')) {
+      levelCode = 'gip';
+    } else if (tableName.endsWith('外來語')) {
+      levelCode = 'lw';
     } else {
       console.error('無法從 tableName 解析級別:', tableName);
       return null; // 無法識別級別
@@ -6835,6 +6960,9 @@ function initializeAppUI() {
     '教典安',
     '教典南',
   ];
+
+  // --- 客委會外來語（LW）資料變數名稱 ---
+  const allKnownLwDataVars = ['四外', '海外', '大外', '平外', '安外'];
 
   // 新增：腔調代碼與腔調名稱的對應
   const DIALECT_CODE_TO_NAME = {
@@ -6935,14 +7063,25 @@ function initializeAppUI() {
   function getOfficialCategories(data) {
     const cats = new Set();
     data.forEach((item) => {
-      if (item.分類) cats.add(item.分類);
+      if (!item.分類) return;
+      item.分類.split('｜').forEach((c) => {
+        const trimmed = c.trim();
+        if (trimmed) cats.add(trimmed);
+      });
     });
+    const tailOrder = { 諺語: 1, 官方毋曾分類: 2 };
     return Array.from(cats).sort((a, b) => {
-      const matchA = a.match(/^\d+/);  // 修正：使用錨點 ^ 確保只匹配開頭數字
+      const matchA = a.match(/^\d+/); // 修正：使用錨點 ^ 確保只匹配開頭數字
       const matchB = b.match(/^\d+/);
-      const numA = matchA ? parseInt(matchA[0], 10) : 0;
-      const numB = matchB ? parseInt(matchB[0], 10) : 0;
-      return numA - numB;
+      if (matchA && matchB) {
+        return parseInt(matchA[0], 10) - parseInt(matchB[0], 10);
+      }
+      if (matchA) return -1;
+      if (matchB) return 1;
+      const tailA = tailOrder[a] || 0;
+      const tailB = tailOrder[b] || 0;
+      if (tailA !== tailB) return tailA - tailB;
+      return a.localeCompare(b, 'zh-Hant');
     });
   }
 
@@ -7003,8 +7142,9 @@ function initializeAppUI() {
     currentActiveDialectLevelFullName = getFullLevelName(content.name);
     g_currentLevelData = [...content.content]; // Create a mutable copy to be sorted
 
-    const 腔 = content.name.substring(0, 1);
-    const 級 = content.name.substring(1);
+    const isGipDataset = content.name.startsWith('教典');
+    const 腔 = isGipDataset ? content.name.substring(2) : content.name.substring(0, 1);
+    const 級 = isGipDataset ? '教典' : content.name.substring(1);
     const dialectInfo = getDialectInfo(腔, 級);
 
     if (dialectInfo.腔名) {
@@ -7014,7 +7154,7 @@ function initializeAppUI() {
     }
     
     const gameControls = document.getElementById('game-controls');
-    if (gameControls) gameControls.style.display = 'block';
+    if (gameControls) gameControls.style.display = isGipDataset ? 'none' : 'block';
 
     // --- 動態渲染類別面板（使用官方類別順序） ---
     const officialCategories = getOfficialCategories(content.content);
@@ -7028,8 +7168,9 @@ function initializeAppUI() {
 
     const getSortIndex = (itemCategories) => {
       if (!itemCategories) return categoryOrder.length; // Put items without category at the end
-      // 移除資料中類別的數字前綴以進行比對
-      const cleanedItemCat = itemCategories.replace(/^\d+/, '');
+      // 移除資料中類別的數字前綴以進行比對（多分類取第一個）
+      const firstCat = itemCategories.split('｜')[0].trim();
+      const cleanedItemCat = firstCat.replace(/^\d+/, '');
       for (let i = 0; i < categoryOrder.length; i++) {
         if (cleanedItemCat === categoryOrder[i]) {
           return i;
@@ -7039,6 +7180,11 @@ function initializeAppUI() {
     };
 
     g_currentLevelData.sort((a, b) => {
+      if (isGipDataset) {
+        const numA = parseInt((a.編號 || '').replace(/^gip-/, ''), 10) || 0;
+        const numB = parseInt((b.編號 || '').replace(/^gip-/, ''), 10) || 0;
+        return numA - numB;
+      }
       const indexA = getSortIndex(a.分類);
       const indexB = getSortIndex(b.分類);
 
@@ -7277,8 +7423,11 @@ function initializeAppUI() {
     if (typeof beginFamiliarityBatch === 'function') beginFamiliarityBatch();
     try {
       return g_currentLevelData.some((line) => {
-        const itemCat = line.分類 ? line.分類.replace(/^\d+/, '') : '';
-        if (!remainingCategories.has(itemCat)) return false;
+        if (!line.分類) return false;
+        const hasCat = line.分類
+          .split('｜')
+          .some((c) => remainingCategories.has(c.trim().replace(/^\d+/, '')));
+        if (!hasCat) return false;
         return isLineMatchingFilter(line, currentVar, filter);
       });
     } finally {
@@ -7449,7 +7598,11 @@ function initializeAppUI() {
 
     // 2. Filter data by category first
     const rawCategoryData = vocabularyArray.filter(
-      (line) => line.分類 && line.分類.replace(/^\d+/, '') === category,
+      (line) =>
+        line.分類 &&
+        line.分類
+          .split('｜')
+          .some((c) => c.trim().replace(/^\d+/, '') === category),
     );
 
     if (rawCategoryData.length === 0) {
@@ -7547,7 +7700,7 @@ function initializeAppUI() {
     if (!autoPlayTargetRowId && focusRowId) {
       const normalizedFocusId = normalizeRowId(focusRowId);
       focusIndex = activeCategoryData.findIndex(
-        (item) => item.編號.split('-')[1] === normalizedFocusId,
+        (item) => normalizeRowId(item.編號.split('-')[1]) === normalizedFocusId,
       );
       if (focusIndex !== -1) {
         start = Math.max(0, focusIndex - ITEMS_PER_LOAD);
@@ -7568,7 +7721,7 @@ function initializeAppUI() {
       category,
       true,
       totalResults,
-      autoPlayTargetRowId,
+      autoPlayTargetRowId || focusRowId,
     );
 
     // 5. Setup controls and event listeners
@@ -7593,15 +7746,19 @@ function initializeAppUI() {
     // 專屬連結（focus）：只捲到該行並閃一下，毋播放
     else if (focusIndex !== -1) {
       const focusAnchor = document.querySelector(
-        `a[name="${activeCategoryData[focusIndex].編號.split('-')[1]}"]`,
+        `#category-table a[name="${activeCategoryData[focusIndex].編號.split('-')[1]}"]`,
       );
       const focusTr = focusAnchor && focusAnchor.closest('tr');
       if (focusTr) {
+        isRepositioning = true;
         setTimeout(() => {
           focusTr.scrollIntoView({ behavior: 'smooth', block: 'center' });
           focusTr.classList.add('focus-row-flash');
           setTimeout(() => focusTr.classList.remove('focus-row-flash'), 3000);
-        }, 300);
+          setTimeout(() => {
+            isRepositioning = false;
+          }, 800);
+        }, 150);
       }
     }
     // --- 在此處新增 else if 區塊 ---
@@ -7855,6 +8012,7 @@ function initializeAppUI() {
     const isGipData = Boolean(
       dialectInfo && dialectInfo.fullLvlName && dialectInfo.fullLvlName.includes('教典')
     );
+    const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外');
     const fragment = document.createDocumentFragment();
 
     for (const line of itemsToRender) {
@@ -7907,7 +8065,7 @@ function initializeAppUI() {
       td1.appendChild(bookmarkBtn);
 
       // Add the cross-dialect comparison button only if there are matches
-      const crossDialectResults = findCrossDialectRows(line, dialectInfo, false);
+      const crossDialectResults = findCrossDialectRows(line, dialectInfo, isGipData);
       if (crossDialectResults.length > 0) {
         const crossDialectBtn = document.createElement('button');
         crossDialectBtn.className = 'crossDialectBtn';
@@ -7919,19 +8077,42 @@ function initializeAppUI() {
         td1.appendChild(crossDialectBtn);
       }
 
-      const playBtn = document.createElement('button');
-      playBtn.className = 'playFromThisRow';
-      playBtn.dataset.rowId = originalRowId;
-      playBtn.title = '從此列播放';
-      playBtn.innerHTML = '<i class="fas fa-play"></i>';
-      td1.appendChild(playBtn);
+      const currentVar = currentDataVarName || (dialectInfo.腔 && dialectInfo.級 ? (dialectInfo.腔 + dialectInfo.級) : '');
+      const isGip = Boolean(
+        isGipData ||
+        (line && (line.source === 'gip' || line.sourceType === 'gip')) ||
+        (typeof currentVar === 'string' && currentVar.startsWith('教典')) ||
+        (dialectInfo && dialectInfo.fullLvlName && dialectInfo.fullLvlName.includes('教典'))
+      );
+      const gipWordAudioUrl = isGip ? constructWordAudioUrl(line, currentVar) : null;
+      const hasWordAudio = !isLoanwords && !(missingAudioInfo && missingAudioInfo.word === false) && (!isGip || Boolean(gipWordAudioUrl));
+      const hasSentenceAudio = Boolean(
+        !isLoanwords &&
+        !isGip &&
+        line.例句 &&
+        line.例句.trim() !== '' &&
+        dialectInfo.級名 !== '高級' &&
+        !(missingAudioInfo && missingAudioInfo.sentence === false)
+      );
+      const hasAnyAudio = hasWordAudio || hasSentenceAudio;
 
-      const loopOneBtn = document.createElement('button');
-      loopOneBtn.className = 'loop-one-btn';
-      loopOneBtn.dataset.rowId = originalRowId;
-      loopOneBtn.title = '循環播放此行';
-      loopOneBtn.innerHTML = '<i class="fas fa-repeat"></i>';
-      td1.appendChild(loopOneBtn);
+      if (!isLoanwords && !isGip && hasAnyAudio) {
+        const playBtn = document.createElement('button');
+        playBtn.className = 'playFromThisRow';
+        playBtn.dataset.rowId = originalRowId;
+        playBtn.title = '從此列播放';
+        playBtn.innerHTML = '<i class="fas fa-play"></i>';
+        td1.appendChild(playBtn);
+      }
+
+      if (!isLoanwords && hasAnyAudio) {
+        const loopOneBtn = document.createElement('button');
+        loopOneBtn.className = 'loop-one-btn';
+        loopOneBtn.dataset.rowId = originalRowId;
+        loopOneBtn.title = '循環播放此行';
+        loopOneBtn.innerHTML = '<i class="fas fa-repeat"></i>';
+        td1.appendChild(loopOneBtn);
+      }
 
       // 複製此詞專屬連結（載入前後 20 行，但毋自動播放）
       const copyWordLinkBtn = document.createElement('button');
@@ -7947,14 +8128,6 @@ function initializeAppUI() {
       td1.appendChild(famBr);
       const famGroup = document.createElement('span');
       famGroup.className = 'fam-btn-group';
-
-      const currentVar = currentDataVarName || (dialectInfo.腔 && dialectInfo.級 ? (dialectInfo.腔 + dialectInfo.級) : '');
-      const isGip = Boolean(
-        isGipData ||
-        (line && (line.source === 'gip' || line.sourceType === 'gip')) ||
-        (typeof currentVar === 'string' && currentVar.startsWith('教典')) ||
-        (dialectInfo && dialectInfo.fullLvlName && dialectInfo.fullLvlName.includes('教典'))
-      );
       const sourcePrefix = isGip ? 'g' : 'c';
       const itemKey = `${sourcePrefix}${currentVar}${line.編號}`;
       const favId = `${sourcePrefix}${currentVar}${line.編號}:${line.客家語}`;
@@ -7995,7 +8168,7 @@ function initializeAppUI() {
       td2.dataset.label = '詞彙';
       renderVocabWithVariants(td2, line, dialectInfo, isGipData);
       td2.appendChild(document.createElement('br'));
-      if (missingAudioInfo && missingAudioInfo.word === false) {
+      if (!hasWordAudio) {
         const dummyAudio = document.createElement('audio');
         dummyAudio.className = 'media';
         dummyAudio.dataset.skip = 'true';
@@ -8006,7 +8179,11 @@ function initializeAppUI() {
         audio1.className = 'media';
         audio1.controls = true;
         audio1.preload = 'none';
-        let wordAudioSrc = applyAudioProxy(`https://elearning.hakka.gov.tw/hakka/files/cert/vocabulary/${mediaYr}/${詞目錄}-${no[0]}-${mediaNo}.mp3`);
+        let wordAudioSrc = applyAudioProxy(
+          isGip
+            ? gipWordAudioUrl
+            : `https://elearning.hakka.gov.tw/hakka/files/cert/vocabulary/${mediaYr}/${詞目錄}-${no[0]}-${mediaNo}.mp3`,
+        );
         audio1.src = wordAudioSrc;
 
         // --- Auto Bookmark Mode: Add play event listener with proper cleanup ---
@@ -8046,8 +8223,8 @@ function initializeAppUI() {
         // --- End of Auto Bookmark Mode ---
 
         td2.appendChild(audio1);
+        td2.appendChild(document.createElement('br'));
       }
-      td2.appendChild(document.createElement('br'));
       const meaningSpan = document.createElement('span');
       meaningSpan.innerHTML = line.華語詞義
         .replace(/"/g, '')
@@ -8074,6 +8251,8 @@ function initializeAppUI() {
           : rawSentence;
         td3.appendChild(sentenceSpan);
         if (
+          isLoanwords ||
+          isGip ||
           dialectInfo.級名 === '高級' ||
           (missingAudioInfo && missingAudioInfo.sentence === false)
         ) {
@@ -8162,7 +8341,7 @@ function initializeAppUI() {
   }
 
   function scrollHandler() {
-    if (isLoadingMoreItems || !g_currentDialectInfo) {
+    if (isLoadingMoreItems || isRepositioning || !g_currentDialectInfo) {
       return;
     }
 
@@ -9559,6 +9738,9 @@ function initializeAppUI() {
         case 'si':
           dialectName = '四縣';
           break;
+        case 'na':
+          dialectName = '南四縣';
+          break;
         case 'ha':
           dialectName = '海陸';
           break;
@@ -9587,6 +9769,12 @@ function initializeAppUI() {
           break;
         case '4':
           levelName = '高級';
+          break;
+        case 'gip':
+          levelName = '教典';
+          break;
+        case 'lw':
+          levelName = '外來語';
           break;
       }
 
@@ -10084,6 +10272,25 @@ function initializeAppUI() {
         }
         trackEvent('toggle', 'MeinungFill', event.target.checked ? 'enabled' : 'disabled');
         applyMeinungFillSetting(event.target.checked);
+        // 觸發雲端同步偏好更新
+        if (typeof window.triggerCloudSync === 'function') {
+          window.triggerCloudSync();
+        }
+      });
+    }
+
+    // 顯示客委會外來語資料（LW）開關，預設關閉
+    applyLoanwordsVisibility(isLoanwordsEnabled());
+    const showLoanwordsToggle = document.getElementById('showLoanwordsToggle');
+    if (showLoanwordsToggle) {
+      showLoanwordsToggle.checked = isLoanwordsEnabled();
+      showLoanwordsToggle.addEventListener('change', (event) => {
+        try {
+          localStorage.setItem(LOANWORDS_STORAGE_KEY, String(event.target.checked));
+        } catch (e) {
+          // 無痕視窗等存毋著，淨這擺有效
+        }
+        applyLoanwordsVisibility(event.target.checked);
         // 觸發雲端同步偏好更新
         if (typeof window.triggerCloudSync === 'function') {
           window.triggerCloudSync();
@@ -10682,7 +10889,9 @@ function initializeAppUI() {
           targetRowIdToGo = '1';
 
           // 【使用者回饋修正】點選重新開始時，先移除原本的「已完成」書籤
-          let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
+          let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
+      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
+    );
           const oldIndex = bookmarks.findIndex(
             (bm) =>
               bm.tableName === targetTableName &&
@@ -11072,8 +11281,11 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   item.className = dialectInfo.腔名; // Add dialect class for styling
 
   // Audio setup using unified helpers
+  const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外') || line.sourceType === 'loanwords';
   let fullSourceName = '';
-  if (isGip) {
+  if (isLoanwords) {
+    fullSourceName = 'loanwords';
+  } else if (isGip) {
     fullSourceName = 'gip' + dialectInfo.fullLvlName;
   } else {
     fullSourceName = 'cert' + dialectInfo.腔 + dialectInfo.級;
@@ -11138,9 +11350,9 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     audio1.preload = 'none';
     audio1.src = wordAudioSrc;
     td2.appendChild(audio1);
+    td2.appendChild(document.createElement('br'));
     wordAudioElem = audio1;
   }
-  td2.appendChild(document.createElement('br'));
   const meaningSpan = document.createElement('span');
   meaningSpan.innerHTML = line.華語詞義
     .replace(/"/g, '')
