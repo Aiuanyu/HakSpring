@@ -61,23 +61,23 @@ function createMockDb() {
                 const [
                   tier, dialect, source_ref, han, syllable_idx, syllable_han, orig_syllable_hpp,
                   orig_hpp, proposed_hpp, tokens_json, note, contact_name, contact_info,
-                  engine_ver, data_ver, submitter_id, ip_hash, created_at,
+                  engine_ver, data_ver, submitter_id, ip_hash, code_hash, created_at,
                 ] = args;
                 const id = nextId++;
                 feedbackRows.push({
                   id, tier, dialect, source_ref, han, syllable_idx, syllable_han, orig_syllable_hpp,
                   orig_hpp, proposed_hpp, tokens_json, note, contact_name, contact_info,
-                  engine_ver, data_ver, submitter_id, ip_hash, status: 'pending', created_at,
+                  engine_ver, data_ver, submitter_id, ip_hash, code_hash, status: 'pending', created_at,
                 });
                 return { meta: { last_row_id: id } };
               }
               if (sql.startsWith('INSERT INTO romaine_submitters')) {
                 if (args.length === 6) {
                   const [key_hash, key_type, status, label, updated_at, created_at] = args;
-                  submitters.set(key_hash, { key_hash, key_type, status, label, updated_at, created_at });
+                  submitters.set(key_hash, { key_hash, key_type, status, label, code_display: '', updated_at, created_at });
                 } else {
-                  const [key_hash, label, updated_at, created_at] = args;
-                  submitters.set(key_hash, { key_hash, key_type: 'code', status: 'trusted', label, updated_at, created_at });
+                  const [key_hash, label, code_display, updated_at, created_at] = args;
+                  submitters.set(key_hash, { key_hash, key_type: 'code', status: 'trusted', label, code_display, updated_at, created_at });
                 }
                 return { meta: { changes: 1 } };
               }
@@ -108,7 +108,7 @@ function createMockDb() {
           };
         },
         async all() {
-          if (sql.includes('SELECT key_hash, status FROM romaine_submitters')) {
+          if (sql.includes('SELECT key_hash, status, label, code_display FROM romaine_submitters')) {
             return { results: Array.from(submitters.values()) };
           }
           if (sql.includes('FROM romaine_feedback ORDER BY')) {
@@ -307,17 +307,17 @@ async function runTests() {
     );
     assert.strictEqual(r429.status, 429);
 
-    // Admin 核發提案碼 -> Trusted 免限流
+    // Admin 核發翠友碼 -> Trusted 免限流且匿名回報仍顯示翠友碼與稱呼
     const codeReq = new Request('https://hakspring.pages.dev/api/feedback', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Key': 'super-admin-secret' },
-      body: JSON.stringify({ action: 'create_proposal_code', code: 'HAK-VIP-9999', label: 'VIP' }),
+      body: JSON.stringify({ action: 'create_proposal_code', code: 'HAK-VIP-9999', label: 'VIP 測試員' }),
     });
     const codeResp = await mod.onRequestPatch({ request: codeReq, env });
     assert.strictEqual(codeResp.status, 200);
 
     const vipResp = await mod.onRequestPost(
-      { request: makeReq({ ...t2Body, proposal_code: 'HAK-VIP-9999' }), env },
+      { request: makeReq({ ...t2Body, han: '匿名翠友測試', proposal_code: 'HAK-VIP-9999' }), env },
       { verifyTurnstileFn: async () => true },
     );
     assert.strictEqual(vipResp.status, 201);
@@ -353,6 +353,10 @@ async function runTests() {
     assert.ok(Array.isArray(sumJson.items));
     assert.ok(sumJson.items.length <= 20, 'Summary must default to at most 20 items');
     assert.ok(sumJson.totalCount > 20, 'Total count should exceed 20 in this test');
+    const vipItem = sumJson.items.find((x) => x.han === '匿名翠友測試');
+    assert.ok(vipItem, 'VIP submission should appear near top of summary');
+    assert.strictEqual(vipItem.code_display, 'HAK-VIP-9999');
+    assert.strictEqual(vipItem.code_label, 'VIP 測試員');
 
     assert.strictEqual(
       isAdminAuthorized(new Request('https://hakspring.pages.dev/api/feedback', { headers: { 'X-Admin-Key': 'wrong' } }), env),

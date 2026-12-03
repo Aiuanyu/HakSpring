@@ -7,7 +7,7 @@
  *   - 第 1 層（點字選音／改音）：免 Turnstile（無自由文字時）、檢核音節位置與拼音格式、每日上限 50 筆
  *   - 第 2 層（工作台完整審校）：Turnstile 人機驗證、停留 >= 5 秒、有實質差異或說明 >= 8 字、每小時上限 30 筆
  *   - 共通防禦：蜜罐欄位、說明上限 300 字且含網址靜默丟棄、總開關 FEEDBACK_MODE=off|flag-only|full
- *   - 提交者管理：支援 IP 雜湊＋瀏覽器 submitter_id＋提案碼（trusted 免限流、blocked 回 403 並附站長信箱）
+ *   - 提交者管理：支援 IP 雜湊＋瀏覽器 submitter_id＋翠友碼（trusted 免限流、blocked 回 403 並附站長信箱）
  *   - 維護者後台：預設回傳評分排序前 20 名彙總，支援狀態更新、自動封存與 flag／trusted 管理
  */
 
@@ -272,7 +272,7 @@ function validateFeedbackPayload(body) {
 
 async function resolveSubmitterRoles(db, { ipHash, sidHash, codeHash }) {
   const keys = [ipHash, sidHash, codeHash].filter(Boolean);
-  if (!keys.length) return { isBlocked: false, isTrusted: false };
+  if (!keys.length) return { isBlocked: false, isTrusted: false, matchedCodeHash: '' };
   const placeholders = keys.map(() => '?').join(', ');
   const res = await db
     .prepare(`SELECT key_hash, key_type, status FROM romaine_submitters WHERE key_hash IN (${placeholders})`)
@@ -281,10 +281,11 @@ async function resolveSubmitterRoles(db, { ipHash, sidHash, codeHash }) {
   const rows = (res && res.results) || [];
   const isBlocked = rows.some((r) => r.status === 'blocked');
   const isTrusted = !isBlocked && rows.some((r) => r.status === 'trusted');
-  return { isBlocked, isTrusted };
+  const codeRow = codeHash ? rows.find((r) => r.key_hash === codeHash && r.key_type === 'code') : null;
+  return { isBlocked, isTrusted, matchedCodeHash: codeRow ? codeRow.key_hash : '' };
 }
 
-function buildSummaryGroups(rows, submitterStatusMap) {
+function buildSummaryGroups(rows, submitterInfoMap) {
   const groups = new Map();
 
   for (const r of rows) {
@@ -295,9 +296,13 @@ function buildSummaryGroups(rows, submitterStatusMap) {
         : `${tier}|${r.dialect}|${r.source_ref || ''}|${r.han}|${r.syllable_idx ?? ''}|${r.proposed_hpp || ''}`;
 
     const actorKey = r.submitter_id || r.ip_hash || String(r.id);
-    const ipStatus = submitterStatusMap.get(r.ip_hash) || 'normal';
-    const sidStatus = r.submitter_id ? (submitterStatusMap.get(r.submitter_id) || 'normal') : 'normal';
-    const rowTrusted = ipStatus === 'trusted' || sidStatus === 'trusted';
+    const ipInfo = submitterInfoMap.get(r.ip_hash) || null;
+    const sidInfo = r.submitter_id ? (submitterInfoMap.get(r.submitter_id) || null) : null;
+    const codeInfo = r.code_hash ? (submitterInfoMap.get(r.code_hash) || null) : null;
+    const ipStatus = (ipInfo && ipInfo.status) || 'normal';
+    const sidStatus = (sidInfo && sidInfo.status) || 'normal';
+    const codeStatus = (codeInfo && codeInfo.status) || 'normal';
+    const rowTrusted = ipStatus === 'trusted' || sidStatus === 'trusted' || codeStatus === 'trusted';
 
     let g = groups.get(key);
     if (!g) {
@@ -321,6 +326,9 @@ function buildSummaryGroups(rows, submitterStatusMap) {
         data_ver: r.data_ver || '',
         ip_hash: r.ip_hash || '',
         submitter_id: r.submitter_id || '',
+        code_hash: r.code_hash || '',
+        code_display: (codeInfo && codeInfo.code_display) || '',
+        code_label: (codeInfo && codeInfo.label) || '',
         submitter_status: ipStatus === 'blocked' || sidStatus === 'blocked' ? 'blocked' : (rowTrusted ? 'trusted' : 'normal'),
         status: r.status || 'pending',
         created_at: r.created_at,
@@ -335,6 +343,8 @@ function buildSummaryGroups(rows, submitterStatusMap) {
     g.actors.add(actorKey);
     g.count += 1;
     if (rowTrusted) g.has_trusted = true;
+    if (!g.code_display && codeInfo && codeInfo.code_display) g.code_display = codeInfo.code_display;
+    if (!g.code_label && codeInfo && codeInfo.label) g.code_label = codeInfo.label;
     if (r.created_at > g.latest_at) g.latest_at = r.created_at;
     if (r.created_at < g.created_at) g.created_at = r.created_at;
     if (!g.note && r.note) g.note = r.note;
@@ -369,6 +379,9 @@ function buildSummaryGroups(rows, submitterStatusMap) {
       data_ver: g.data_ver,
       ip_hash: g.ip_hash,
       submitter_id: g.submitter_id,
+      code_hash: g.code_hash,
+      code_display: g.code_display,
+      code_label: g.code_label,
       submitter_status: g.submitter_status,
       status: g.status,
       distinct_submitters: distinctSubmitters,
@@ -430,11 +443,11 @@ export async function onRequestGet({ request, env }) {
       status === 'all'
         ? `SELECT id, tier, dialect, source_ref, han, syllable_idx, syllable_han, orig_syllable_hpp,
                   orig_hpp, proposed_hpp, tokens_json, note, contact_name, contact_info,
-                  engine_ver, data_ver, submitter_id, ip_hash, status, created_at
+                  engine_ver, data_ver, submitter_id, ip_hash, code_hash, status, created_at
            FROM romaine_feedback ORDER BY created_at DESC LIMIT 500`
         : `SELECT id, tier, dialect, source_ref, han, syllable_idx, syllable_han, orig_syllable_hpp,
                   orig_hpp, proposed_hpp, tokens_json, note, contact_name, contact_info,
-                  engine_ver, data_ver, submitter_id, ip_hash, status, created_at
+                  engine_ver, data_ver, submitter_id, ip_hash, code_hash, status, created_at
            FROM romaine_feedback WHERE status = ? ORDER BY created_at DESC LIMIT 500`;
     const stmt = status === 'all' ? env.DB.prepare(sql) : env.DB.prepare(sql).bind(status);
     const res = await stmt.all();
@@ -442,10 +455,10 @@ export async function onRequestGet({ request, env }) {
 
     let subRows = [];
     try {
-      const subRes = await env.DB.prepare('SELECT key_hash, status FROM romaine_submitters').all();
+      const subRes = await env.DB.prepare('SELECT key_hash, status, label, code_display FROM romaine_submitters').all();
       subRows = (subRes && subRes.results) || [];
     } catch {}
-    const subMap = new Map(subRows.map((s) => [s.key_hash, s.status]));
+    const subMap = new Map(subRows.map((s) => [s.key_hash, s]));
 
     const grouped = buildSummaryGroups(rows, subMap);
     return jsonResponse(
@@ -526,15 +539,15 @@ export async function onRequestPatch({ request, env }) {
     const code = String((body && body.code) || '').trim();
     const label = String((body && body.label) || '').trim().slice(0, 80);
     if (!code || code.length < 6 || code.length > 80) {
-      return jsonResponse({ error: '提案碼長度須介於 6 至 80 字元' }, 400, request);
+      return jsonResponse({ error: '翠友碼長度須介於 6 至 80 字元' }, 400, request);
     }
     const codeHash = await sha256Hex(`${salt}code:${code}`);
     await env.DB.prepare(
-      `INSERT INTO romaine_submitters (key_hash, key_type, status, label, updated_at, created_at)
-       VALUES (?, 'code', 'trusted', ?, ?, ?)
-       ON CONFLICT(key_hash) DO UPDATE SET status = 'trusted', label = excluded.label, updated_at = excluded.updated_at`,
+      `INSERT INTO romaine_submitters (key_hash, key_type, status, label, code_display, updated_at, created_at)
+       VALUES (?, 'code', 'trusted', ?, ?, ?, ?)
+       ON CONFLICT(key_hash) DO UPDATE SET status = 'trusted', label = CASE WHEN excluded.label != '' THEN excluded.label ELSE romaine_submitters.label END, code_display = excluded.code_display, updated_at = excluded.updated_at`,
     )
-      .bind(codeHash, label, now, now)
+      .bind(codeHash, label, code, now, now)
       .run();
     return jsonResponse({ ok: true, code_hash: codeHash, status: 'trusted' }, 200, request);
   }
@@ -636,7 +649,7 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
   const sidHash = d.submitterId ? await sha256Hex(`${salt}sid:${d.submitterId}`) : '';
   const codeHash = d.proposalCode ? await sha256Hex(`${salt}code:${d.proposalCode}`) : '';
 
-  const { isBlocked, isTrusted } = await resolveSubmitterRoles(env.DB, { ipHash, sidHash, codeHash });
+  const { isBlocked, isTrusted, matchedCodeHash } = await resolveSubmitterRoles(env.DB, { ipHash, sidHash, codeHash });
   if (isBlocked) {
     return jsonResponse(
       {
@@ -700,8 +713,8 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
     `INSERT INTO romaine_feedback
       (tier, dialect, source_ref, han, syllable_idx, syllable_han, orig_syllable_hpp,
        orig_hpp, proposed_hpp, tokens_json, note, contact_name, contact_info,
-       engine_ver, data_ver, submitter_id, ip_hash, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+       engine_ver, data_ver, submitter_id, ip_hash, code_hash, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
   )
     .bind(
       d.tier,
@@ -721,6 +734,7 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
       d.dataVer,
       sidHash,
       ipHash,
+      matchedCodeHash || '',
       now,
     )
     .run();

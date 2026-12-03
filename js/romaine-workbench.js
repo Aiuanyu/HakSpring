@@ -1725,7 +1725,7 @@
               <div class="wb-fb-fields">
                 <input type="text" id="wbFbName" placeholder="您的稱呼（選填）" maxlength="60" />
                 <input type="text" id="wbFbContact" placeholder="聯絡方式 Email／LINE（選填，方便回覆商榷）" maxlength="120" />
-                <input type="text" id="wbFbProposalCode" placeholder="提案碼（選填，核發後免限流）" maxlength="80" />
+                <input type="text" id="wbFbProposalCode" placeholder="翠友碼（選填，核發後免限流）" maxlength="80" />
                 <textarea id="wbFbNoteExtra" rows="2" placeholder="補充商榷說明（300 字內；若未改動音節，請寫至少 8 字理由）" maxlength="300"></textarea>
                 <input type="text" id="wbFbWebsite" class="wb-fb-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
               </div>
@@ -1911,7 +1911,7 @@
               </select>
               <button type="button" id="wbAdminLoadBtn" class="wb-btn wb-btn-primary">載入排行榜</button>
               <button type="button" id="wbAdminMaintainBtn" class="wb-btn" title="自動結案引擎已修正項目並封存 30 天低分項目">🧹 自動結案／封存</button>
-              <button type="button" id="wbAdminCodeBtn" class="wb-btn" title="核發 Trusted 提案碼給申請人">🔑 核發提案碼</button>
+              <button type="button" id="wbAdminCodeBtn" class="wb-btn" title="核發 Trusted 翠友碼給申請人">🔑 核發翠友碼</button>
             </div>
             <div class="wb-admin-status" id="wbAdminStatus">請輸入管理金鑰載入前 20 名回報</div>
             <div class="wb-admin-list" id="wbAdminList"></div>
@@ -2056,6 +2056,7 @@
                 <span class="wb-admin-dialect">${esc(DIALECT_OPTIONS.find((d) => d.key === it.dialect)?.label || it.dialect)}</span>
                 <span class="wb-admin-count">${it.distinct_submitters || 1} 人回報</span>
                 ${it.submitter_status === 'trusted' ? '<span class="wb-admin-badge is-trusted">Trusted</span>' : ''}
+                ${(it.code_display || it.code_label) ? `<span class="wb-admin-badge is-trusted">翠友碼：${esc(it.code_display || '已驗證')}${it.code_label ? `（${esc(it.code_label)}）` : ''}</span>` : ''}
                 ${it.submitter_status === 'blocked' ? '<span class="wb-admin-badge is-blocked">Blocked</span>' : ''}
                 ${it.badges.map((b) => `<span class="wb-admin-badge ${b.cls}">${esc(b.text)}</span>`).join('')}
               </div>
@@ -2169,7 +2170,7 @@
     codeBtn.onclick = async () => {
       const label = window.prompt('請輸入申請人稱呼／備註（選填）：') || '';
       const randomCode = `HAK-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      const code = window.prompt('將核發以下提案碼（可直接修改，至少 6 碼）：', randomCode);
+      const code = window.prompt('將核發以下翠友碼（可直接修改，至少 6 碼）：', randomCode);
       if (!code || code.trim().length < 6) return;
       const codeResp = await adminFetch(getFeedbackApiUrl(), {
         method: 'PATCH',
@@ -2178,7 +2179,7 @@
       });
       const res = await parseJsonResponseSafe(codeResp);
       if (res && res.ok) {
-        statusMsg.textContent = `已核發提案碼：${code.trim()}（已設為 Trusted）`;
+        statusMsg.textContent = `已核發翠友碼：${code.trim()}（已設為 Trusted）`;
       } else {
         statusMsg.textContent = (res && res.error) || '核發失敗';
       }
