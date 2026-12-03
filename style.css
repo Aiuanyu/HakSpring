@@ -8394,3 +8394,15 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
   margin-top: 10px;
   text-align: center;
 }
+
+/* 主控面板：教典與客委會外來語手冊，空間不足時整組自前方折行，組內仍可自然換行 */
+.lw-dialect-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35em 1.2em;
+}
+.gip-dialect-group,
+.lw-dialect-group {
+  max-width: 100%;
+}

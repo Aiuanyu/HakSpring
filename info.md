@@ -64,6 +64,11 @@
 #### 銘謝
 - 再會豆腐字、芫荽體、辰宇落雁體
 - Canva
+- 自動放送無音檔詞目 5 秒過渡音訊（擷取並淡入淡出）：
+    - *Evening Air* by Matthew C. Wright（<https://www.matthewcwright.com/>）｜Music promoted by [Chosic](https://www.chosic.com/free-music/all/)｜[Creative Commons CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+    - *Calm Ocean Waves With Little Bird Song*（Sound Effects）｜[Chosic](https://www.chosic.com/download-audio/27955/)｜Creative Commons CC0 Public Domain
+    - *Birds Singing In A Forest*（Sound Effects）｜[Chosic](https://www.chosic.com/download-audio/27950/)｜Creative Commons CC0 Public Domain
+    - *Peacful Water Stream In Forest*（Sound Effects）｜[Chosic](https://www.chosic.com/download-audio/27957/)｜Creative Commons CC0 Public Domain
 
 #### 權利
 <img src="https://i.imgur.com/wrefOam.jpeg" alt="源翠娘阿翠妹做你个客援隊／客研隊" title="源翠娘阿翠妹做你个客援隊／客研隊" width="100%"></img>

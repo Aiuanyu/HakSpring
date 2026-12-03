@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客源翠庭院：相思樹・溫柔手繪風 樣張</title>
+<style>
+  body { margin: 0; font-family: 'Noto Sans TC', -apple-system, sans-serif; background: #f6f1e7; color: #3b2f22; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sub { margin: 0 0 12px; color: #6b5a47; font-size: .92rem; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; font-size: .9rem; flex-wrap: wrap; }
+  .bar button { border: 1px solid #b9a98c; background: #fffaf0; color: #3b2f22; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  .panel { border-radius: 18px; padding: 14px; margin-bottom: 22px; }
+  .panel.light { background: #fffaf0; border: 1px solid #e6d9bf; }
+  .panel.dark { background: #1c2733; color: #e8e2d4; border: 1px solid #33465a; }
+  .panel h2 { font-size: 1rem; margin: 0 0 10px; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .cell { text-align: center; font-size: .82rem; }
+  svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .scene { margin-top: 12px; }
+  @media (max-width: 640px) { .row { grid-template-columns: repeat(3, 1fr); } }
+  /* 動畫預設關閉（省 GPU）。按「動畫」鈕才開；分頁在背景時一律暫停；尊重「減少動態」 */
+  body.anim .sway { animation: sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  body.anim .petal { animation: fall 6s linear infinite; }
+  body.anim .twinkle { animation: tw 2.6s ease-in-out infinite; }
+  @keyframes sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+  @keyframes fall { 0% { transform: translate(0, -10px) rotate(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-14px, 70px) rotate(160deg); opacity: 0; } }
+  @keyframes tw { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  .petal { opacity: 0; }
+  body.anim .petal { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { body.anim .sway, body.anim .petal, body.anim .twinkle { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌱 客源翠庭院・相思樹・溫柔手繪風 樣張</h1>
+  <p class="sub">最基礎的樹改成臺灣北部丘陵的相思樹：細長彎曲的樹幹、疏疏落落的彎月形葉、春天開金黃色絨球花。已拿掉會吃 GPU 的濾鏡。</p>
+  <div class="bar"><button id="animBtn" type="button" aria-pressed="false">動畫：關</button><span>（開了才有微風、花瓣、星光；分頁在背景時自動暫停）</span></div>
+  <section class="panel light"><h2>白晝</h2><div class="row" id="rowL"></div>
+    <h2 style="margin-top:16px">臺灣北部丘陵（地形示意：高低起伏、不規則種植）</h2><div class="scene" id="terL"></div></section>
+  <section class="panel dark"><h2>夜晚（暗色主題）</h2><div class="row" id="rowD"></div>
+    <h2 style="margin-top:16px">臺灣北部丘陵（夜晚）</h2><div class="scene" id="terD"></div></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var PAL = {
+    light: {
+      skyTop: '#cfe6f2', skyBot: '#fbf1d9', sun: '#fff3bf', ridge: ['#d7e6d5', '#bfd9bf', '#a8cfa8', '#92c28f'], hill1: '#a9d392', hill2: '#8fc27f', soil: '#c9a27a', soilDark: '#a98259',
+      leafDark: '#5a9a58', leaf: '#7db96a', leafMid: '#98c97a', leafLight: '#c4e39a', trunk: '#9a6e4b', trunkDark: '#6f4d33', line: '#5e432c',
+      flower: '#ffd23f', flowerHi: '#fff2a8', shadow: 'rgba(90,70,40,.16)', seed: '#4a3426', seedHi: '#8a6a50', cloud: '#ffffff', spark: '#fff3b0', stream: '#9fd3ea', terrace: 'rgba(80,120,60,.35)'
+    },
+    dark: {
+      skyTop: '#14223a', skyBot: '#27425a', sun: '#e9eefb', ridge: ['#2a4258', '#25483f', '#22503f', '#1f5242'], hill1: '#2c5a47', hill2: '#244c3c', soil: '#6a5037', soilDark: '#4c3825',
+      leafDark: '#2f6f55', leaf: '#46916a', leafMid: '#5aa77b', leafLight: '#86c79a', trunk: '#7a5a3e', trunkDark: '#523a28', line: '#1d2d26',
+      flower: '#f2c94c', flowerHi: '#ffe9a6', shadow: 'rgba(0,0,0,.28)', seed: '#9a7a5a', seedHi: '#d0b08a', cloud: '#3a526c', spark: '#ffe9a6', stream: '#3d6f8a', terrace: 'rgba(150,200,150,.18)'
+    }
+  };
+
+  function rng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function blob(cx, cy, rx, ry, seed, n, j) { // 手繪不規則形狀（形狀本身就不規則，毋靠濾鏡）
+    n = n || 9; j = j == null ? 0.13 : j;
+    var r = rng(seed), p = [], i;
+    for (i = 0; i < n; i++) { var a = (i / n) * Math.PI * 2, k = 1 + (r() - 0.5) * 2 * j; p.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
+    var d = 'M' + p[0][0].toFixed(1) + ' ' + p[0][1].toFixed(1);
+    for (i = 0; i < n; i++) {
+      var p0 = p[(i - 1 + n) % n], p1 = p[i], p2 = p[(i + 1) % n], p3 = p[(i + 2) % n];
+      d += 'C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ' ' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ' ' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d + 'Z';
+  }
+  function P(d, fill, line, w, extra) { return '<path d="' + d + '" fill="' + fill + '"' + (line ? ' stroke="' + line + '" stroke-width="' + (w || 1.5) + '" stroke-linejoin="round" stroke-linecap="round"' : '') + (extra || '') + '/>'; }
+  function limb(d, w, pal) { // 有輪廓的枝幹：先畫深色粗線，再疊上樹皮色
+    return '<path d="' + d + '" fill="none" stroke="' + pal.line + '" stroke-width="' + (w + 3) + '" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + pal.trunk + '" stroke-width="' + w + '" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + pal.trunkDark + '" stroke-width="' + Math.max(1, w * 0.22) + '" stroke-linecap="round" opacity=".5" transform="translate(' + (w * 0.18) + ' 0)"/>';
+  }
+  function sickle(x, y, rot, s, c, line) { // 相思樹的葉：彎月形（葉狀柄）
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + s + ')"><path d="M0 0C5 -9 14 -11 24 -6C15 -7 6 -4 0 0Z" fill="' + c + '" stroke="' + line + '" stroke-width="1.1" stroke-linejoin="round"/></g>';
+  }
+  function pom(x, y, s, pal) { // 金黃絨球花
+    var g = '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><circle r="4.4" fill="' + pal.flower + '" stroke="' + pal.line + '" stroke-width=".8"/><circle r="2.6" cx="-.8" cy="-.8" fill="' + pal.flowerHi + '"/>';
+    for (var i = 0; i < 6; i++) g += '<circle cx="' + (Math.cos(i * 1.05) * 3.6).toFixed(1) + '" cy="' + (Math.sin(i * 1.05) * 3.6).toFixed(1) + '" r=".7" fill="' + pal.flowerHi + '"/>';
+    return g + '</g>';
+  }
+  function sparkle(x, y, s, c, cls) { return '<g class="' + (cls || '') + '" transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><path d="M0 -6L1.6 -1.6L6 0L1.6 1.6L0 6L-1.6 1.6L-6 0L-1.6 -1.6Z" fill="' + c + '"/></g>'; }
+
+  // 一叢疏疏的樹葉：柔軟底色＋亮面＋彎月形葉
+  function cluster(cx, cy, rx, ry, seed, pal, leaves) {
+    var o = '', r = rng(seed + 7), i;
+    o += P(blob(cx, cy, rx, ry, seed, 9, 0.16), pal.leafDark, pal.line, 1.4, ' opacity=".92"');
+    o += P(blob(cx - rx * 0.06, cy - ry * 0.1, rx * 0.84, ry * 0.76, seed + 3, 9, 0.16), pal.leaf, null, 0, ' opacity=".95"');
+    o += P(blob(cx - rx * 0.28, cy - ry * 0.34, rx * 0.4, ry * 0.3, seed + 5, 7, 0.18), pal.leafLight, null, 0, ' opacity=".85"');
+    for (i = 0; i < leaves; i++) {
+      var a = r() * Math.PI * 2, d = r() * 0.8;
+      o += sickle((cx + Math.cos(a) * rx * d - 9).toFixed(1), (cy + Math.sin(a) * ry * d).toFixed(1), (r() * 360).toFixed(0), (0.5 + r() * 0.3).toFixed(2), r() > 0.5 ? pal.leafMid : pal.leafLight, pal.line);
+    }
+    return o;
+  }
+
+  // ---- 相思樹（200×240，地面 y≈208）：stage 0~4。lod＝true 時簡化（縮小、很多棵時用） ----
+  function tree(stage, pal, lod) {
+    var g = '';
+    g += '<ellipse cx="100" cy="212" rx="60" ry="10" fill="' + pal.shadow + '"/>';
+    g += P(blob(100, 206, 44, 11, 7 + stage, 10, 0.07), pal.soil, pal.line, 1.4);
+    g += P(blob(92, 203, 22, 4.5, 11, 8, 0.1), pal.soilDark, null, 0, ' opacity=".35"');
+    if (stage === 0) { // 落泥：相思樹的種子細細粒、扁扁、深褐色
+      g += P(blob(100, 199, 7, 5, 3, 7, 0.1), pal.seed, pal.line, 1.2);
+      g += P(blob(98, 197, 2.6, 1.6, 5, 6, 0.1), pal.seedHi, null, 0, ' opacity=".8"');
+      g += sparkle(120, 178, 1, pal.spark, 'twinkle') + sparkle(80, 164, .7, pal.spark, 'twinkle');
+      return g;
+    }
+    if (stage === 1) { // 發芽：相思樹幼苗是羽狀複葉（像蕨），之後才變彎月形
+      g += limb('M100 204C100 192 99 180 101 168', 3, pal);
+      [-1, 1].forEach(function (s) {
+        var o = '';
+        for (var i = 0; i < 6; i++) {
+          var ex = 101 + s * (6 + i * 4.5), ey = 168 - i * 1.2;
+          o += '<ellipse cx="' + ex + '" cy="' + ey + '" rx="3.2" ry="1.7" transform="rotate(' + (s * -18) + ' ' + ex + ' ' + ey + ')" fill="' + pal.leafMid + '" stroke="' + pal.line + '" stroke-width=".7"/>';
+        }
+        g += '<g class="sway">' + o + '</g>';
+      });
+      g += '<ellipse cx="102" cy="162" rx="3" ry="3.2" fill="' + pal.leafLight + '" stroke="' + pal.line + '" stroke-width=".8"/>';
+      g += sparkle(130, 150, .8, pal.spark, 'twinkle');
+      return g;
+    }
+    if (stage === 2) { // 樹幹細長、微彎（相思樹常見彎曲樹形）
+      g += limb('M100 206C97 186 104 170 99 148', 6, pal);
+      g += limb('M99 168C86 160 76 154 70 144', 3, pal);
+      g += limb('M101 158C114 150 124 146 130 136', 2.6, pal);
+      g += '<g class="sway">' + cluster(72, 136, 22, 11, 41, pal, 5) + cluster(130, 128, 22, 11, 42, pal, 5) + cluster(100, 124, 28, 13, 43, pal, 6) + '</g>';
+      return g;
+    }
+    g += limb('M100 206C94 180 108 160 96 134C92 120 98 112 100 100', 11, pal);
+    g += limb('M99 156C84 146 70 138 56 124', 5, pal);
+    g += limb('M101 140C118 132 132 122 146 108', 5, pal);
+    g += limb('M97 120C90 108 86 100 82 88', 4, pal);
+    var cs = [[52, 116, 28, 14], [76, 96, 30, 15], [104, 82, 32, 15], [132, 98, 30, 15], [150, 112, 26, 13], [100, 108, 34, 15], [70, 128, 22, 11]];
+    var inner = '';
+    cs.forEach(function (c, i) { inner += cluster(c[0], c[1], c[2], c[3], 51 + i * 5, pal, lod ? 2 : 6); });
+    if (stage === 4) { // 金黃絨球花
+      var fr = rng(9), f;
+      for (f = 0; f < (lod ? 10 : 26); f++) {
+        var c = cs[Math.floor(fr() * cs.length)], a = fr() * Math.PI * 2, d = 0.4 + fr() * 0.6;
+        inner += pom((c[0] + Math.cos(a) * c[2] * d).toFixed(1), (c[1] + Math.sin(a) * c[3] * d - 2).toFixed(1), (0.7 + fr() * 0.5).toFixed(2), pal);
+      }
+    }
+    g += '<g class="sway">' + inner + '</g>';
+    if (stage === 4 && !lod) {
+      for (var q = 0; q < 6; q++) g += '<g class="petal" style="animation-delay:' + (-q * 1.05).toFixed(2) + 's"><circle cx="' + (56 + q * 18) + '" cy="132" r="2" fill="' + pal.flower + '"/></g>';
+      g += sparkle(160, 64, .9, pal.spark, 'twinkle') + sparkle(44, 56, .7, pal.spark, 'twinkle');
+    }
+    return g;
+  }
+
+  var uid = 0;
+  function defs(pal) {
+    uid++;
+    return '<defs><linearGradient id="sky' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + pal.skyTop + '"/><stop offset="1" stop-color="' + pal.skyBot + '"/></linearGradient>' +
+      '<radialGradient id="sun' + uid + '" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="' + pal.sun + '" stop-opacity=".95"/><stop offset="1" stop-color="' + pal.sun + '" stop-opacity="0"/></radialGradient>' +
+      // 紙紋：靜態小點圖樣，毋用濾鏡（濾鏡在 Firefox 會吃 GPU）
+      '<pattern id="gr' + uid + '" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="5" cy="8" r=".7" fill="#6b5a47" opacity=".10"/><circle cx="22" cy="14" r=".6" fill="#6b5a47" opacity=".08"/><circle cx="33" cy="30" r=".8" fill="#6b5a47" opacity=".10"/><circle cx="12" cy="34" r=".6" fill="#6b5a47" opacity=".08"/></pattern></defs>';
+  }
+  var names = ['落泥', '發芽', '大欉', '成樹', '開花'];
+  function cell(stage, mode) {
+    var pal = PAL[mode], dark = mode === 'dark', d = defs(pal), id = uid;
+    return '<div class="cell"><svg viewBox="0 0 200 240" role="img" aria-label="' + names[stage] + '">' + d +
+      '<rect width="200" height="240" fill="url(#sky' + id + ')"/>' +
+      '<circle cx="' + (dark ? 160 : 40) + '" cy="40" r="' + (dark ? 20 : 30) + '" fill="url(#sun' + id + ')"/>' +
+      (dark ? '<circle cx="160" cy="40" r="9" fill="' + pal.sun + '"/>' + sparkle(40, 36, .9, pal.spark, 'twinkle') + sparkle(78, 70, .6, pal.spark, 'twinkle') : '') +
+      P('M-10 200C30 176 70 184 100 190C140 182 180 172 215 190V250H-10Z', pal.hill2, null, 0) +
+      P('M-10 214C40 196 90 204 130 208C170 200 195 204 215 210V250H-10Z', pal.hill1, null, 0) +
+      tree(stage, pal, false) +
+      '<rect width="200" height="240" fill="url(#gr' + id + ')"/></svg><div>' + stage + '・' + names[stage] + '</div></div>';
+  }
+
+  // ---- 臺灣北部丘陵：高低起伏（用種子算出來，毋佔儲存）＋不規則種植（樹隨意站在坡上） ----
+  function ridge(W, base, amp, seed, freq) {
+    var r = rng(seed), ph = [r() * 6, r() * 6, r() * 6];
+    function f(px) { return base + Math.sin(px * freq + ph[0]) * amp + Math.sin(px * freq * 2.3 + ph[1]) * amp * 0.45 + Math.sin(px * freq * 4.1 + ph[2]) * amp * 0.18; }
+    var d = 'M-10 420', x;
+    for (x = -10; x <= W + 10; x += 16) d += 'L' + x + ' ' + f(x).toFixed(1);
+    return { d: d + 'L' + (W + 10) + ' 420Z', f: f };
+  }
+  function terrain(mode) {
+    var pal = PAL[mode], dark = mode === 'dark', W = 640, H = 400, d = defs(pal), id = uid, out = '';
+    out += '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="臺灣北部丘陵">' + d + '<rect width="' + W + '" height="' + H + '" fill="url(#sky' + id + ')"/>' +
+      '<circle cx="' + (dark ? 540 : 100) + '" cy="60" r="' + (dark ? 26 : 46) + '" fill="url(#sun' + id + ')"/>';
+    if (dark) out += '<circle cx="540" cy="60" r="12" fill="' + pal.sun + '"/>' + sparkle(120, 40, 1, pal.spark, 'twinkle') + sparkle(300, 72, .7, pal.spark, 'twinkle') + sparkle(430, 36, .9, pal.spark, 'twinkle');
+    out += '<ellipse cx="300" cy="80" rx="44" ry="10" fill="' + pal.cloud + '" opacity="' + (dark ? 0.3 : 0.8) + '"/>';
+    var R = [ridge(W, 150, 26, 3, 0.011), ridge(W, 190, 28, 8, 0.014), ridge(W, 235, 30, 15, 0.017), ridge(W, 285, 30, 24, 0.02)];
+    R.forEach(function (r, i) { out += P(r.d, pal.ridge[i], null, 0); });
+    out += '<rect x="0" y="140" width="' + W + '" height="70" fill="' + pal.skyBot + '" opacity="' + (dark ? 0.12 : 0.35) + '"/>'; // 層層遠山的薄霧
+    out += '<path d="M330 262C318 290 352 300 336 330C324 354 350 372 344 400" fill="none" stroke="' + pal.stream + '" stroke-width="7" stroke-linecap="round" opacity=".9"/>'; // 山谷小溪
+    for (var t = 0; t < 5; t++) out += '<path d="M60 ' + (300 + t * 14) + 'C140 ' + (290 + t * 14) + ' 220 ' + (312 + t * 14) + ' 300 ' + (302 + t * 14) + '" fill="none" stroke="' + pal.terrace + '" stroke-width="2" stroke-linecap="round"/>'; // 茶園梯田等高線
+    // 不規則種植：樹站在坡上，越靠前越大，依 y 由遠到近疊放
+    var near = R[3], rr = rng(31);
+    var spots = [[40, 4, 0.30], [110, 2, 0.36], [170, 3, 0.40], [250, 1, 0.30], [400, 4, 0.40], [470, 3, 0.46], [545, 2, 0.34], [600, 4, 0.38], [290, 3, 0.52], [215, 0, 0.42], [360, 1, 0.30], [90, 1, 0.26]];
+    spots = spots.map(function (s) { var y = near.f(s[0]) + 26 + rr() * 56 * (s[2] > 0.4 ? 1 : 0.5); return [s[0], s[1], s[2] + (y - 300) * 0.0016, y]; });
+    spots.sort(function (a, b) { return a[3] - b[3]; });
+    spots.forEach(function (s) { out += '<g transform="translate(' + (s[0] - 100 * s[2]).toFixed(1) + ' ' + (s[3] - 207 * s[2]).toFixed(1) + ') scale(' + s[2].toFixed(2) + ')">' + tree(s[1], pal, true) + '</g>'; });
+    return out + '<rect width="' + W + '" height="' + H + '" fill="url(#gr' + id + ')"/></svg>';
+  }
+
+  var L = '', D = '';
+  for (var i = 0; i < 5; i++) { L += cell(i, 'light'); D += cell(i, 'dark'); }
+  document.getElementById('rowL').innerHTML = L;
+  document.getElementById('rowD').innerHTML = D;
+  document.getElementById('terL').innerHTML = terrain('light');
+  document.getElementById('terD').innerHTML = terrain('dark');
+
+  // 動畫開關：預設關；分頁在背景時暫停（省 GPU）
+  var btn = document.getElementById('animBtn');
+  function setAnim(on) { document.body.classList.toggle('anim', on); btn.textContent = '動畫：' + (on ? '開' : '關'); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  btn.addEventListener('click', function () { setAnim(!document.body.classList.contains('anim')); });
+  var wasOn = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { wasOn = document.body.classList.contains('anim'); setAnim(false); } else if (wasOn) { setAnim(true); }
+  });
+})();
+</script>
+</body>
+</html>

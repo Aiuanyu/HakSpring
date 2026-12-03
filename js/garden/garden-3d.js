@@ -188,7 +188,7 @@
   function create(opts) {
     var cam3 = { yaw: 0.35, pitch: 0.5, dist: 780, tx: 0, ty: 0 };
     var HOME = { yaw: 0.35, pitch: 0.5, dist: 780, tx: 0, ty: 0 };
-    var dpr = 1, W = 0, H = 0, raf = 0, idle = 0, lastCam = null, cache = null, stars = [];
+    var dead = false, dpr = 1, W = 0, H = 0, raf = 0, idle = 0, lastCam = null, cache = null, stars = [];
     var ctx = opts.base.getContext('2d'), octx = opts.overlay.getContext('2d');
     for (var s = 0; s < 46; s++) stars.push([hash2(s, 1, 5), hash2(s, 2, 5) * 0.55, 0.6 + hash2(s, 3, 5) * 1.2]);
 
@@ -505,6 +505,7 @@
       else { fx = null; overlay(); }
     }
     function playDrop(id, grew) {
+      if (dead) return;
       fx = { id: id, t0: performance.now(), grew: !!grew, still: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) };
       if (fxRaf) cancelAnimationFrame(fxRaf);
       tickFx();
@@ -541,6 +542,7 @@
       drawFx();
     }
     function schedule(coarse) {
+      if (dead) return;
       if (!raf) raf = requestAnimationFrame(function () {
         raf = 0;
         var pend = render(coarse);
@@ -625,6 +627,15 @@
       },
       renderSync: function (coarse) { return render(!!coarse); }, // 測試用：同步重畫、回傳是否還有貼圖未好
       now: function () { resize(); var pend = render(false); if (pend && opts.onSprite) opts.onSprite(function () { schedule(false); }); },
+      // 切走分頁（unmount）：停掉排隊中个重畫、水滴動畫、鏡頭過場，之後毋再排程
+      destroy: function () {
+        dead = true;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        clearTimeout(idle);
+        if (fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
+        fx = null;
+        stopTween();
+      },
       alive: function () { return !!opts.base.isConnected; },
       isVisible: function () { return !!lastCam; }
     };
