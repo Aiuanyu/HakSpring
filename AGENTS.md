@@ -237,7 +237,7 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 | 學習進度 | `hakkaLearningProgress` | `learning_progress` | ✅ | 逐項單調不回退 |
 | 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準） |
 | 每日各腔級統計 | `hakkaDailyStatsByLevel` | `daily_stats_by_level` | ✅ | 逐項相加（delta 基準） |
-| 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone |
+| 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone（id：認證 `c四基1-1:頭`、教典 `g四10927:淚淒淒`，摎進度鍵名共樣用腔字、省 `gip-`；舊格式由 `normalizeDailyFavKey` 讀取摎合併時轉換） |
 | 熟悉度 | `hakkaFamiliarity` | `familiarity` | ✅ | LWW per-key |
 | 日日一詞抽籤狀態 | `hakkaDailyCycle` | — | ❌ | 不同步（可重建） |
 | 字典快取 | （`HakkaDataDB`） | — | ❌ | 不同步（可重建） |

@@ -117,7 +117,7 @@
     var decos = Object.keys(G.deco || {}).sort().filter(function (id) { var q = G.deco[id]; return q.off === 0 && CAT.ITEMS[q.k]; }).map(function (id) { var q = G.deco[id]; return { id: id, k: q.k, x: q.x, y: q.y }; });
     var sel = 0;
     for (var i = 0; i < plots.length; i++) if (plots[i].id === local.sel) sel = i;
-    state = { bank: d.bank, plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, short: d.short, frags: d.frags, placed: d.placed, harvTotal: d.harvTotal, pending: d.pendingCrafts, bigs: bigs, decos: decos };
+    state = { bank: d.bank, owe: Math.max(0, -d.rawBank), plots: plots, sel: sel, seeds: d.seeds, credited: G.earned[t] | 0, audio: GD.audioTotal(G, t), unlocked: d.unlocked, gifts: d.gifts, warehouse: d.warehouse, short: d.short, frags: d.frags, placed: d.placed, harvTotal: d.harvTotal, pending: d.pendingCrafts, bigs: bigs, decos: decos };
     Object.keys(SEEDS).forEach(function (k) { if (!(k in state.seeds)) state.seeds[k] = 0; });
     return d;
   }
@@ -380,7 +380,8 @@
     },
     setStage: function (i) {
       var q = selPlot(), target = CAT.species(q.k).stages[i];
-      if (target > q.n) { G.spent[q.id] = G.spent[q.id] || {}; G.spent[q.id][local.dev] = (G.spent[q.id][local.dev] | 0) + (target - q.n); persist(true); }
+      // 開發用个「長到某階段」毋扣水缸：淋下去个滴數同時記一筆 adj 加回來，免得水缸變負數（20261203：這款情形害水滴入帳一直填洞、badge 毋見）
+      if (target > q.n) { G.spent[q.id] = G.spent[q.id] || {}; G.spent[q.id][local.dev] = (G.spent[q.id][local.dev] | 0) + (target - q.n); GD.adjust(G, local.dev, target - q.n, 0); persist(true); }
       else rewrite(function (g) { g.spent[q.id] = {}; g.spent[q.id][local.dev] = target; });
     },
     addSeed: function (kind) { if (SEEDS[kind]) { GD.addSeed(G, kind, local.dev); persist(true); } },
@@ -1287,7 +1288,7 @@
       if (tab === 'dex') {
         body = '<div class="hg-dex">' + dexInner() + '</div>';
       } else {
-        body = '<div class="hg-row"><div>💧 水缸 <b>' + state.bank + '</b>　<small>' + (state.plots.length > 1 ? '<button type="button" class="hg-step" data-hg="prev" aria-label="上一欉">‹</button> 第 ' + (state.sel + 1) + '／' + state.plots.length + ' 塊 <button type="button" class="hg-step" data-hg="next" aria-label="下一欉">›</button>：' : '') + CAT.species(q.k).name + '・' + STAGES[idx].name + '（已淋 ' + q.n + ' 滴）</small></div>' +
+        body = '<div class="hg-row"><div>💧 水缸 <b>' + state.bank + '</b>' + (state.owe > 0 ? ' <small class="hg-owe">（欠 ' + state.owe + ' 滴：新入帳先填這個洞）</small>' : '') + '　<small>' + (state.plots.length > 1 ? '<button type="button" class="hg-step" data-hg="prev" aria-label="上一欉">‹</button> 第 ' + (state.sel + 1) + '／' + state.plots.length + ' 塊 <button type="button" class="hg-step" data-hg="next" aria-label="下一欉">›</button>：' : '') + CAT.species(q.k).name + '・' + STAGES[idx].name + '（已淋 ' + q.n + ' 滴）</small></div>' +
             (done ? '<button class="hg-btn hg-harvest" data-hg="harvest">🧺 收成</button>' : '<button class="hg-btn" data-hg="pour"' + (state.bank < 1 ? ' disabled' : '') + '>淋水</button>') + '</div>' +
           '<div class="hg-note">🌰 樹仁：挑樹種（淨列已解鎖个）</div>' + seedRows;
       }
@@ -1757,7 +1758,7 @@
       syncSettled: releaseUnlockHold,
       prepare: function () { injectStyle(); sync(); },
       badge: function () {
-        return { n: state.bank, title: '庭院：水缸有 ' + state.bank + ' 滴水', label: gardenTitle() };
+        return { n: state.bank, title: '庭院：水缸有 ' + state.bank + ' 滴水' + (state.owe > 0 ? '（欠 ' + state.owe + ' 滴，新入帳先填）' : ''), label: gardenTitle() };
       },
       // 庭院愈種愈大：面板寬度由 340px 慢慢長到視窗 80%（驚喜感）
       panelWidth: function (vw) {
