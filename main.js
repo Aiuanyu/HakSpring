@@ -4205,6 +4205,10 @@ function updateSpeedMenuUI(speed) {
 
 function applyPlaybackSpeedAndPitch(audioElement) {
   if (audioElement) {
+    if (audioElement.dataset && audioElement.dataset.keepNormalSpeed === 'true') {
+      audioElement.playbackRate = 1.0;
+      return;
+    }
     audioElement.playbackRate = g_playbackSpeed;
     if ('preservesPitch' in audioElement) {
       audioElement.preservesPitch = true;
@@ -4962,9 +4966,7 @@ function initializeAppUI() {
 
     const previousValue = progressDropdown.value;
 
-    let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
-      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
-    );
+    let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
     const deduped = deduplicateBookmarks(bookmarks);
     if (deduped.length !== bookmarks.length) {
       bookmarks = deduped;
@@ -5101,10 +5103,7 @@ function initializeAppUI() {
     isLevelFinished = false,
     restartCat = null,
   ) {
-    if (tableName && tableName.endsWith('教典')) return;
-    let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
-      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
-    );
+    let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
     bookmarks = deduplicateBookmarks(bookmarks);
 
     const targetFilter = currentFamiliarityFilter || 'all';
@@ -8096,7 +8095,7 @@ function initializeAppUI() {
       );
       const hasAnyAudio = hasWordAudio || hasSentenceAudio;
 
-      if (!isLoanwords && !isGip && hasAnyAudio) {
+      if (isLoanwords || isGip || hasAnyAudio) {
         const playBtn = document.createElement('button');
         playBtn.className = 'playFromThisRow';
         playBtn.dataset.rowId = originalRowId;
@@ -8738,6 +8737,80 @@ function initializeAppUI() {
       }
     };
 
+    const TRANSITION_AUDIO_FILES = [
+      'audio/transition/evening-air.mp3',
+      'audio/transition/ocean-waves.mp3',
+      'audio/transition/forest-birds.mp3',
+      'audio/transition/forest-stream.mp3',
+    ];
+
+    const playTransitionAudio = (next = playNextItem) => {
+      if (!isPlaying || signal.aborted || TRANSITION_AUDIO_FILES.length === 0) {
+        next();
+        return;
+      }
+      let idx;
+      if (TRANSITION_AUDIO_FILES.length === 1) {
+        idx = 0;
+      } else {
+        do {
+          idx = Math.floor(Math.random() * TRANSITION_AUDIO_FILES.length);
+        } while (idx === window.__lastTransitionAudioIndex);
+      }
+      window.__lastTransitionAudioIndex = idx;
+      const transitionAudio = new Audio(TRANSITION_AUDIO_FILES[idx]);
+      transitionAudio.dataset.guardenIgnore = 'true';
+      transitionAudio.dataset.keepNormalSpeed = 'true';
+      currentAudio = transitionAudio;
+      applyPlaybackSpeedAndPitch(transitionAudio);
+
+      let transitionPlayCount = 0;
+      const onTransitionEnded = () => {
+        transitionPlayCount++;
+        if (
+          shouldRepeatWord(
+            transitionPlayCount,
+            getGlobalRepeatCount(),
+            isPlaying,
+            isPaused,
+            sessionId,
+            playbackSessionId,
+            itemIndex,
+            currentAudioIndex,
+          )
+        ) {
+          transitionAudio.currentTime = 0;
+          applyPlaybackSpeedAndPitch(transitionAudio);
+          transitionAudio.play().catch((e) => {
+            console.warn('重播 5 秒過渡音訊失敗，改用計時等待後接續:', e);
+            transitionAudio.removeEventListener('ended', onTransitionEnded);
+            if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+              next();
+            }
+          });
+        } else {
+          transitionAudio.removeEventListener('ended', onTransitionEnded);
+          if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+            next();
+          }
+        }
+      };
+
+      transitionAudio.addEventListener('ended', onTransitionEnded, { signal });
+      transitionAudio.play().catch((e) => {
+        console.warn('播放 5 秒過渡音訊失敗，改用計時等待後接續:', e);
+        transitionAudio.removeEventListener('ended', onTransitionEnded);
+        if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+          const fallbackTimer = setTimeout(() => {
+            if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+              next();
+            }
+          }, 5000);
+          signal.addEventListener('abort', () => clearTimeout(fallbackTimer), { once: true });
+        }
+      });
+    };
+
     if (wordAudio && wordAudio.dataset.skip !== 'true' && isPlaying) {
       scrollTdIntoView(wordAudio);
       currentAudio = wordAudio;
@@ -8818,8 +8891,10 @@ function initializeAppUI() {
         if (noteAudioFailure()) return;
         playSentence();
       });
-    } else {
+    } else if (sentenceAudio && sentenceAudio.dataset.skip !== 'true' && isPlaying) {
       playSentence();
+    } else if (isPlaying) {
+      playTransitionAudio(playNextItem);
     }
   }
 
@@ -10889,9 +10964,7 @@ function initializeAppUI() {
           targetRowIdToGo = '1';
 
           // 【使用者回饋修正】點選重新開始時，先移除原本的「已完成」書籤
-          let bookmarks = (JSON.parse(localStorage.getItem('hakkaBookmarks')) || []).filter(
-      (bm) => !(bm && bm.tableName && bm.tableName.endsWith('教典')),
-    );
+          let bookmarks = JSON.parse(localStorage.getItem('hakkaBookmarks')) || [];
           const oldIndex = bookmarks.findIndex(
             (bm) =>
               bm.tableName === targetTableName &&

@@ -49,7 +49,7 @@
       href="android-chrome-512x512.png"
     />
     <link rel="shortcut icon" href="favicon.ico" />
-    <link rel="stylesheet" href="style.css?v=4.7.78" />
+    <link rel="stylesheet" href="style.css?v=4.7.79" />
     <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet" />
 
     <!-- 先載入外部 SDK -->
@@ -74,7 +74,7 @@
     ></script>
     <script type="text/javascript" src="js/md-dynamic.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/audio-breaker.js?v=1.1.0" defer></script>
-    <script type="text/javascript" src="main.js?v=4.5.129" defer></script>
+    <script type="text/javascript" src="main.js?v=4.5.131" defer></script>
     <script type="text/javascript" src="js/sync-survey.js?v=1.1.1" defer></script>
     <script
       type="text/javascript"
@@ -110,7 +110,7 @@
       src="js/familiarity.js?v=1.0.2"
       defer
     ></script>
-    <script type="text/javascript" src="js/guarden/learn-events.js?v=1.0.0" defer></script>
+    <script type="text/javascript" src="js/guarden/learn-events.js?v=1.0.1" defer></script>
     <script type="text/javascript" src="js/guarden/registry.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/garden/garden-catalog.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/garden/garden-data.js?v=1.4.0" defer></script>
@@ -776,15 +776,17 @@
             </span>
           </p>
           <p class="lw-dialect-row">
-            教典：
-            <span class="dialect 四縣"><span data-varname="教典四"><a href="#">四縣</a></span></span>
-            <span class="dialect 四縣"><span data-varname="教典南"><a href="#">南四縣</a></span></span>
-            <span class="dialect 海陸"><span data-varname="教典海"><a href="#">海陸</a></span></span>
-            <span class="dialect 大埔"><span data-varname="教典大"><a href="#">大埔</a></span></span>
-            <span class="dialect 饒平"><span data-varname="教典平"><a href="#">饒平</a></span></span>
-            <span class="dialect 詔安"><span data-varname="教典安"><a href="#">詔安</a></span></span>
-            <span id="lwDialectRow" style="display: none; margin-left: 1em;">
-              客委會外來語：
+            <span class="gip-dialect-group">
+              教典：
+              <span class="dialect 四縣"><span data-varname="教典四"><a href="#">四縣</a></span></span>
+              <span class="dialect 四縣"><span data-varname="教典南"><a href="#">南四縣</a></span></span>
+              <span class="dialect 海陸"><span data-varname="教典海"><a href="#">海陸</a></span></span>
+              <span class="dialect 大埔"><span data-varname="教典大"><a href="#">大埔</a></span></span>
+              <span class="dialect 饒平"><span data-varname="教典平"><a href="#">饒平</a></span></span>
+              <span class="dialect 詔安"><span data-varname="教典安"><a href="#">詔安</a></span></span>
+            </span>
+            <span id="lwDialectRow" class="lw-dialect-group" style="display: none;">
+              客委會外來語手冊：
               <span class="dialect 四縣"><span data-varname="四外"><a href="#">四縣</a></span></span>
               <span class="dialect 海陸"><span data-varname="海外"><a href="#">海陸</a></span></span>
               <span class="dialect 大埔"><span data-varname="大外"><a href="#">大埔</a></span></span>
@@ -1511,9 +1513,9 @@
           <!-- 客委會外來語（LW）資料開關，預設關閉不顯示 -->
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label for="showLoanwordsToggle">顯示客委會外來語資料</label>
+              <label for="showLoanwordsToggle">顯示客委會外來語手冊資料</label>
               <span class="setting-description"
-                >開啟後，於主控板顯示「客委會外來語」五腔詞庫入口，並將外來語詞庫納入查詞結果</span
+                >開啟後，於主控板顯示「客委會外來語手冊」五腔詞庫入口，並將外來語手冊詞庫納入查詞結果</span
               >
             </div>
             <label class="toggle-switch">

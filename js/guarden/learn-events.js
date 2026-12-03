@@ -54,7 +54,7 @@
   function notifyStatsChanged() { emit({ type: 'stats', day: today() }); }
 
   // ---- 完整播完音檔偵測 ----
-  var AUDIO_IGNORE_RE = /(^|\/)(endOfPlay|empty_category)\.mp3(\?|$)/; // 提示音效毋算
+  var AUDIO_IGNORE_RE = /(^|\/)(endOfPlay|empty_category)\.mp3(\?|$)|(^|\/)audio\/transition\/[^/?]+\.mp3(\?|$)/; // 提示音效與過渡音訊毋算
   // 遊戲視窗開等時，播个音檔毋算（愛答題正有意義，毋係淨按音檔刷擺數）
   function inGame() {
     var gm = document.getElementById('gameModal');
@@ -71,8 +71,11 @@
     var orig = proto.play;
     proto.play = function () {
       var src = this.currentSrc || this.src || '';
-      // 每擺 play 都重判：提示音效、遊戲視窗裡肚个音檔毋算
-      this.__guCountable = !AUDIO_IGNORE_RE.test(src) && !inGame();
+      // 每擺 play 都重判：提示音效、過渡音訊、遊戲視窗裡肚个音檔毋算
+      this.__guCountable =
+        !AUDIO_IGNORE_RE.test(src) &&
+        !(this.dataset && this.dataset.guardenIgnore === 'true') &&
+        !inGame();
       if (!this.__guPending) {
         this.__guPending = true;
         var el = this;

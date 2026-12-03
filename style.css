@@ -7105,3 +7105,15 @@ ruby.ruby-multi-reading .phonetic-note-label {
   .sandhi-sup.sandhi-t3 { color: #A1887F; }
   .sandhi-sup.sandhi-t53 { color: #F48FB1; }
 }
+
+/* 主控面板：教典與客委會外來語手冊，空間不足時整組自前方折行，組內仍可自然換行 */
+.lw-dialect-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35em 1.2em;
+}
+.gip-dialect-group,
+.lw-dialect-group {
+  max-width: 100%;
+}
