@@ -1705,7 +1705,9 @@ function constructWordAudioUrl(lineData, fullSourceName) {
   const isCert = fullSourceName.startsWith('cert') || (!isGip && typeof getDialectInfo === 'function'); // Fallback
 
   if (isGip) {
-    const audioFileName = lineData['詞目音檔名'];
+    // 詞目音檔名有時有兩個檔名，用全形空白隔開（例：`hk0000006615-2-3-1　hk0000006615-2-3-2`）；
+    // 黏做一個網址會載毋著，取第一個（20261203）
+    const audioFileName = String(lineData['詞目音檔名'] || '').trim().split(/[\s\u3000]+/)[0];
     if (audioFileName && audioFileName.trim() !== '') {
       const finalName = audioFileName.endsWith('.mp3')
         ? audioFileName

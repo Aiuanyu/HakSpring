@@ -166,6 +166,8 @@ jobs:
           node tests/guarden_learn_events_test.js
           node tests/guarden_registry_test.js
           node tests/guarden_crafts_test.js
+          node tests/game_progress_key_test.js
+          node tests/daily_fav_key_test.js
           node tests/nation_data_test.js
       - name: Sync preserve garden field tests
         run: |

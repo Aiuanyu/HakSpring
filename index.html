@@ -74,7 +74,7 @@
     ></script>
     <script type="text/javascript" src="js/md-dynamic.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/audio-breaker.js?v=1.1.0" defer></script>
-    <script type="text/javascript" src="main.js?v=4.5.129" defer></script>
+    <script type="text/javascript" src="main.js?v=4.5.130" defer></script>
     <script type="text/javascript" src="js/sync-survey.js?v=1.1.1" defer></script>
     <script
       type="text/javascript"
@@ -86,12 +86,12 @@
     <script type="text/javascript" src="js/supabase-config.js" defer></script>
     <script
       type="text/javascript"
-      src="js/game/game-progress.js?v=4.9.2"
+      src="js/game/game-progress.js?v=4.9.4"
       defer
     ></script>
     <script
       type="text/javascript"
-      src="js/game/game-data.js?v=4.3.6"
+      src="js/game/game-data.js?v=4.3.8"
       defer
     ></script>
     <script
@@ -99,9 +99,11 @@
       src="js/game/phonology-rules.js?v=4.3.2"
       defer
     ></script>
+    <!-- 教典詞音檔實測缺漏名單（scripts/check_gip_audio_curl.py 產生），question-gen.js 个 gameWordAudioUrl 用 -->
+    <script type="text/javascript" src="js/game/gip-audio-missing.js?v=2026120302" defer></script>
     <script
       type="text/javascript"
-      src="js/game/question-gen.js?v=4.9.1"
+      src="js/game/question-gen.js?v=4.9.4"
       defer
     ></script>
     <script type="text/javascript" src="js/game/srs.js?v=4.8.1" defer></script>
@@ -117,21 +119,21 @@
     <script type="text/javascript" src="js/guarden/crafts.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/garden/garden-3d.js?v=1.8.0" defer></script>
     <script type="text/javascript" src="js/garden/garden-sound.js?v=1.2.0" defer></script>
-    <script type="text/javascript" src="js/garden/garden.js?v=1.15.0" defer></script>
+    <script type="text/javascript" src="js/garden/garden.js?v=1.15.1" defer></script>
     <script type="text/javascript" src="js/guarden/shell.js?v=1.0.1" defer></script>
     <script
       type="text/javascript"
-      src="js/game/game-ui.js?v=4.10.22"
+      src="js/game/game-ui.js?v=4.10.28"
       defer
     ></script>
     <script
       type="text/javascript"
-      src="js/cloud-sync.js?v=4.8.3"
+      src="js/cloud-sync.js?v=4.8.4"
       defer
     ></script>
     <script
       type="text/javascript"
-      src="js/daily/daily.js?v=2.1.30"
+      src="js/daily/daily.js?v=2.1.31"
       defer
     ></script>
 
@@ -1042,6 +1044,7 @@
                       <option value="大">大埔</option>
                       <option value="平">饒平</option>
                       <option value="安">詔安</option>
+                      <option value="南">南四縣</option>
                     </select>
                     <select id="gameSelectLevel" class="form-select">
                       <option value="" selected disabled>擇級別</option>
@@ -1050,6 +1053,7 @@
                       <option value="中">中級</option>
                       <option value="中高">中高級</option>
                       <option value="高">高級</option>
+                      <option value="教典">教典</option>
                     </select>
                   </div>
                   <button id="gameConfirmLevelBtn" class="game-btn">

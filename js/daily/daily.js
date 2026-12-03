@@ -41,6 +41,14 @@ const DailyWord = (function () {
             parsed.items = migratedItems;
           }
 
+          // 教典收藏 id 舊格式（g教典四gip-…、g四gip-…）轉做 g四10927 這款（normalizeDailyFavKey 在 cloud-sync.js）
+          if (typeof normalizeDailyFavMap === 'function') {
+            const before = JSON.stringify([parsed.items, parsed.tomb || {}]);
+            parsed.items = normalizeDailyFavMap(parsed.items);
+            parsed.tomb = normalizeDailyFavMap(parsed.tomb);
+            if (JSON.stringify([parsed.items, parsed.tomb]) !== before) this.saveFavs(parsed);
+          }
+
           // Deduplicate items by (type + word / cert id) to clean up legacy duplicates
           const rawItems = parsed.items || {};
           const dedupedItems = {};
@@ -654,7 +662,8 @@ const DailyWord = (function () {
 
     // Favorites ID calculation
     const sourcePrefix = isGip ? 'g' : 'c';
-    const rowId = row['編號'] || row['序號'];
+    // 教典：g＋腔字＋流水號（省 gip-），例 g四10927:淚淒淒
+    const rowId = String(row['編號'] || row['序號'] || '').replace(isGip ? /^gip-/ : /^$/, '');
     const dataVarName = isGip ? dialect : dialect + level;
     const computedFavId = `${sourcePrefix}${dataVarName}${rowId}:${rawWord}`;
     const existingFavKey = DailyFavManager.findExistingKey(computedFavId);
