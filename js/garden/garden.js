@@ -1257,7 +1257,8 @@
       use3d = mode3d();
       if (!use3d) v3 = null;
       if (newerFlag) {
-        el.innerHTML = '<div class="hg-card"><h6>🌱 ' + esc(gardenTitle()) + '</h6><div class="hg-note">庭院資料來自比這個網頁更新个版本，為著毋弄壞你个進度，這個版本先毋讀、毋改、毋同步。請重新整理網頁（抑係等網站更新）再試。</div></div>';
+        el.innerHTML = '<div class="hg-card"><h6>🌱 ' + esc(gardenTitle()) + '</h6><div class="hg-note">庭院資料來自比這個網頁更新个版本，為著毋弄壞你个進度，這個版本先毋讀、毋改、毋同步。按下面个鈕更新網頁，進度會原樣留等。</div>' +
+          '<div class="hg-row"><button class="hg-btn" data-hg="reload-new">更新網頁</button><small>更新後還係開毋著，就等一站仔再試。</small></div></div>';
         return;
       }
       if (pending) {
@@ -1310,6 +1311,21 @@
       if (!b || b.disabled) return;
       if (b.getAttribute('data-hg') === 'consent-yes') {
         loadLedger(true); rebuild(); msg = '升級好矣'; draw(false);
+        return;
+      }
+      if (b.getAttribute('data-hg') === 'reload-new') {
+        // 舊網頁讀毋懂新帳本：先請 service worker 更新，再用帶時間參數个網址重載，避開舊 HTML 快取（帳本毋碰）
+        var go = function () {
+          try { var u = new URL(location.href); u.searchParams.set('_r', String(Date.now())); location.replace(u.toString()); }
+          catch (e) { location.reload(); }
+        };
+        b.disabled = true; b.textContent = '更新中…';
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+            navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).then(go, go);
+            setTimeout(go, 2500);
+          } else go();
+        } catch (e) { go(); }
         return;
       }
       if (b.getAttribute('data-hg') === 'toast-ok') { toastList = null; draw(false); return; }
