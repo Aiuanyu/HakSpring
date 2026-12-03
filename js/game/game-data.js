@@ -16,7 +16,27 @@ const QUESTION_MODE_DEFAULT = 'm';
  */
 function generateProgressKey(source, dataVarName, id, mode = QUESTION_MODE_DEFAULT) {
   const s = source === 'gip' ? 'g' : 'c';
+  if (s === 'g') {
+    // 教典：腔段淨用腔字（四南海大平安），編號省掉 `gip-`，例：`教典海` + `gip-12345` → `g海12345|m`
+    // （照 AGENTS.md〈學習進度（SRS）資料規範〉；20261203 改正，之前遊戲誤產 `c教典四gip-45|m`）
+    const v = String(dataVarName || '').replace(/^教典/, '');
+    const n = String(id || '').replace(/^gip-/, '');
+    return `g${v}${n}|${mode}`;
+  }
   return `${s}${dataVarName}${id}|${mode}`;
+}
+
+/**
+ * 進度鍵名 → 遊戲腔級代號（dataVarName）。
+ * c＝認證：`c四基1-1|m` → `四基`；g＝教典：`g海12345|m` → `教典海`。
+ * 舊誤產个 `c教典四gip-45|m` 也認得（→ `教典四`）。
+ */
+function varNameFromProgressKey(key) {
+  const m = /^([cg])([^0-9|]+)/.exec(String(key || ''));
+  if (!m) return '';
+  let v = m[2];
+  if (m[1] === 'c' && /^教典.gip-$/.test(v)) v = v.slice(0, 3); // 舊誤產格式
+  return (m[1] === 'g' && !v.startsWith('教典')) ? '教典' + v : v;
 }
 
 /**
@@ -59,6 +79,19 @@ function normalizeGameData(item, dialect, level, source) {
 }
 
 /**
+ * 遊戲腔級代號 → 腔名（20261203）。
+ * 認證：`四基` → getDialectInfo 个腔名；教典：`教典海` → 海陸（教典有南四縣）。
+ * getDialectInfo 毋識教典（會回空腔名），所以遊戲裡肚愛問腔名一律經過這隻。
+ */
+const GIP_GAME_DIALECT_NAMES = { 四: '四縣', 南: '南四縣', 海: '海陸', 大: '大埔', 平: '饒平', 安: '詔安' };
+function gameDialectNameOf(dataVarName) {
+  const v = String(dataVarName || '');
+  if (v.startsWith('教典')) return GIP_GAME_DIALECT_NAMES[v.charAt(2)] || '四縣';
+  const info = (typeof getDialectInfo === 'function') ? getDialectInfo(v.substring(0, 1), v.substring(1)) : null;
+  return (info && info.腔名) || '四縣';
+}
+
+/**
  * Fetch all words for a given dialect and level from cache
  * @param {string} dialect - e.g., "四縣"
  * @param {string} dataVarName - e.g., "四基"
@@ -85,8 +118,8 @@ function getWordsForDialectAndLevel(dialect, dataVarName) {
           : due;
         // 收集：今日到期/逾期詞，以及未來待復習（interval <= 30 保護熟詞）的詞所屬腔級
         if (effectiveDue != null && (effectiveDue <= todayEpochDay || (effectiveDue > todayEpochDay && interval <= 30))) {
-          const match = key.match(/^[cg]([^0-9]+)/);
-          if (match) varNames.add(match[1]);
+          const vn = varNameFromProgressKey(key);
+          if (vn) varNames.add(vn);
         }
       }
     } finally {
@@ -97,8 +130,7 @@ function getWordsForDialectAndLevel(dialect, dataVarName) {
     
     let allWords = [];
     for (const varName of varNames) {
-      const dCode = varName.substring(0, 1);
-      const dName = (typeof getDialectInfo === 'function' && getDialectInfo(dCode, varName.substring(1))) ? getDialectInfo(dCode, varName.substring(1)).腔名 : '四縣';
+      const dName = gameDialectNameOf(varName);
       allWords = allWords.concat(getWordsForDialectAndLevel(dName, varName));
     }
     if (allWords.length === 0) {
@@ -124,7 +156,7 @@ function getWordsForDialectAndLevel(dialect, dataVarName) {
     .filter(isValidGameWord)
     .map(item => {
       const newItem = { ...item, dataVarName: dataVarName };
-      return normalizeGameData(newItem, dialect, fullLevelName, 'cert');
+      return normalizeGameData(newItem, dialect, fullLevelName, dataVarName.startsWith('教典') ? 'gip' : 'cert');
     });
 }
 
@@ -132,6 +164,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     QUESTION_MODE_DEFAULT,
     generateProgressKey,
+    varNameFromProgressKey,
     isValidGameWord,
     normalizeGameData,
     getWordsForDialectAndLevel

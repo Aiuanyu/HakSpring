@@ -1139,6 +1139,34 @@ const ACCENT_INFO = {
   安: { 檔腔: 'zh', 腔名: '詔安' },
 };
 
+// ---- 學習事件層（js/guarden/learn-events.js）个音檔腔別標記 ----
+// 播放端愛在 audio 元素標上腔別，學習事件層讀它記名產碎片（認證音檔个腔別由網址判斷，免標；教典音檔網址看毋出腔，愛標）：
+//   data-dialect＝教典詞所屬个腔檔（ACCENT_INFO 个檔腔；南四縣教典＝na）
+//   data-dialect-extra＝四縣認證詞个詞目含【】（有南四縣詞／音）時加 na
+// 回傳 { dialect?, dialectExtra? }；腔毋識抑無音檔腔別就回空物件（判斷毋出腔：不標，水滴照舊、毋給名產）。
+function getWordAudioDialectAttrs(line, 腔, isGip) {
+  const attrs = {};
+  const code = (ACCENT_INFO[腔] || {}).檔腔 || '';
+  if (!code) return attrs;
+  if (isGip) attrs.dialect = code;
+  else if (code === 'si' && line && typeof line.客家語 === 'string' && line.客家語.indexOf('【') >= 0) attrs.dialectExtra = 'na';
+  return attrs;
+}
+// 由「腔名＋級名」來源字串（例：'南四縣教典'、'四縣基礎級'）反查 ACCENT_INFO 个腔鍵（取最長腔名，免四縣誤配南四縣）；查無回傳 ''
+function getAccentKeyBySource(source) {
+  let best = '', bestLen = 0;
+  Object.keys(ACCENT_INFO).forEach((k) => {
+    const name = ACCENT_INFO[k].腔名;
+    if (source && String(source).startsWith(name) && name.length > bestLen) { best = k; bestLen = name.length; }
+  });
+  return best;
+}
+function applyAudioDialectAttrs(el, attrs) {
+  if (!el || !attrs) return;
+  if (attrs.dialect) el.dataset.dialect = attrs.dialect;
+  if (attrs.dialectExtra) el.dataset.dialectExtra = attrs.dialectExtra;
+}
+
 const LEVEL_INFO = {
   基: { 目錄級: '5', 目錄另級: '1', 檔級: '', 級名: '基礎級' },
   初: { 目錄級: '1', 檔級: '', 級名: '初級' },
@@ -1677,7 +1705,9 @@ function constructWordAudioUrl(lineData, fullSourceName) {
   const isCert = fullSourceName.startsWith('cert') || (!isGip && typeof getDialectInfo === 'function'); // Fallback
 
   if (isGip) {
-    const audioFileName = lineData['詞目音檔名'];
+    // 詞目音檔名有時有兩個檔名，用全形空白隔開（例：`hk0000006615-2-3-1　hk0000006615-2-3-2`）；
+    // 黏做一個網址會載毋著，取第一個（20261203）
+    const audioFileName = String(lineData['詞目音檔名'] || '').trim().split(/[\s\u3000]+/)[0];
     if (audioFileName && audioFileName.trim() !== '') {
       const finalName = audioFileName.endsWith('.mp3')
         ? audioFileName
@@ -2960,8 +2990,13 @@ function showPronunciationPopup(
               )
             : null;
           if (audioUrl) audioUrl = applyAudioProxy(audioUrl);
+          // 學習事件層：教典詞个腔別由 reading.source（例 '南四縣教典'）反查；四縣認證詞詞目含【】加 na
+          const popupAudioAttrs = reading.audioDetails
+            ? getWordAudioDialectAttrs(reading.audioDetails.lineData, getAccentKeyBySource(reading.source), /教典$/.test(reading.source || ''))
+            : {};
+          const popupDialectAttrHTML = (popupAudioAttrs.dialect ? ` data-dialect="${popupAudioAttrs.dialect}"` : '') + (popupAudioAttrs.dialectExtra ? ` data-dialect-extra="${popupAudioAttrs.dialectExtra}"` : '');
           let audioElementHTML = audioUrl
-            ? `<button class="popup-audio-play-btn" data-audio-src="${audioUrl}" title="${audioTitle}" style="background:none; border:none; color:inherit; font-size:1.1em; padding:0 5px; margin-left:8px; vertical-align:middle; cursor:pointer;"><i class="fas fa-volume-up"></i></button>`
+            ? `<button class="popup-audio-play-btn" data-audio-src="${audioUrl}"${popupDialectAttrHTML} title="${audioTitle}" style="background:none; border:none; color:inherit; font-size:1.1em; padding:0 5px; margin-left:8px; vertical-align:middle; cursor:pointer;"><i class="fas fa-volume-up"></i></button>`
             : '';
           let substituteButtonHTML =
             typeof callbackOnSelect === 'function'
@@ -3009,6 +3044,8 @@ function showPronunciationPopup(
                 }
 
                 const audio = new Audio(audioSrc);
+                if (playButton.dataset.dialect) audio.dataset.dialect = playButton.dataset.dialect;
+                if (playButton.dataset.dialectExtra) audio.dataset.dialectExtra = playButton.dataset.dialectExtra;
                 window.currentPopupAudio = audio;
 
                 const icon = playButton.querySelector('i');
@@ -5874,6 +5911,7 @@ function initializeAppUI() {
         audio.controls = true;
         audio.preload = 'none';
         audio.src = audioSrc;
+        applyAudioDialectAttrs(audio, getWordAudioDialectAttrs(line, 腔, isGip)); // 學習事件層：腔別標記
         td2.appendChild(audio);
         td2.appendChild(document.createElement('br'));
         wordAudioElem = audio;
@@ -6825,6 +6863,9 @@ function initializeAppUI() {
             audio.controls = true;
             audio.preload = 'none';
             audio.src = wordAudioSrc;
+            if (/^cert/.test(fullSourceName)) { // 學習事件層：四縣認證詞詞目含【】加 na（教典 fullSourceName 無腔別，不標）
+              applyAudioDialectAttrs(audio, getWordAudioDialectAttrs(lineData, fullSourceName.replace(/^cert/, '').charAt(0), false));
+            }
             
             const meaningSpan = tdWord.querySelector('.mandarin-meaning');
             if (meaningSpan) {
@@ -8185,6 +8226,7 @@ function initializeAppUI() {
             : `https://elearning.hakka.gov.tw/hakka/files/cert/vocabulary/${mediaYr}/${詞目錄}-${no[0]}-${mediaNo}.mp3`,
         );
         audio1.src = wordAudioSrc;
+        applyAudioDialectAttrs(audio1, getWordAudioDialectAttrs(line, dialectInfo.腔, isGipData)); // 學習事件層：腔別標記
 
         // --- Auto Bookmark Mode: Add play event listener with proper cleanup ---
         const wordPlayHandler = () => {
@@ -11349,6 +11391,7 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     audio1.controls = true;
     audio1.preload = 'none';
     audio1.src = wordAudioSrc;
+    applyAudioDialectAttrs(audio1, getWordAudioDialectAttrs(line, dialectInfo.腔, isGip)); // 學習事件層：腔別標記
     td2.appendChild(audio1);
     td2.appendChild(document.createElement('br'));
     wordAudioElem = audio1;

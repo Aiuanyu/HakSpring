@@ -5,6 +5,7 @@
 // 玩法接口 game：
 //   id               同步欄位名（也係分頁鍵），例：'garden'、'nation'
 //   label            分頁標題
+//   hidden           （選配）true＝隱藏玩法：淨參與同步（匯出、合併），外殼毋出分頁、毋掛按鈕（例：共用合成紀錄 guarden）
 //   mount(el)        畫到 el（可重複呼叫＝重畫）
 //   unmount()        離開這個分頁：停動畫、放掉監聽
 //   exportForSync()  回傳要放入同步資料包个物件；回 null＝這擺毋推（模組較舊、資料來自較新版本…）

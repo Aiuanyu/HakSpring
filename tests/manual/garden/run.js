@@ -3,7 +3,7 @@
 // 係 headless 模擬事件測毋出來个互動問題（指標捕捉、拖曳卡住、觸控捲動…）个保險。用法見 README.md。
 //
 //   node tests/manual/garden/run.js <情境> [--scheme light|dark] [--hour 0-23] [--out 目錄]
-//   情境：select | focus | gestures | pour | mobile | shell | audio | species | harvest | toast | rotate | label（截圖） | shots | g1a（截圖：淺色、暗色、窄螢幕，供人眼看） | all
+//   情境：select | focus | gestures | pour | mobile | shell | audio | species | harvest | toast | rotate | label（截圖） | big | craft | place | glow | shots | g1a／g1b2（截圖，供人眼看） | all
 //
 // 需要 Node 22（內建 WebSocket、fetch）。Chrome 路徑可用環境變數 CHROME 指定。
 const { spawn } = require('child_process');
@@ -383,6 +383,235 @@ const SCENARIOS = {
     R.expect(true, '截圖已存到 ' + outDir);
   },
 
+  // G1b-2：大粒（樹上多一顆大果實、收成提示列全部物品、切開動畫、獎品入帳、減少動態直接顯示結果）
+  async big(c, R) {
+    await c.open('?preset=g1b');
+    let s = await c.state();
+    const ps = s.plots.find((p) => p.id === 'ps');
+    R.expect(ps.big === true && s.bigs.length >= 1, `柿樹這一輪是大粒（big），油桐有未切開个大粒（${s.bigs.length} 粒）`);
+    R.expect(await c.ev(`hakfaGarden.__treeSvg(5,false,'persimmon',true).length > hakfaGarden.__treeSvg(5,false,'persimmon',false).length + 200`), '樹貼圖：big 多畫一顆大果實摎光暈');
+    R.expect(await c.ev('!!document.querySelector(".hg-bigbar [data-hg=cutbig]")'), '提示列有「切開看覓」');
+    const n0 = s.bigs.length;
+    await c.center('[data-hg=harvest]').then((hb) => c.click(hb.x, hb.y, 380));
+    const msg = await c.ev('document.querySelector(".hg-msg").textContent');
+    R.expect(/收著 柿仔 1、柴 1/.test(msg) && msg.indexOf('結著大粒') >= 0, '收成提示列出全部物品，加「🎁 結著大粒！」：' + msg);
+    R.expect(await c.ev('document.querySelectorAll(".hg-fly").length') === 2, '飛出个圖示一個接一個（兩樣）');
+    s = await c.state();
+    R.expect(s.bigs.length === n0 + 1, '這一輪个大粒進「未切開」清單（' + s.bigs.length + '）');
+    const before = JSON.parse(await c.ev('JSON.stringify(hakfaGardenData.derive(hakfaGarden.getLedger(), guardenCrafts.get()).prizes.length)'));
+    const cb = await c.center('.hg-bigbar [data-hg=cutbig]'); await c.click(cb.x, cb.y, 260);
+    R.expect(await c.ev('document.querySelectorAll(".hg-cut .hg-half").length') === 2 && await c.ev('!!document.querySelector(".hg-cut .hg-prize")'), '切開動畫：中央浮出大果實、兩半、獎品圖示');
+    R.data.cutMid = await c.shot('big-cut-mid');
+    await sleep(900);
+    const txt = await c.ev('(document.querySelector(".hg-cut-text")||{}).textContent||""');
+    R.expect(/^開著：/.test(txt), '顯示結果：' + txt);
+    const after = JSON.parse(await c.ev('JSON.stringify(hakfaGardenData.derive(hakfaGarden.getLedger(), guardenCrafts.get()).prizes.length)'));
+    R.expect(after === before + 1 && (await c.state()).bigs.length === n0, '獎品入帳（prizes ' + before + '→' + after + '），未切開清單少一粒');
+    const L = JSON.parse(await c.ev('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(Object.keys(L.cut).length >= 1, '帳本記下 cut');
+    // 倉庫頁也列出未切開个大粒，按鈕可切
+    const tb = await c.center('[data-hg=tab][data-t=dex]'); await c.click(tb.x, tb.y, 300);
+    const rows = await c.ev('document.querySelectorAll(".hg-bigrow").length');
+    R.expect(rows === (await c.state()).bigs.length && rows >= 1, '倉庫頁列出未切開个大粒（' + rows + '）');
+    await c.ev('document.querySelector(".hg-bigrow [data-hg=cutbig]").click()'); await sleep(300);
+    R.expect(await c.ev('document.querySelectorAll(".hg-bigrow").length') === rows - 1, '倉庫頁按鈕切開一粒');
+    // 減少動態：直接顯示結果
+    await c.open('?preset=g1b');
+    await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await c.ev('document.querySelector(".hg-bigbar [data-hg=cutbig]").click()'); await sleep(200);
+    const rm = JSON.parse(await c.ev('JSON.stringify((function(){var h=document.querySelector(".hg-half"),p=document.querySelector(".hg-prize"),t=document.querySelector(".hg-cut-text");return {half:getComputedStyle(h).display,pos:getComputedStyle(p).position,anim:getComputedStyle(p).animationName,text:t&&t.textContent}})())'));
+    R.expect(rm.half === 'none' && rm.pos === 'static' && rm.anim === 'none' && /^開著：/.test(rm.text), '減少動態：不播裂開，直接顯示結果 ' + JSON.stringify(rm));
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // G1b-2：加工合成（材料不足停用、合成成功、加工等待用假時鐘跳過、月份限定）
+  async craft(c, R) {
+    await c.open('?preset=g1b');
+    const tb = await c.center('[data-hg=tab][data-t=dex]'); await c.click(tb.x, tb.y, 300);
+    const q = (e) => c.ev(e);
+    const btn = (r) => `document.querySelector('[data-hg=craft][data-r=${r}]')`;
+    R.expect(await q(`${btn('oil_lamp')}.disabled && document.querySelector('.hg-rec[data-r=oil_lamp] .hg-why').textContent.indexOf('材料毋夠') >= 0`), '油燈：缺桐油，按鈕停用並說明原因');
+    R.expect(await q(`${btn('luan_lights')}.disabled`) && await q(`${btn('xmas_lights')}.disabled`), '欒樹燈串、聖誕彩燈：材料不足也停用');
+    R.expect(await q(`!${btn('tung_oil')}.disabled && !${btn('hoshigaki')}.disabled && !${btn('charcoal')}.disabled`), '桐油、柿餅、相思炭：材料夠，按鈕可按');
+    R.expect(await q(`document.querySelector('.hg-rec[data-r=tung_oil] .hg-mat.ok') !== null && document.querySelector('.hg-rec[data-r=oil_lamp] .hg-mat.no') !== null`), '材料「有／要」：夠个標綠、毋夠个標灰');
+    await q(`${btn('tung_oil')}.scrollIntoView({block:'center'})`); await sleep(150);
+    const b1 = await c.center('[data-hg=craft][data-r=tung_oil]'); await c.click(b1.x, b1.y, 300);
+    let s = await c.state();
+    R.expect(s.warehouse.tung_oil === 1 && s.warehouse.tung_seed === 1, '合成桐油：倉庫桐油 ×1、桐子 4→1');
+    R.expect((await q('document.querySelector(".hg-msg").textContent')).indexOf('做好桐油 1 個') === 0, '提示：做好桐油 1 個');
+    R.expect(await q(`!${btn('oil_lamp')}.disabled`), '有桐油後，油燈按鈕可按');
+    await q(`${btn('oil_lamp')}.click()`); await sleep(200);
+    s = await c.state();
+    R.expect(s.warehouse.oil_lamp === 1 && (await q('document.querySelector(".hg-msg").textContent')).indexOf('做好油燈 1 個') === 0, '合成油燈：倉庫油燈 ×1，提示「做好油燈 1 個」');
+    R.expect(JSON.parse(await q('JSON.stringify(Object.values(guardenCrafts.get().crafts).map(function(c){return c.r}))')).join() === 'tung_oil,oil_lamp', '合成紀錄進共用 guardenCrafts');
+    // 加工：柿餅要等 1 日
+    await q(`${btn('hoshigaki')}.click()`); await sleep(200);
+    R.expect((await q('document.querySelector(".hg-msg").textContent')).indexOf('柿餅開始曬，明仔日好') === 0, '提示：柿餅開始曬，明仔日好');
+    s = await c.state();
+    R.expect(!s.warehouse.hoshigaki && s.pending.length === 1, '柿餅還無進物品，列在「加工中」');
+    R.expect(/柿餅 還要 \d+ 小時/.test(await q('document.querySelector(".hg-dex").textContent')), '加工中顯示「柿餅 還要 N 小時」');
+    // 假時鐘：過 6 小時、再過 1 日
+    await q('(function(){var o=Date.now;window.__real=o;window.__off=6*3600e3;Date.now=function(){return o()+window.__off}})()');
+    await q('document.querySelector("[data-hg=tab][data-t=ops]").click()'); await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(200);
+    const left1 = await q('(document.querySelector(".hg-dex").textContent.match(/柿餅 還要 (\\d+) 小時/)||[])[1]');
+    R.expect(Number(left1) >= 17 && Number(left1) <= 18, '過 6 小時：還要 ' + left1 + ' 小時');
+    await q('window.__off=26*3600e3');
+    await q('document.querySelector("[data-hg=tab][data-t=ops]").click()'); await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(200);
+    s = await c.state();
+    R.expect(s.warehouse.hoshigaki === 1 && s.pending.length === 0 && !/還要/.test(await q('document.querySelector(".hg-dex").textContent')), '期滿後柿餅自動進物品，加工中消失');
+    // 月份限定：聖誕彩燈只限 12 月，即使材料夠也看月份（固定假月份：把 Date.now 推到 7 月）
+    await q('window.__off=new Date(2027,6,10).getTime()-window.__real()');
+    await q('document.querySelector("[data-hg=tab][data-t=ops]").click()'); await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(200);
+    R.expect(await q(`/限 12 月才做得/.test(document.querySelector('.hg-rec[data-r=xmas_lights] .hg-why').textContent)`), '聖誕彩燈：非 12 月說明「限 12 月才做得」');
+    // 外殼（浮動面板）：合成後外殼會重畫面板，仍停在倉庫分頁、提示照顯示
+    await c.open('?preset=g1b&dock=1', { mobile: true });
+    await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(150);
+    await q('document.querySelector("[data-hg=craft][data-r=tung_oil]").click()'); await sleep(300);
+    R.expect(await q('!!document.querySelector(".hg-dex") && document.querySelector(".hg-msg").textContent.indexOf("做好桐油 1 個") >= 0'), '外殼重畫面板後，仍在倉庫分頁、提示「做好桐油 1 個」');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // G1b-2：放置（3D、2D 各放一次、點選收回、離樹太近）
+  async place(c, R) {
+    await c.open('?preset=g1b');
+    const q = (e) => c.ev(e);
+    await q(`hakfaGarden.craft('tung_oil'); hakfaGarden.craft('oil_lamp'); hakfaGarden.craft('camphor_stool')`);
+    R.expect((await c.state()).warehouse.oil_lamp === 1, '備好 1 個油燈');
+    const toDex = async () => { await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(150); };
+    await toDex();
+    const decoN = async () => (await c.state()).decos.length;
+    // ---- 3D ----
+    let cv = await c.center('canvas.hg-ov'); R.expect(!!cv, '類 3D 畫布');
+    await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(150);
+    R.expect(await q('!!document.querySelector(".hg-yard.hg-placing")') && /點地面放下油燈（再按一次取消）/.test(await q('document.querySelector(".hg-msg").textContent')), '3D：進入放置模式，提示「點地面放下油燈（再按一次取消）」');
+    await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(100);
+    R.expect(await q('!document.querySelector(".hg-yard.hg-placing")'), '再按一次取消');
+    // 找一個離樹太近的地面點（groundAt 在樹中心 1/4 範圍內）：應該被擋
+    await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(100);
+    const nearSpot = JSON.parse(await q(`(function(){var v=hakfaGarden.__view(),s=hakfaGarden.getState(),r=document.querySelector('canvas.hg-ov').getBoundingClientRect(),tc=hakfaGardenData.TOO_CLOSE;
+      for(var y=r.top+20;y<r.bottom-20;y+=5)for(var x=r.left+20;x<r.right-20;x+=5){var g=v.groundAt(x,y);if(!g||g.water)continue;
+        for(var i=0;i<s.plots.length;i++){var p=s.plots[i],ex=(p.x-g.px)/(tc.dx/2),ey=(p.y-g.py)/(tc.dy/2);if(ex*ex+ey*ey<0.5)return JSON.stringify({x:x,y:y})}}return 'null'})()`));
+    R.expect(!!nearSpot, '找到離樹太近个地面點');
+    if (nearSpot) { await c.click(nearSpot.x, nearSpot.y, 250); R.expect(/忒近/.test(await q('document.querySelector(".hg-msg").textContent')) && await decoN() === 0, '離樹太近：提示「忒近」，毋放'); }
+    const okSpot = JSON.parse(await q(`(function(){var v=hakfaGarden.__view(),s=hakfaGarden.getState(),r=document.querySelector('canvas.hg-ov').getBoundingClientRect(),tc=hakfaGardenData.TOO_CLOSE;
+      for(var y=r.bottom-60;y>r.top+60;y-=6)for(var x=r.left+60;x<r.right-340;x+=6){var g=v.groundAt(x,y);if(!g||g.water||g.px<400||g.px>9600||g.py<400||g.py>9600)continue;var ok=true;
+        for(var i=0;i<s.plots.length;i++){var p=s.plots[i],ex=(p.x-g.px)/(tc.dx/2),ey=(p.y-g.py)/(tc.dy/2);if(ex*ex+ey*ey<2.2){ok=false;break}}
+        if(ok)return JSON.stringify({x:x,y:y})}return 'null'})()`));
+    R.expect(!!okSpot, '找到可以放个地面點');
+    if (!(await q('!!document.querySelector(".hg-yard.hg-placing")'))) { await toDex(); await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(100); }
+    await c.click(okSpot.x, okSpot.y, 400);
+    R.expect(await decoN() === 1 && (await c.state()).warehouse.oil_lamp === undefined, '3D 放下油燈：decos=1、倉庫油燈用掉');
+    let L = JSON.parse(await q('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(Object.keys(L.deco).length === 1 && Object.values(L.deco)[0].k === 'oil_lamp' && Object.values(L.deco)[0].off === 0, '帳本 deco 記一筆（off=0）');
+    const dscr = JSON.parse(await q(`JSON.stringify(hakfaGarden.__view().screenOfDeco(hakfaGarden.getState().decos[0]))`));
+    await c.click(dscr.x, dscr.y, 300);
+    R.expect(await q('!!document.querySelector(".hg-decobar [data-hg=unplace]")'), '點已放个油燈：選取，出現「收回」');
+    await q('document.querySelector("[data-hg=unplace]").click()'); await sleep(200);
+    L = JSON.parse(await q('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(await decoN() === 0 && Object.values(L.deco)[0].off > 0 && (await c.state()).warehouse.oil_lamp === 1, '收回：decos=0、off 記時間、油燈回倉庫');
+    // ---- 2D ----
+    const tg = await c.center('[data-hg=mode-toggle]'); await c.click(tg.x, tg.y, 500);
+    R.expect(await q('!!document.querySelector("svg.hg-svg")'), '切到簡易平面');
+    await toDex();
+    await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(150);
+    await q('window.scrollTo(0,0)'); await sleep(100);
+    const sv = await c.center('svg.hg-svg'); let placed2 = false;
+    for (const [fx, fy] of [[0.5, 0.9], [0.35, 0.85], [0.7, 0.88], [0.2, 0.9], [0.6, 0.8], [0.85, 0.9]]) {
+      if (!(await q('!!document.querySelector(".hg-yard.hg-placing")'))) { await toDex(); await q('document.querySelector("[data-hg=putitem][data-k=oil_lamp]").click()'); await sleep(100); await q('window.scrollTo(0,0)'); }
+      await c.click(sv.l + sv.w * fx, sv.t + sv.h * fy, 300);
+      if (await decoN() === 1) { placed2 = true; break; }
+    }
+    R.expect(placed2, '2D 放下油燈');
+    const dc = JSON.parse(await q(`(function(){var e=document.querySelector('[data-deco]'),b=e.getBoundingClientRect();return JSON.stringify({x:b.left+b.width/2,y:b.top+b.height/2})})()`));
+    await c.click(dc.x, dc.y, 300);
+    R.expect(await q('!!document.querySelector(".hg-decobar [data-hg=unplace]")'), '2D 點已放个油燈：出現「收回」');
+    await q('document.querySelector("[data-hg=unplace]").click()'); await sleep(200);
+    L = JSON.parse(await q('JSON.stringify(hakfaGarden.getLedger())'));
+    R.expect(await decoN() === 0 && Object.values(L.deco).every((d) => d.off > 0), '2D 收回成功，兩筆都已收回（只增不刪）');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // G1b-2：夜間發光（假時鐘 21:00；3D 比對有無油燈个像素，2D 看發光圓）
+  async glow(c, R) {
+    const q = (e) => c.ev(e);
+    const lum = (hr) => q(`(function(){window.__hakfaGardenNow=new Date(2026,10,28,${hr},0).getTime();var v=hakfaGarden.__view();v.renderSync(false);var d=hakfaGarden.getState().decos[1];
+      var s=v.screenOfDeco(d),cv=document.querySelector('canvas.hg-base'),r=cv.getBoundingClientRect(),k=cv.width/r.width,x0=Math.round((s.x-r.left)*k)-20,y0=Math.round((s.y-r.top)*k)-60,ctx=cv.getContext('2d'),im=ctx.getImageData(x0,y0,40,60).data,t=0,n=0;
+      for(var i=0;i<im.length;i+=4){t+=im[i]+im[i+1]+im[i+2];n++}return Math.round(t/n)})()`);
+    await c.open('?preset=g1b&decos=1', { scheme: 'light' });
+    await q(`(function(){var v=hakfaGarden.__view();Object.assign(v.cam,{yaw:0.2,pitch:0.42,dist:520,tx:-30,ty:-230});v.renderSync(false)})()`); await sleep(500);
+    const day = await lum(12), gold = await lum(17), night = await lum(21);
+    R.data.lum = { day, gold, night };
+    // 拿掉油燈（d1_2）比較：同一位置、同一時間，有燈比無燈亮
+    const withLamp = await lum(21);
+    await q(`hakfaGarden.unplaceItem('d1_2')`); await sleep(100);
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,21,0).getTime();hakfaGarden.__view().renderSync(false)`); await sleep(200);
+    const dec = JSON.parse(await q(`JSON.stringify(hakfaGarden.getState().decos.map(function(d){return d.id}))`));
+    R.expect(dec.indexOf('d1_2') < 0, '油燈 d1_2 已收回（比對用）');
+    // 收回後 decos[1] 變成別個；改用原位置的亮度：直接重畫原本座標
+    const without = await q(`(function(){var v=hakfaGarden.__view();v.renderSync(false);var d={k:'oil_lamp',x:4300,y:7800},s=v.screenOfDeco(d),cv=document.querySelector('canvas.hg-base'),r=cv.getBoundingClientRect(),k=cv.width/r.width,x0=Math.round((s.x-r.left)*k)-20,y0=Math.round((s.y-r.top)*k)-60,im=cv.getContext('2d').getImageData(x0,y0,40,60).data,t=0,n=0;for(var i=0;i<im.length;i+=4){t+=im[i]+im[i+1]+im[i+2];n++}return Math.round(t/n)})()`);
+    R.data.nightWithWithout = [withLamp, without];
+    R.expect(withLamp > without + 25, `3D 21:00：油燈位置有光暈（有燈 ${withLamp} > 無燈 ${without}）`);
+    R.expect(night > 0 && gold >= 0, '日、黃昏、夜亮度已量（' + JSON.stringify(R.data.lum) + '）');
+    R.data.glow3d = await c.shot('glow-3d-night-light-theme');
+    // 2D：亮色主題，21:00 有發光圓；12:00 無
+    await c.open('?preset=g1b&decos=1', { scheme: 'light' });
+    await q(`localStorage.setItem('hakfaGardenMode','simple')`); await c.open('?preset=g1b&decos=1&keep=1', { scheme: 'light' });
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,12,0).getTime();document.querySelector('[data-hg=tab][data-t=dex]').click();document.querySelector('[data-hg=tab][data-t=ops]').click()`); await sleep(150);
+    const day2d = await q(`document.querySelectorAll('circle[fill^="url(#hg-gl"]').length`);
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,21,0).getTime();document.querySelector('[data-hg=tab][data-t=dex]').click();document.querySelector('[data-hg=tab][data-t=ops]').click()`); await sleep(150);
+    const night2d = await q(`document.querySelectorAll('circle[fill^="url(#hg-gl"]').length`);
+    R.expect(day2d === 0 && night2d > 10, `2D 亮色主題：12:00 無光暈（${day2d}）、21:00 有光暈（${night2d} 個光點）`);
+    R.data.glow2d = await c.shot('glow-2d-night-light-theme');
+    await c.open('?preset=g1b&decos=1&keep=1', { scheme: 'dark' });
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,12,0).getTime();document.querySelector('[data-hg=tab][data-t=dex]').click();document.querySelector('[data-hg=tab][data-t=ops]').click()`); await sleep(150);
+    R.expect(await q(`document.querySelectorAll('circle[fill^="url(#hg-gl"]').length`) > 10, '2D 暗色主題：任何時間都有光暈');
+    R.expect(await q(`getComputedStyle(document.querySelector('.hg-flame')).animationName`) === 'hg-flick', '火苗有 CSS 閃爍');
+    await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    R.expect(await q(`getComputedStyle(document.querySelector('.hg-flame')).animationName`) === 'none', '減少動態：火苗不閃');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+  },
+
+  // G1b-2 截圖（deviceScaleFactor 1）：倉庫頁、切開動畫中途、放了裝飾的白天摎夜晚（3D、2D）、手機寬度
+  async g1b2(c, R) {
+    const q = (e) => c.ev(e);
+    const closeUp = () => q(`(function(){var v=hakfaGarden.__view();Object.assign(v.cam,{yaw:0.2,pitch:0.42,dist:430,tx:40,ty:-240});v.renderSync(false)})()`);
+    // 1 倉庫頁（先做出一點加工品、加工中）
+    await c.open('?preset=g1b', { size: [720, 1700] });
+    await q(`hakfaGarden.craft('tung_oil'); hakfaGarden.craft('oil_lamp'); hakfaGarden.craft('hoshigaki'); hakfaGarden.craft('camphor_stool')`);
+    await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(400);
+    R.data.warehouse = await c.shot('g1b2-1-warehouse');
+    // 2 切開動畫中途
+    await c.open('?preset=g1b', { size: [720, 560] });
+    await q('document.querySelector(".hg-bigbar [data-hg=cutbig]").click()'); await sleep(330);
+    R.data.cut = await c.shot('g1b2-2-cut-mid');
+    await sleep(900); R.data.cutDone = await c.shot('g1b2-2b-cut-done');
+    // 3、4 放了裝飾：3D 白天／夜晚
+    await c.open('?preset=g1b&decos=1', { size: [760, 520], scheme: 'light' });
+    await closeUp(); await q(`window.__hakfaGardenNow=new Date(2026,10,28,12,0).getTime();hakfaGarden.__view().renderSync(false)`); await sleep(500);
+    R.data.day3d = await c.shot('g1b2-3-decos-day-3d');
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,21,0).getTime();hakfaGarden.__view().renderSync(false)`); await sleep(300);
+    R.data.night3d = await c.shot('g1b2-4-decos-night-3d');
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,17,40).getTime();hakfaGarden.__view().renderSync(false)`); await sleep(300);
+    R.data.dusk3d = await c.shot('g1b2-4b-decos-dusk-3d');
+    // 2D 白天（亮色）／夜晚（暗色）
+    await c.open('?preset=g1b&decos=1', { size: [760, 520], scheme: 'light' });
+    await q(`localStorage.setItem('hakfaGardenMode','simple')`); await c.open('?preset=g1b&decos=1&keep=1', { size: [760, 520], scheme: 'light' });
+    await q(`window.__hakfaGardenNow=new Date(2026,10,28,12,0).getTime();document.querySelector('[data-hg=tab][data-t=dex]').click();document.querySelector('[data-hg=tab][data-t=ops]').click()`); await sleep(300);
+    R.data.day2d = await c.shot('g1b2-5-decos-day-2d');
+    await c.open('?preset=g1b&decos=1&keep=1', { size: [760, 520], scheme: 'dark' });
+    await sleep(300);
+    R.data.night2d = await c.shot('g1b2-6-decos-night-2d');
+    // 7 手機寬度（夜晚、暗色、3D）
+    await q(`localStorage.setItem('hakfaGardenMode','3d')`);
+    await c.open('?preset=g1b&decos=1&dock=1&keep=1', { mobile: true, dsf: 1, scheme: 'dark' });
+    await sleep(500); await closeUp(); await sleep(600);
+    R.data.mobile = await c.shot('g1b2-7-mobile-night');
+    await q('document.querySelector("[data-hg=tab][data-t=dex]").click()'); await sleep(400);
+    R.data.mobileDex = await c.shot('g1b2-8-mobile-warehouse');
+    R.expect(c.errors.length === 0, '無 JS 例外 ' + JSON.stringify(c.errors));
+    R.expect(true, '截圖已存到 ' + outDir);
+  },
+
   async shots(c, R) {
     for (const h of (hour ? [hour] : ['8', '12', '17', '22'])) {
       await c.open('?preset=default'); await c.ev(`window.__hakfaGardenNow=new Date(2026,10,28,${Number(h)},0).getTime()`);
@@ -394,7 +623,7 @@ const SCENARIOS = {
 };
 
 (async () => {
-  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'shell', 'audio', 'species', 'harvest', 'toast', 'rotate'] : [scenario];
+  const names = scenario === 'all' ? ['select', 'focus', 'gestures', 'pour', 'mobile', 'shell', 'audio', 'species', 'harvest', 'toast', 'rotate', 'big', 'craft', 'place', 'glow'] : [scenario];
   let allPass = true;
   console.log('輸出目錄：' + outDir);
   for (const n of names) {

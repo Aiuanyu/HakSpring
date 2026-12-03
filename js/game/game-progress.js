@@ -8,11 +8,29 @@ const PROGRESS_KEY = 'hakkaLearningProgress';
  * @param {string} progressKey - e.g., "c四基1-1|m"
  * @returns {Promise<object|null>} Object {ef, interval, reps, due, firstSeenDay} or null if unseen
  */
+// 出題批次暫存（20261203）：出一局時對每個候選詞查進度，原本每查一次就整包讀 localStorage 再 JSON.parse，
+// 教典一腔 1.8 萬詞 × 進度 113 KB，出題愛 7 秒。出題前 beginProgressBatch() 讀一擺，出煞 endProgressBatch() 丟忒。
+// 淨供讀；putProgress 寫入時會清掉暫存，免得讀著舊資料。（做法同 familiarity.js 个 beginFamiliarityBatch）
+let _progressBatchCache = null;
+function beginProgressBatch() {
+  try {
+    _progressBatchCache = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}') || {};
+  } catch (e) {
+    _progressBatchCache = null; // 解析失敗就照舊逐筆讀
+  }
+}
+function endProgressBatch() {
+  _progressBatchCache = null;
+}
+
 async function getProgress(progressKey) {
   try {
-    const dataStr = localStorage.getItem(PROGRESS_KEY);
-    if (!dataStr) return null;
-    const progressData = JSON.parse(dataStr);
+    let progressData = _progressBatchCache;
+    if (!progressData) {
+      const dataStr = localStorage.getItem(PROGRESS_KEY);
+      if (!dataStr) return null;
+      progressData = JSON.parse(dataStr);
+    }
     const arr = progressData[progressKey];
     if (!arr || !Array.isArray(arr)) return null;
 
@@ -42,6 +60,7 @@ let gameSyncDebounceTimer = null;
  * @param {object} progressObj - {ef, interval, reps, due, firstSeenDay}
  */
 async function putProgress(progressKey, progressObj) {
+  _progressBatchCache = null; // 寫入了，批次暫存作廢
   try {
     const dataStr = localStorage.getItem(PROGRESS_KEY);
     const progressData = dataStr ? JSON.parse(dataStr) : {};
@@ -216,7 +235,8 @@ function computeSrsSnapshot(todayEpochDay) {
       // dataVarName 不含數字、編號以數字開頭 → 切在第一個數字前。
       const body = key.slice(1, -2);          // 去頭碼 c/g、去尾 |m
       const mm = body.match(/^([^0-9]+)/);
-      const varName = mm ? mm[1] : body;
+      // 教典（g 頭）个腔段淨有腔字，轉回 `教典海` 這款腔級代號（varNameFromProgressKey 在 game-data.js）
+      const varName = (typeof varNameFromProgressKey === 'function') ? (varNameFromProgressKey(key) || body) : (mm ? mm[1] : body);
 
       const lvl = byLevel[varName] || (byLevel[varName] = { due: 0, overdue: 0, total: 0 });
       lvl.total++;

@@ -99,11 +99,11 @@ const v4 = { v: 4, ep: 2, seed: 20261128, since: '2026-11-01', earned: { '2026-1
   adj: {}, base: {}, harv: { p0: { 1: 111 } }, unl: { plant4: 'tung', ripe1: 'tung', plant8: 'persimmon' }, unlD: { plant4: '2026-11-25', ripe1: '2026-11-27', plant8: '2026-11-29' } };
 const before = JSON.stringify(v4), d4 = G.derive(G.clean(v4)); // 水缸、樹、階段、倉庫个規則 v4／v5 一樣
 const v4Seeds = { common: 1, tung: 1, luan: 0, persimmon: 1 }; // v4 規則手算：購買 ＋ 每個解鎖紀錄 1 粒（tung 兩筆）− 已種
-const r = G.normalize(v4, { dev: 'A', day: '2026-11-30' });
+const r = G.normalize(v4, { dev: 'A', day: '2026-11-30' }, { target: 5 }); // 只測 v4→v5 這一步（現行 SCHEMA 更高）
 assert.strictEqual(r.from, 4); assert.strictEqual(r.to, 5); assert.strictEqual(r.pendingConsent, null, '免同意');
 assert.strictEqual(JSON.stringify(v4), before, '原資料毋動（備份由呼叫端做）');
 const n5 = r.state, dn = D(n5);
-assert.strictEqual(n5.v, 5);
+assert.strictEqual(n5.v, G.SCHEMA); // clean 一律蓋上現行版本號
 assert.deepStrictEqual(n5.uns, { tung: '2026-11-25', persimmon: '2026-11-29' }, 'uns 由 unl＋unlD 補出，同一樹種取較早日期');
 assert.deepStrictEqual(n5.unl, v4.unl, 'unl 照留');
 assert.strictEqual(n5.rid, '20261128', 'rid＝當時 seed 字串（現有玩家抽籤結果毋變）');
@@ -116,18 +116,18 @@ assert.ok(['tung', 'persimmon'].every((k) => dn.unlocked.indexOf(k) >= 0) && dn.
 ['common', 'tung', 'luan', 'persimmon'].forEach((k) => assert.strictEqual(dn.seeds[k], v4Seeds[k], k + ' 樹仁數量一樣'));
 assert.strictEqual(dn.seeds.tung, 1, '重複个解鎖贈送補回來，數量一樣');
 // 兩台各自升級同一份 v4，再合併：毋會加倍、冪等
-const u1 = G.normalize(v4, { dev: 'A', day: '2026-11-30' }).state, u2 = G.normalize(v4, { dev: 'B', day: '2026-12-01' }).state;
+const u1 = G.normalize(v4, { dev: 'A', day: '2026-11-30' }, { target: 5 }).state, u2 = G.normalize(v4, { dev: 'B', day: '2026-12-01' }, { target: 5 }).state;
 assert.strictEqual(D(G.merge(u1, u2)).seeds.tung, 1, '兩台各升級再合併，毋會多送');
 assert.ok(G.equal(G.merge(u1, u1), u1));
 // 升級後再升一次（已是 v5）：毋動
-assert.strictEqual(G.normalize(clone(n5), { dev: 'A', day: '2026-11-30' }).steps.length, 0);
+assert.strictEqual(G.normalize(clone(n5), { dev: 'A', day: '2026-11-30' }, { target: 5 }).steps.length, 0);
 // v3 一路升到 v5
 const v3 = { v: 3, ep: 0, seed: 777, since: '2026-11-01', earned: { '2026-11-01': 60 }, audio: {}, spent: { p0: { A: 5 } }, buys: { common: { A: [3, 30] } },
   plots: { p0: { k: 'common', o: 0, s: 1, x: 5000, y: 5000 }, a: { k: 'common', o: 1, x: 2000, y: 2000 }, b: { k: 'common', o: 2, x: 8000, y: 2000 }, c: { k: 'common', o: 3, x: 2000, y: 8000 } }, adj: {}, base: {} };
-const r3 = G.normalize(v3, { dev: 'A', day: '2026-11-29' });
+const r3 = G.normalize(v3, { dev: 'A', day: '2026-11-29' }, { target: 5 });
 assert.strictEqual(r3.to, 5); assert.strictEqual(r3.state.rid, '777');
 // 比 v5 新个版本毋讀
-assert.strictEqual(G.normalize({ v: 6 }, {}, {}).newer, true);
+assert.strictEqual(G.normalize({ v: 6 }, {}, { target: 5 }).newer, true);
 console.log('  ✅ 6. v4→v5 升級無損（uns、rid、樹仁、兩台各升級再合併） PASS');
 
 // 7. 重複解鎖：同一樹種多個觸發＝1 粒（新規則），但已有个樹仁數量毋減

@@ -12,8 +12,8 @@ function getQuestionDataVarName(q) {
   if (q && q.targetWord) {
     if (q.targetWord.dataVarName) return q.targetWord.dataVarName;
     if (q.targetWord.progressKey) {
-      const match = q.targetWord.progressKey.match(/^[cg]([^0-9]+)/);
-      if (match) return match[1];
+      const vn = varNameFromProgressKey(q.targetWord.progressKey);
+      if (vn) return vn;
     }
   }
   return typeof gameActiveDataVarName !== 'undefined' ? gameActiveDataVarName : '';
@@ -91,9 +91,7 @@ function initGameUI() {
     const selectBlock = document.getElementById('game-setup-select-block');
 
     if (currentActiveDialectLevelFullName) {
-      const 腔 = currentDataVarName.substring(0, 1);
-      const 級 = currentDataVarName.substring(1);
-      gameActiveDialect = getDialectInfo(腔, 級).腔名 || '四縣';
+      gameActiveDialect = gameDialectNameOf(currentDataVarName);
       gameActiveDataVarName = currentDataVarName;
       document.getElementById('game-target-level').textContent = currentActiveDialectLevelFullName;
       if (readyBlock) readyBlock.style.display = 'block';
@@ -116,8 +114,8 @@ function initGameUI() {
         const due = record[3] || 0;
         if (due > maxDue) {
           maxDue = due;
-          const match = key.match(/^[cg]([^\d|]+)/);
-          if (match) latestVarName = match[1];
+          const vn = varNameFromProgressKey(key);
+          if (vn) latestVarName = vn;
         }
       }
     } catch (e) {
@@ -130,9 +128,7 @@ function initGameUI() {
         // Set game variables without triggering main UI changes
         gameActiveDataVarName = varData.name;
         // The getDialectInfo function is in main.js, but we can just set it from the first character
-        const 腔 = varData.name.substring(0, 1);
-        const 級 = varData.name.substring(1);
-        gameActiveDialect = getDialectInfo(腔, 級).腔名 || '四縣'; // fallback
+        gameActiveDialect = gameDialectNameOf(varData.name); // fallback 四縣
 
         document.getElementById('game-target-level').textContent = getFullLevelName(varData.name);
         if (readyBlock) readyBlock.style.display = 'block';
@@ -167,17 +163,39 @@ function initGameUI() {
     });
   }
 
+  // 擇南四縣：級別淨伸「教典」（南四縣無認證詞），並且自動擇好；換轉別腔就全部恢復
+  const gameSelectDialectEl = document.getElementById('gameSelectDialect');
+  const gameSelectLevelEl = document.getElementById('gameSelectLevel');
+  if (gameSelectDialectEl && gameSelectLevelEl) {
+    // 有兜瀏覽器（Safari 等）个原生下拉選單毋管 option.hidden，所以直接拿掉、換腔時再放轉來
+    const allLevelOptions = Array.from(gameSelectLevelEl.options);
+    gameSelectDialectEl.addEventListener('change', () => {
+      const onlyGip = gameSelectDialectEl.value === '南';
+      const prev = gameSelectLevelEl.value;
+      gameSelectLevelEl.innerHTML = '';
+      allLevelOptions.forEach(opt => {
+        if (!onlyGip || !opt.value || opt.value === '教典') gameSelectLevelEl.appendChild(opt);
+      });
+      gameSelectLevelEl.value = onlyGip ? '教典' : prev;
+    });
+  }
+
   const gameConfirmLevelBtn = document.getElementById('gameConfirmLevelBtn');
   if (gameConfirmLevelBtn) {
     gameConfirmLevelBtn.addEventListener('click', () => {
       const dialect = document.getElementById('gameSelectDialect').value;
       const level = document.getElementById('gameSelectLevel').value;
       if (dialect && level) {
-        const dataVarName = dialect + level;
+        // 級別擇「教典」：腔級代號係 `教典四`、`教典南`…；南四縣淨有教典
+        if (dialect === '南' && level !== '教典') {
+          alert('南四縣淨有教典，請級別擇「教典」！');
+          return;
+        }
+        const dataVarName = level === '教典' ? '教典' + dialect : dialect + level;
         const varData = window[dataVarName];
         if (varData) {
           gameActiveDataVarName = varData.name;
-          gameActiveDialect = getDialectInfo(dialect, level).腔名 || '四縣';
+          gameActiveDialect = gameDialectNameOf(dataVarName);
 
           document.getElementById('game-target-level').textContent = getFullLevelName(varData.name);
           document.getElementById('game-setup-select-block').style.display = 'none';
@@ -204,9 +222,7 @@ function initGameUI() {
         return;
       }
       gameActiveDataVarName = varData.name;
-      const 腔 = lastVarName.substring(0, 1);
-      const 級 = lastVarName.substring(1);
-      gameActiveDialect = getDialectInfo(腔, 級).腔名 || '四縣';
+      gameActiveDialect = gameDialectNameOf(lastVarName);
       document.getElementById('game-target-level').textContent = getFullLevelName(varData.name);
       refreshUseLastPlayedBtn();
       if (typeof trackEvent === 'function') {
@@ -249,9 +265,7 @@ function initGameUI() {
       if (gameActiveDataVarName === 'ALL_OVERDUE') {
         if (currentDataVarName && window[currentDataVarName]) {
           gameActiveDataVarName = currentDataVarName;
-          const 腔 = currentDataVarName.substring(0, 1);
-          const 級 = currentDataVarName.substring(1);
-          gameActiveDialect = (typeof getDialectInfo === 'function' && getDialectInfo(腔, 級)) ? getDialectInfo(腔, 級).腔名 : '四縣';
+          gameActiveDialect = gameDialectNameOf(currentDataVarName);
           document.getElementById('game-target-level').textContent = getFullLevelName(currentDataVarName);
         }
       }
@@ -425,7 +439,7 @@ async function startReviewDebtSession(dataVarName) {
     if (dataVarName === 'ALL_OVERDUE') {
       gameActiveDialect = '跨腔級';
     } else {
-      gameActiveDialect = (typeof getDialectInfo === 'function' && getDialectInfo(dialect, dataVarName.substring(1))) ? getDialectInfo(dialect, dataVarName.substring(1)).腔名 : '四縣';
+      gameActiveDialect = gameDialectNameOf(dataVarName);
     }
 
     currentSession = await generateGameSession(dialect, dataVarName, {
@@ -463,9 +477,7 @@ function showGameView(viewName) {
       const fallbackVarName = (typeof currentDataVarName !== 'undefined' && currentDataVarName && window[currentDataVarName]) ? currentDataVarName : (typeof getLastPlayedGameVarName === 'function' ? getLastPlayedGameVarName() : null);
       if (fallbackVarName && window[fallbackVarName]) {
         gameActiveDataVarName = fallbackVarName;
-        const 腔 = fallbackVarName.substring(0, 1);
-        const 級 = fallbackVarName.substring(1);
-        gameActiveDialect = (typeof getDialectInfo === 'function' && getDialectInfo(腔, 級)) ? getDialectInfo(腔, 級).腔名 : '四縣';
+        gameActiveDialect = gameDialectNameOf(fallbackVarName);
         const targetLevelElem = document.getElementById('game-target-level');
         if (targetLevelElem && typeof getFullLevelName === 'function') {
           targetLevelElem.textContent = getFullLevelName(fallbackVarName);
@@ -488,9 +500,7 @@ function startChallengeSessionForLevel(varName) {
   if (!varData) return;
 
   gameActiveDataVarName = varName;
-  const 腔 = varName.substring(0, 1);
-  const 級 = varName.substring(1);
-  gameActiveDialect = (typeof getDialectInfo === 'function' && getDialectInfo(腔, 級)) ? getDialectInfo(腔, 級).腔名 : '四縣';
+  gameActiveDialect = gameDialectNameOf(varName);
 
   const targetLevelElem = document.getElementById('game-target-level');
   if (targetLevelElem && typeof getFullLevelName === 'function') {
@@ -640,7 +650,10 @@ function renderQuestion() {
     const wordId = targetWord['編號'] || targetWord['序號'] || '';
     const wordHakka = targetWord['客家語'] || '';
     const s = (targetWord.source === 'gip' || (currentVar && currentVar.startsWith('教典'))) ? 'g' : 'c';
-    const favId = `${s}${currentVar}${wordId}:${wordHakka}`;
+    // 教典收藏 id：g＋腔字＋流水號（省「教典」摎 gip-），摎日日一詞共樣，例 g四10927:淚淒淒
+    const favId = s === 'g'
+      ? `g${String(currentVar).replace(/^教典/, '')}${String(wordId).replace(/^gip-/, '')}:${wordHakka}`
+      : `${s}${currentVar}${wordId}:${wordHakka}`;
 
     const isFaved = typeof DailyWord !== 'undefined' && DailyWord.isFav && DailyWord.isFav(favId);
     gameFavBtn.innerHTML = '❤️';
@@ -931,6 +944,21 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName) {
   }
 }
 
+// 這一題个腔碼清單（給學習事件層記名產碎片用，毋影響主站統計 hakkaDailyStats*）：
+// 資料名（例 '四基'）第一个字對 main.js 个 ACCENT_INFO 得著檔腔；題目詞个詞目含【】（四縣認證詞个南四縣詞／音）且係四縣，再加 na。
+// 對毋著腔就回空陣列（答題照常，毋給名產）。
+function getQuestionDialects(question) {
+  try {
+    const varName = getQuestionDataVarName(question) || '';
+    const accent = (typeof ACCENT_INFO !== 'undefined') ? ACCENT_INFO[varName.charAt(0)] : null;
+    if (!accent || !accent.檔腔) return [];
+    const list = [accent.檔腔];
+    const word = (question && question.targetWord && question.targetWord.客家語) || '';
+    if (accent.檔腔 === 'si' && word.indexOf('【') >= 0) list.push('na');
+    return list;
+  } catch (e) { return []; }
+}
+
 async function handleAnswer(selectedOption, btnElement) {
   const question = currentSession[currentQuestionIndex];
   let isCorrect = false;
@@ -962,6 +990,10 @@ async function handleAnswer(selectedOption, btnElement) {
   }
   
   bumpDailyStat(isCorrect, question.isNew, question.type, getQuestionDataVarName(question));
+  // 學習事件層：答題事件帶腔別（庭院按腔記名產碎片）；失敗毋影響答題
+  if (window.guardenLearnEvents && typeof window.guardenLearnEvents.noteAnswer === 'function') {
+    try { window.guardenLearnEvents.noteAnswer(getQuestionDialects(question)); } catch (e) { console.warn('guarden answer event failed', e); }
+  }
   // 庭院：答題換水滴（由 hakkaDailyStats 推算，冪等）；有新水滴就在回饋區提示
   if (window.hakfaGarden) {
     try {
@@ -981,8 +1013,7 @@ async function handleAnswer(selectedOption, btnElement) {
     if (question.type === 'c' || question.type === 'p') {
       return playCurrentQuestionAudio();
     } else {
-      const fullSourceName = `cert${getQuestionDataVarName(question)}`;
-      const sentenceAudioUrl = typeof constructSentenceAudioUrl === 'function' ? constructSentenceAudioUrl(question.targetWord, fullSourceName) : null;
+      const sentenceAudioUrl = gameSentenceAudioUrl(question.targetWord);
       if (sentenceAudioUrl) {
         return playCurrentSentenceAudio();
       } else {
@@ -1151,8 +1182,8 @@ function playCurrentQuestionAudio() {
 
   const targetWord = question.targetWord;
   // Use existing constructWordAudioUrl logic from main.js
-  const fullSourceName = 'cert' + targetWord.dataVarName; // Assumed cert since PoC focuses on cert levels
-  const audioUrl = typeof constructWordAudioUrl === 'function' ? constructWordAudioUrl(targetWord, fullSourceName) : null;
+  // 認證、教典分開算來源名；教典另外對照實測缺漏名單（gameWordAudioUrl，見 question-gen.js）
+  const audioUrl = gameWordAudioUrl(targetWord);
   
   if (audioUrl) {
     const finalUrl = applyAudioProxy(audioUrl);
@@ -1203,8 +1234,7 @@ function appendSentenceUI(feedback, question) {
     };
     const hakkaText = `<span class="sentence" style="font-size: 1.1em;">${formatHakkaSentence(question.targetWord.例句)}</span>`;
     
-    const fullSourceName = `cert${getQuestionDataVarName(question)}`;
-    const audioUrl = typeof constructSentenceAudioUrl === 'function' ? constructSentenceAudioUrl(question.targetWord, fullSourceName) : null;
+    const audioUrl = gameSentenceAudioUrl(question.targetWord);
     const hasAudio = !!audioUrl;
     
     let sentenceAudioBtn = null;
@@ -1277,8 +1307,8 @@ function playCurrentSentenceAudio(btnEl) {
   // We construct fullSourceName like 'cert四基'
   // But wait, getWordsForDialectAndLevel returns dataVarName like '四基'
   // and we know it's cert if we're in the game mode (which only uses cert so far)
-  const fullSourceName = `cert${targetWord.dataVarName}`;
-  const audioUrl = typeof constructSentenceAudioUrl === 'function' ? constructSentenceAudioUrl(targetWord, fullSourceName) : null;
+  // 20261203：教典題目另外算來源名（gameSentenceAudioUrl，見 question-gen.js），毋好當做認證詞去算認證例句網址
+  const audioUrl = gameSentenceAudioUrl(targetWord);
   
   if (audioUrl) {
     const finalUrl = applyAudioProxy(audioUrl);
@@ -1346,7 +1376,9 @@ function playAwesomeAudio(targetVarName) {
   let code = '';
 
   if (targetVarName && targetVarName !== 'ALL_OVERDUE') {
-    code = targetVarName.charAt(0);
+    // 教典（教典四、教典南…）取腔字；南四縣用四縣个「湛斗」
+    code = String(targetVarName).startsWith('教典') ? String(targetVarName).charAt(2) : targetVarName.charAt(0);
+    if (code === '南') code = '四';
   } else if (typeof gameActiveDialect === 'string' && gameActiveDialect !== '跨腔級') {
     if (typeof getDialectCode === 'function') {
       code = getDialectCode(gameActiveDialect);

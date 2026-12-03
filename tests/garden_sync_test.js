@@ -190,7 +190,7 @@ function makeDevice(label) {
   {
     const row = () => JSON.parse([...db.rows.values()][0].data);
     const before = row().garden;
-    assert.ok(before && before.v === 5);
+    assert.ok(before && before.v === 6);
     const cur = await readJson(await call(server.onRequestGet, { db, key: KEY }));
     const r = await call(server.onRequestPost, { db, key: KEY, body: { data: { familiarity: { x: [1, 1] } }, base_updated_at: cur.updated_at } });
     assert.strictEqual(r.status, 200);
@@ -232,7 +232,7 @@ function makeDevice(label) {
     const backups = [...store.keys()].filter((k) => k.indexOf('hakfaGardenBackup-v1-') === 0);
     assert.strictEqual(backups.length, 1, '升級前原始資料有備份');
     assert.strictEqual(JSON.parse(store.get(backups[0])).bank, 12);
-    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 5);
+    assert.strictEqual(JSON.parse(store.get('hakfaGarden')).v, 6);
     console.log('  ✅ 7. v1→v2 升級（等值、備份原始資料）PASS');
   }
 
@@ -249,7 +249,7 @@ function makeDevice(label) {
     assert.strictEqual(backups.length, 1, '升級前 v3 原始資料有備份');
     assert.deepStrictEqual(JSON.parse(store.get(backups[0])), v3, '備份就係原始 v3');
     const led = JSON.parse(store.get('hakfaGarden'));
-    assert.strictEqual(led.v, 5);
+    assert.strictEqual(led.v, 6);
     assert.strictEqual(led.plots.a.t, 0);
     assert.ok(led.unl.plant4, '已種 4 塊地：回溯解鎖');
     const st = D.G().getState();

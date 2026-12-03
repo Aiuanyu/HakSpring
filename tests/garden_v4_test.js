@@ -58,12 +58,12 @@ assert.strictEqual(G.pour(s, 'q1', 'A'), false, '打子時淋水鈕停用，愛�
 assert.ok(G.harvest(s, 'q1', 1700000000000));
 let p = plotOf(s, 'q1');
 assert.deepStrictEqual([p.h, p.p, p.stage, p.n], [1, 9, 3, 22], '收成後退回大樹（22−13＝9），累積淋水量毋變');
-assert.deepStrictEqual(D(s).warehouse, { pod: 1 });
+assert.deepStrictEqual(D(s).warehouse, { pod: 1, wood: 1 });
 assert.strictEqual(D(s).harvTotal, 1);
 water(s, 'q1', 'A', 13);
 assert.strictEqual(plotOf(s, 'q1').stage, 5, '再一輪 13 滴又打子');
 assert.ok(G.harvest(s, 'q1', 1700000001000));
-assert.deepStrictEqual(D(s).warehouse, { pod: 2 });
+assert.deepStrictEqual(D(s).warehouse, { pod: 2, wood: 2 });
 // 少見樹種：用自己个門檻、物品
 s = mk(2, 4242, ['persimmon']);
 water(s, 'q1', 'A', 32);
@@ -71,7 +71,7 @@ assert.strictEqual(plotOf(s, 'q1').stage, 4);
 water(s, 'q1', 'A', 1);
 assert.strictEqual(plotOf(s, 'q1').stage, 5);
 assert.ok(G.harvest(s, 'q1', 5));
-assert.deepStrictEqual(D(s).warehouse, { persimmon: 1 });
+assert.deepStrictEqual(D(s).warehouse, { persimmon: 1, wood: 1 });
 assert.strictEqual(plotOf(s, 'q1').p, 33 - 19);
 // 毋認得个樹種也毋會爛
 s = mk(2, 4242, ['future_tree']);
@@ -88,7 +88,7 @@ assert.deepStrictEqual(A.harv.q1, { 1: 100 }); assert.deepStrictEqual(B.harv.q1,
 const AB = G.merge(A, B);
 assert.deepStrictEqual(AB.harv.q1, { 1: 100 }, '同一輪取較早个時間');
 assert.strictEqual(plotOf(AB, 'q1').h, 1);
-assert.deepStrictEqual(D(AB).warehouse, { pod: 1 });
+assert.deepStrictEqual(D(AB).warehouse, { pod: 1, wood: 1 });
 assert.ok(G.equal(G.merge(A, B), G.merge(B, A)));
 // 合併後再淋一輪：樹照常打子，愛按收成才收，毋會自動收；收个係第 2 輪
 const AB2 = clone(AB);
@@ -98,7 +98,7 @@ assert.strictEqual(plotOf(AB2, 'q1').h, 1);
 water(AB2, 'q1', 'A', 1);
 assert.strictEqual(plotOf(AB2, 'q1').stage, 5, '打子等人收，毋會自動收');
 assert.strictEqual(plotOf(AB2, 'q1').h, 1);
-assert.deepStrictEqual(D(AB2).warehouse, { pod: 1 });
+assert.deepStrictEqual(D(AB2).warehouse, { pod: 1, wood: 1 });
 assert.ok(G.harvest(AB2, 'q1', 300));
 assert.deepStrictEqual(AB2.harv.q1, { 1: 100, 2: 300 });
 // 落後个裝置（淨知道第 1 輪）收第 1 輪，合併進較前个裝置，毋影響第 2 輪
@@ -265,7 +265,7 @@ let dd = D(s);
 assert.strictEqual(dd.seeds.common, 4 - 1, '購買數−已種數（q2 係 common，q1 係 tung）');
 assert.strictEqual(dd.seeds.tung, 1 - 1, '解鎖贈送−已種數');
 water(s, 'q1', 'A', 22); G.harvest(s, 'q1', 1);
-assert.deepStrictEqual(D(s).warehouse, { tung_flower: 1 });
+assert.deepStrictEqual(D(s).warehouse, { tung_flower: 1, tung_seed: 1, wood: 1 });
 console.log('  ✅ 12. 倉庫、樹仁數量 PASS');
 
 // 13. 新版本（v5）毋讀；v4 資料正常讀

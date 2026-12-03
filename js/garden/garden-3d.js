@@ -184,7 +184,9 @@
 
   // opts: { base, overlay（兩張 canvas）, seed(): 數字, plots(): [{id,x,y,n,stage,kind}], label(id): 選著个樹旁邊个文字（無傳就毋畫）, sel(): 目前選著个 id,
   //         theme(): { dark, skyTop, skyBot, grass, grassHi, hill, rock, water, sun, fog }（皆 [r,g,b]）,
-  //         sprite(stage, lod): Image|null, onSprite: 貼圖載入好後愛重繪 }
+  //         sprite(stage, lod, kind, big): Image|null, onSprite: 貼圖載入好後愛重繪,
+  //         decos(): [{id,k,x,y}] 放置个裝飾（無傳就無）, decoSprite(k, lod): Image|null, decoMeta(k): { w, h, glow: [{x,y,r,c?}] }（貼圖座標，同樹：200×240、地面 y=207）,
+  //         selDeco(): 選著个裝飾 id }
   function create(opts) {
     var cam3 = { yaw: 0.35, pitch: 0.5, dist: 780, tx: 0, ty: 0 };
     var HOME = { yaw: 0.35, pitch: 0.5, dist: 780, tx: 0, ty: 0 };
@@ -310,6 +312,21 @@
       });
       return horizon;
     }
+    // 夜間發光：放射漸層光暈。夜裡較亮、黃昏較淡（ss.warm 愈大愈接近日落）；glow 為貼圖座標个光點 { x, y, r, c?（無就暖黃，有就用該色 [r,g,b]） }
+    function drawGlow(p, sc, spots, ss, fog) {
+      var gi = (ss.sky === 'night' ? 1 : 0.2 + 0.35 * ss.warm) * (1 - fog * 0.8);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      spots.forEach(function (sp0) {
+        var gx = p.x + (sp0.x - 100) * sc, gy = p.y + (sp0.y - 207) * sc, gr0 = Math.max(3, sp0.r * sc), c = sp0.c || [255, 196, 96];
+        var rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr0);
+        rg.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.78 * gi).toFixed(3) + ')');
+        rg.addColorStop(0.45, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.3 * gi).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0)');
+        ctx.fillStyle = rg; ctx.fillRect(gx - gr0, gy - gr0, gr0 * 2, gr0 * 2);
+      });
+      ctx.restore();
+    }
     function render(coarse) {
       if (!W) resize();
       var th = opts.theme(), seed = opts.seed(), cam = curCam(), ss = sunState(nowHours(), th.dark);
@@ -377,6 +394,11 @@
         var w = plotToWorld(q.x, q.y), z = hf(w.x, w.y) + 1.2, p = project(cam, w.x, w.y, z);
         if (p) drawables.push({ z: p.zc - cs * 1.6, t: 1, q: q, w: w, gz: z, p: p }); // 往鏡頭偏一點：正前方个格子毋會蓋著腳下个土堆
       });
+      var decoList = opts.decos ? opts.decos() : [];
+      decoList.forEach(function (d) {
+        var w = plotToWorld(d.x, d.y), z = hf(w.x, w.y), p = project(cam, w.x, w.y, z);
+        if (p && p.x > -120 && p.x < W + 120 && p.y > -60 && p.y < H + 260) drawables.push({ z: p.zc - cs * 1.4, t: 3, d: d, w: w, p: p });
+      });
       drawables.sort(function (u, v) { return v.z - u.z; });
       var sprites = {}, pending = false, teaCol = th.tea || mix(th.hill, [70, 120, 60], 0.4), soilCol = th.soil || [188, 160, 110];
       var waterCol = mix(th.water, fogC, 0.18);
@@ -413,8 +435,19 @@
           }
         } else if (dr.t === 2) {
           drawDecor(dr, th, fogS, fogE, lightTint, ss.light);
+        } else if (dr.t === 3) {
+          // 放置个裝飾：腳下一圈接地影 → 發光（傍晚、夜裡，畫佇樹个影子之後、樹之前，近个樹會蓋過遠个光）→ 貼圖。放超過 30 個，遠个毋畫細節
+          var fgd = Math.max(0, Math.min(1, (dr.p.zc - fogS) / (fogE - fogS))), farLod = decoList.length > 30 && fgd > 0.35;
+          fillWorldEllipse(cam, dr.w.x, dr.w.y, 9, 6.5, 0, 'rgba(18,24,14,' + (0.34 * (1 - fgd * 0.85)) + ')');
+          var dsc = TREE_H * dr.p.k / 207, dm = opts.decoMeta ? opts.decoMeta(dr.d.k) : null;
+          if (dm && dm.glow && dm.glow.length && ss.sky !== 'day' && !farLod) drawGlow(dr.p, dsc, dm.glow, ss, fgd);
+          var dimg = opts.decoSprite ? opts.decoSprite(dr.d.k, farLod) : null;
+          if (!dimg) { pending = true; return; }
+          ctx.globalAlpha = 1 - fgd * 0.8;
+          ctx.drawImage(dimg, dr.p.x - 100 * dsc, dr.p.y - 207 * dsc, 200 * dsc, 240 * dsc);
+          ctx.globalAlpha = 1;
         } else {
-          var key = (dr.q.kind || 'common') + dr.q.stage + (lod ? 'l' : 'f'), img = sprites[key] || (sprites[key] = opts.sprite(dr.q.stage, lod, dr.q.kind));
+          var key = (dr.q.kind || 'common') + dr.q.stage + (lod ? 'l' : 'f') + (dr.q.big ? 'b' : ''), img = sprites[key] || (sprites[key] = opts.sprite(dr.q.stage, lod, dr.q.kind, dr.q.big));
           var fgt = Math.max(0, Math.min(1, (dr.p.zc - fogS) / (fogE - fogS)));
           drawTreeShadow(cam, dr.w, dr.q.stage, ss, fgt);
           if (!img) { pending = true; return; }
@@ -515,11 +548,12 @@
       if (!lastCam) return;
       var th = opts.theme(), selId = opts.sel(), plots = opts.plots();
       if (plots.length > 1) plots.forEach(function (q) { if (q.id === selId) { var w = plotToWorld(q.x, q.y); ring(lastCam, w.x, w.y, 34, rgb(th.ring), false, 3.5); } });
+      if (opts.selDeco && opts.decos) { var sdi = opts.selDeco(); opts.decos().forEach(function (d) { if (d.id === sdi) { var dw = plotToWorld(d.x, d.y); ring(lastCam, dw.x, dw.y, 16, rgb(th.ring), false, 3); } }); }
       if (ghost) {
-        var img = opts.sprite(1, true), z = hf(ghost.wx, ghost.wy), p = project(lastCam, ghost.wx, ghost.wy, z);
+        var img = ghost.item && opts.decoSprite ? opts.decoSprite(ghost.item, false) : opts.sprite(1, true), z = hf(ghost.wx, ghost.wy), p = project(lastCam, ghost.wx, ghost.wy, z);
         if (p) {
           if (img) { var sc = TREE_H * p.k / 207; octx.globalAlpha = ghost.ok ? 0.8 : 0.4; octx.drawImage(img, p.x - 100 * sc, p.y - 207 * sc, 200 * sc, 240 * sc); octx.globalAlpha = 1; }
-          ring(lastCam, ghost.wx, ghost.wy, 34, ghost.ok ? rgb(th.ring) : '#c62828', !ghost.ok, 3.5);
+          ring(lastCam, ghost.wx, ghost.wy, ghost.item ? 16 : 34, ghost.ok ? rgb(th.ring) : '#c62828', !ghost.ok, 3.5);
         }
       }
       // 選著个樹旁邊：樹種名標籤（隨 overlay 重畫，毋做動畫；淺色、暗色各有底色摎字色）
@@ -574,6 +608,19 @@
       return out;
     }
 
+    // 點選放置个裝飾：回傳最近（景深最小）个一個 { id }，無就 null
+    function pickDeco(clientX, clientY) {
+      if (!opts.decos) return null;
+      var r = opts.base.getBoundingClientRect(), x = clientX - r.left, y = clientY - r.top, cam = lastCam || curCam(), best = null;
+      opts.decos().forEach(function (d) {
+        var w = plotToWorld(d.x, d.y), p = project(cam, w.x, w.y, hf(w.x, w.y)), m = opts.decoMeta ? opts.decoMeta(d.k) : { w: 60, h: 60 };
+        if (!p) return;
+        var sc = TREE_H * p.k / 207, cx = p.x, cy = p.y - m.h / 2 * sc, hw = m.w / 2 * sc + 6, hh = m.h / 2 * sc + 6;
+        if (Math.abs(x - cx) <= hw && Math.abs(y - cy) <= hh && (!best || p.zc < best.zc)) best = { id: d.id, zc: p.zc };
+      });
+      return best;
+    }
+
     // ---- 點中樹自動聚焦：鏡頭柔和移到該欉、稍微拉近（約 0.5 秒；減少動態就直接到位） ----
     var tween = null, tweenRaf = 0;
     function stopTween() { tween = null; if (tweenRaf) { cancelAnimationFrame(tweenRaf); tweenRaf = 0; } }
@@ -617,8 +664,15 @@
       focus: function (wx, wy) { cam3.tx = wx; cam3.ty = wy; schedule(false); },
       setGhost: function (gh) { ghost = gh; overlay(); },
       playDrop: playDrop,
-      overlay: overlay, groundAt: groundAt, pick: pick,
+      overlay: overlay, groundAt: groundAt, pick: pick, pickDeco: pickDeco,
       // 測試用：某塊地樹冠中心个螢幕座標（clientX/Y），看無（鏡頭後背）回 null
+      // 裝飾个螢幕位置（貼圖中段，測試、截圖用）
+      screenOfDeco: function (d) {
+        var r = opts.base.getBoundingClientRect(), cam = lastCam || curCam(), w = plotToWorld(d.x, d.y), p = project(cam, w.x, w.y, hf(w.x, w.y));
+        if (!p) return null;
+        var sc = TREE_H * p.k / 207, m = opts.decoMeta ? opts.decoMeta(d.k) : { h: 60 };
+        return { x: r.left + p.x, y: r.top + p.y - m.h * 0.5 * sc, gy: r.top + p.y, sc: sc };
+      },
       screenOf: function (plot) {
         var r = opts.base.getBoundingClientRect(), cam = lastCam || curCam(), w = plotToWorld(plot.x, plot.y), p = project(cam, w.x, w.y, hf(w.x, w.y) + 1.2);
         if (!p) return null;

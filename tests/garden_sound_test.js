@@ -27,7 +27,7 @@ function makeEnv(withAudio) {
 // 1. 各種音效都做得播，節點有排程、延遲有生效、所有數值合法
 {
   const { snd, log } = makeEnv(true);
-  assert.deepStrictEqual(snd.names.sort(), ['chime', 'dig', 'drop', 'harvest']);
+  assert.deepStrictEqual(snd.names.sort(), ['chime', 'dig', 'drop', 'harvest', 'pop']);
   assert.strictEqual(snd.supported(), true);
   assert.strictEqual(snd.isMuted(), false);
   for (const n of snd.names) assert.strictEqual(snd.play(n), true, n);
@@ -65,7 +65,8 @@ function makeEnv(withAudio) {
   const fs = require('fs'), path = require('path');
   const g = fs.readFileSync(path.join(__dirname, '../js/garden/garden.js'), 'utf8'), snd = fs.readFileSync(path.join(__dirname, '../js/garden/garden-sound.js'), 'utf8');
   assert.ok(/snd\('drop', 0\.5\)/.test(g) && /snd\('chime'/.test(g), '淋水接水滴聲、長大接小鈴');
-  assert.strictEqual((g.match(/snd\('dig'\)/g) || []).length, 2, '3D 摎簡易平面種下去都有挖土聲');
+  assert.strictEqual((g.match(/snd\('dig'\)/g) || []).length, 4, '3D 摎簡易平面種下去、放裝飾都有挖土聲（各兩處）');
+  assert.ok(/snd\('pop', 0\.3\)/.test(g) && /snd\('harvest'\); snd\('pop'/.test(g), '切開大粒：收成音加一聲啵');
   assert.ok(/data-hg="sound-toggle"/.test(g), '有音效開關鈕');
   assert.ok(!/new Audio\(|createElement\('audio'\)|HTMLMediaElement/.test(snd), '音效毋用 <audio>，毋會被誤算');
   console.log('  ✅ 接線（挖土、水滴、小鈴、開關鈕；毋用 audio 元素）PASS');

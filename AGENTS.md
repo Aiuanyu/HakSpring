@@ -237,7 +237,7 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 | 學習進度 | `hakkaLearningProgress` | `learning_progress` | ✅ | 逐項單調不回退 |
 | 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準） |
 | 每日各腔級統計 | `hakkaDailyStatsByLevel` | `daily_stats_by_level` | ✅ | 逐項相加（delta 基準） |
-| 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone |
+| 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone（id：認證 `c四基1-1:頭`、教典 `g四10927:淚淒淒`，摎進度鍵名共樣用腔字、省 `gip-`；舊格式由 `normalizeDailyFavKey` 讀取摎合併時轉換） |
 | 熟悉度 | `hakkaFamiliarity` | `familiarity` | ✅ | LWW per-key |
 | 日日一詞抽籤狀態 | `hakkaDailyCycle` | — | ❌ | 不同步（可重建） |
 | 字典快取 | （`HakkaDataDB`） | — | ❌ | 不同步（可重建） |
@@ -267,19 +267,21 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 3. **愛歸零抑係降階（減少）**：帳本做無到，用新紀元（`newEpoch`），高紀元會取代所有裝置个舊紀元資料；毋可偷偷做。
 4. **改版前先看測試**：`tests/garden_data_test.js`（升級、合併、紀元）摎 `tests/garden_sync_test.js`（兩台裝置、新版本保護、伺服器保留欄位）愛全過。
 5. 比本機認得个版本新个資料（`v` 較大）一律毋讀、毋改、毋推。
-6. **現行帳本 v5 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭）：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（觸發紀錄摎日期）、`uns`（已解鎖樹種摎首次日期，聯集；**解鎖只增不收**，兩台對同一觸發抽著無共樣就兩種都留）、`rid`（帳本代號，建立時隨機一次、永遠毋變，解鎖抽籤用它，**毋用地圖種子**）、`sv`（地圖種子版本號，大者勝）。已解鎖樹種＝`uns` ∪ `unl` 个值 ∪ 已種下个樹種。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
+6. **現行帳本 v6 欄位**（全部只增不減，細節見 `garden-data.js` 檔頭；v6 淨加 `cut`、`deco`、`dlx` 三欄，v5→v6 免同意、升級前 `garden.js` 照例備份）：`cut`（`{ 地塊: { 輪次: 切開時間 } }`，大粒切開；大粒＝`hash(rid, 地塊, 輪次) < BIG.p`，獎品也由同一組 hash 抽；合併聯集、同格取較早）、`deco`（`{ 放置id: { k, x, y, t, off } }`，放置个物品，id＝裝置 id＋流水號；`off`＝收回時間，0＝還在，合併取較大，毋刪；k、x、y、t 以 t 較早者為準）、`dlx`（`{ 日期: { 腔碼: { 裝置: 次數 } } }`，按腔个學習次數，合併同格取大；名產碎片由它推算）。倉庫另外扣掉共用合成紀錄（`guarden` 欄位）个用料：`derive(s, crafts, now)`，算出負數顯示 0、`short` 記欠數、**已做出个東西照留**。v5 欄位：`plots[id].t`（種下時間，舊地 0）、`harv`（`{ 地塊: { 輪次: 收成時間 } }`，輪次 1 起算，合併取聯集、同一輪取較早，兩台收同一輪只算一次）、`unl`／`unlD`（觸發紀錄摎日期）、`uns`（已解鎖樹種摎首次日期，聯集；**解鎖只增不收**，兩台對同一觸發抽著無共樣就兩種都留）、`rid`（帳本代號，建立時隨機一次、永遠毋變，解鎖抽籤用它，**毋用地圖種子**）、`sv`（地圖種子版本號，大者勝）。已解鎖樹種＝`uns` ∪ `unl` 个值 ∪ 已種下个樹種。收成次數、階段、倉庫、樹仁數量、解鎖觸發都由帳本**推算**，毋另外存。
    - **「重生地圖」毋開新紀元**（改 `seed`＋`sv`＋1）；新紀元會整包取代別台未同步个進度，淨有「全部重置」這類本來就愛歸零个操作正用。
    - **先同步、再解鎖**：有同步金鑰時，`garden.js` 等 `cloud-sync.js` 第一次同步結束（`hakfaGarden.syncSettled()`；成敗都呼叫，另有 8 秒保險）才判斷解鎖觸發。
 7. **所有數字（樹種、級別、價錢、階段門檻、解鎖觸發、入帳比率）淨放 `js/garden/garden-catalog.js`**，毋在別位寫死；`garden-catalog.js` 愛在 `garden-data.js` 前背載入（`index.html`、`garden-poc.html`、測試、`tests/manual/garden/fixture.html`）。樹種／物品个客話名愛另外查證，毋好手打。改數值後重跑 `node tools/guarden-economy.js` 更新 `docs/guarden-economy.md`（`--check` 可檢查有無過時）。
-8. 新樹種、收成、解鎖規則相關測試：`tests/garden_v4_test.js`、`tests/garden_v5_test.js`（CI 有跑）。
+8. 新樹種、收成、解鎖規則相關測試：`tests/garden_v4_test.js`、`tests/garden_v5_test.js`、`tests/garden_v6_test.js`（CI 有跑）。配方（`RECIPES`）、大粒（`BIG`）、名產（`LOCAL`）、物品屬性（`place`、`glow`）也全部放 `garden-catalog.js`。
 
 ### Guarden 架構說明（`js/guarden/`、`js/garden/`）
 - **Guarden**＝產品名（Guard＋Garden）：一個共用「學習事件→入帳」核心，加上各自獨立个玩法。**garden**（庭院，`js/garden/`）係其中一個玩法；往後个政略線另有自家同步欄位摎版本號。
 - **共用層用 `guarden` 命名**：`js/guarden/learn-events.js`（`window.guardenLearnEvents`）淨回答「發生了哪兜學習行為」（`counts(day)`、完整播完音檔、答題統計有變），**毋懂水滴、毋懂貝殼**；玩法用 `subscribe(fn)` 訂閱，各自換算。音檔擺數記在各玩法自家个帳本。
 - **歷史鍵名毋改名**：`hakfaGarden*`（localStorage 鍵、`window.hakfaGarden`、同步欄位 `garden`）維持原樣，改名會斷存檔摎同步。
 - 音檔偵測个旗標係 `HTMLMediaElement.prototype.__guardenPatched`（保留對舊旗標 `__hakfaGardenPatched` 个判斷，避免重複包）。載入順序：`learn-events.js`、`garden-catalog.js`、`garden-data.js` 愛在 `garden.js` 前背。
-- **玩法登記制**：`js/guarden/registry.js`（`window.guardenGames`）；玩法用 `register({ id, label, mount, unmount, exportForSync, mergeIncoming, syncSettled?, badge?, prepare?, panelWidth? })` 登記，`id` 就係同步欄位名。`js/cloud-sync.js` 毋再寫死玩法名，第一次同步、合併、匯出都對登記清單逐個玩法處理（各自 try／catch）；手動匯入个欄位白名單由登記清單補。新玩法个伺服器欄位愛先加入 `functions/api/sync.js` 个 `OBJECT_FIELDS`／`PRESERVE_IF_ABSENT`。`js/guarden/shell.js` 係外殼（一顆浮動鈕、面板上方分頁、`localStorage.guardenLastTab`）；淨一個玩法時毋顯示分頁列。`window.hakfaGarden` 保留當庭院个相容入口。載入順序：`registry.js` 在各玩法前背，`shell.js` 在各玩法後背。政略線資料層在 `js/nation/`（`nation-catalog.js` 放數字，`nation-data.js` 放帳本，同步欄位 `nation`、版本欄位 `sv`），目前淨有資料層，毋接畫面。
-- 測試：`tests/guarden_learn_events_test.js`、`tests/guarden_registry_test.js`、`tests/nation_data_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`、`shell`。
+- **玩法登記制**：`js/guarden/registry.js`（`window.guardenGames`）；玩法用 `register({ id, label, mount, unmount, exportForSync, mergeIncoming, syncSettled?, badge?, prepare?, panelWidth?, hidden? })`（`hidden: true`＝淨同步、毋出分頁，例：`guarden`） 登記，`id` 就係同步欄位名。`js/cloud-sync.js` 毋再寫死玩法名，第一次同步、合併、匯出都對登記清單逐個玩法處理（各自 try／catch）；手動匯入个欄位白名單由登記清單補。新玩法个伺服器欄位愛先加入 `functions/api/sync.js` 个 `OBJECT_FIELDS`／`PRESERVE_IF_ABSENT`。`js/guarden/shell.js` 係外殼（一顆浮動鈕、面板上方分頁、`localStorage.guardenLastTab`）；淨一個玩法時毋顯示分頁列。`window.hakfaGarden` 保留當庭院个相容入口。載入順序：`registry.js` 在各玩法前背，`shell.js` 在各玩法後背。政略線資料層在 `js/nation/`（`nation-catalog.js` 放數字，`nation-data.js` 放帳本，同步欄位 `nation`、版本欄位 `sv`），目前淨有資料層，毋接畫面。
+- **共用合成紀錄（同步欄位 `guarden`）**：`js/guarden/crafts.js`（`window.guardenCrafts`），資料 `{ v: 1, crafts: { 合成id: { r: 配方id, t: 時間 } } }`，合成 id＝裝置 id＋流水號，合併聯集、同 id 取 t 較早；存 `localStorage.guardenCrafts`，版本保護（`v` 較大就毋讀、毋改、毋推）摎升級前備份（`guardenCraftsBackup-*`，留 3 份）比照庭院。登記成 `hidden: true` 个玩法（淨參與同步，外殼 `shell.js` 毋出分頁）。載入順序：`garden-data.js` 之後、`garden.js` 之前。庫存毋存，由庭院 `derive` 推算。
+- **學習事件層 1.1.0 个腔別**：`audio` 事件 `{ type, day, dialects }`、新增 `answer` 事件（`game-ui.js` 答題後呼叫 `guardenLearnEvents.noteAnswer(dialects)`，**毋改 `hakkaDailyStats*`**）。腔碼 `si na ha da rh zh`（照 `main.js` `ACCENT_INFO`）。認證音檔由網址 `/cert/vocabulary/<年>/<級>/<腔碼>/` 判斷（只認 5 腔）；教典音檔網址看毋出腔，**播放端愛在 audio 元素標 `data-dialect`**（南四縣教典＝`na`）；詞目含【】个四縣認證詞標 `data-dialect-extra="na"`；判斷毋出腔就 `dialects: []`（水滴照舊、毋給名產）。標記由 `main.js` 个 `getWordAudioDialectAttrs`／`applyAudioDialectAttrs` 統一處理（主表、搜尋結果、跨腔展開行、查詞視窗、日日一詞）；**新增播放詞目音檔个地方愛記得標**。庭院訂閱 `audio`、`answer` 事件，每個腔碼各 `noteLearn` 一次（記進 `dlx`）。
+- 測試：`tests/guarden_learn_events_test.js`、`tests/guarden_registry_test.js`、`tests/guarden_crafts_test.js`、`tests/nation_data_test.js`（CI）；真瀏覽器 `node tests/manual/garden/run.js audio`、`shell`。
 
 ### 加新同步欄位時必查（血淚教訓）
 加一個要同步的欄位，**下面四處要一起改，缺一不可**，尤其「用戶端匯出」摎「伺服器白名單」要**對稱**：

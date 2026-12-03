@@ -29,9 +29,10 @@ function makeEnv({ noMedia = false, legacyFlag = false } = {}) {
     ctx.HTMLMediaElement = function () {};
     ctx.HTMLMediaElement.prototype.play = function () { ctx.origPlays++; return 'orig'; };
     if (legacyFlag) ctx.HTMLMediaElement.prototype.__hakfaGardenPatched = true;
-    ctx.newAudio = (src) => {
+    ctx.newAudio = (src, attrs) => {
       const el = Object.create(ctx.HTMLMediaElement.prototype);
       el.src = src; el.handlers = [];
+      if (attrs) el.getAttribute = (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null);
       el.addEventListener = (t, fn) => { if (t === 'ended') el.handlers.push(fn); };
       el.end = () => { const h = el.handlers; el.handlers = []; h.forEach((f) => f()); };
       return el;
@@ -156,6 +157,52 @@ console.log('🧪 Starting guarden learn-events tests...');
   const c = makeEnv({ noMedia: true });
   assert.strictEqual(typeof c.guardenLearnEvents.subscribe, 'function');
   console.log('  ✅ 7. 無 HTMLMediaElement 毋當機 PASS');
+}
+
+// 8. 音檔事件帶腔別：認證網址、data-dialect、data-dialect-extra（【】加 na）、判斷毋出就空陣列
+{
+  const c = makeEnv(), got = [];
+  c.guardenLearnEvents.subscribe((e) => got.push(JSON.parse(JSON.stringify(e))));
+  const play = (src, attrs) => { const a = c.newAudio(src, attrs); a.play(); a.end(); return got[got.length - 1]; };
+  let e = play('https://hakkadict.example/cert/vocabulary/114/zhong/si/abc.mp3');
+  assert.deepStrictEqual([e.type, e.dialects], ['audio', ['si']], '認證音檔：從網址取腔碼');
+  assert.strictEqual(e.day, today());
+  assert.deepStrictEqual(play('https://x/cert/vocabulary/113/chu/ha/a.mp3').dialects, ['ha']);
+  assert.deepStrictEqual(play('https://x/cert/vocabulary/113/chu/si/a.mp3', { 'data-dialect-extra': 'na' }).dialects, ['si', 'na'], '【】四縣認證詞：si ＋ na');
+  assert.deepStrictEqual(play('https://x/cert/vocabulary/113/chu/na/a.mp3').dialects, [], '網址無 na：毋認');
+  assert.deepStrictEqual(play('https://hakkadict.moe.edu.tw/static/audio/a.mp3', { 'data-dialect': 'na' }).dialects, ['na'], '教典音檔：讀 data-dialect');
+  assert.deepStrictEqual(play('https://hakkadict.moe.edu.tw/static/audio/a.mp3', { 'data-dialect': 'ha' }).dialects, ['ha']);
+  assert.deepStrictEqual(play('https://hakkadict.moe.edu.tw/static/audio/a.mp3').dialects, [], '判斷毋出腔：空陣列（水滴照舊）');
+  assert.deepStrictEqual(play('a.mp3', { 'data-dialect': 'xx', 'data-dialect-extra': 'si si' }).dialects, ['si'], '毋識个腔碼略過、去重');
+  assert.deepStrictEqual(play('https://x/cert/vocabulary/113/chu/si/a.mp3', { 'data-dialect': 'si' }).dialects, ['si'], '網址同標記相同毋重複');
+  // 同一個 audio 元素換 src 再播：腔別跟著新个
+  const a = c.newAudio('https://x/cert/vocabulary/113/chu/si/a.mp3'); a.play(); a.end();
+  a.src = 'https://x/cert/vocabulary/113/chu/ha/b.mp3'; a.play(); a.end();
+  assert.deepStrictEqual([got[got.length - 2].dialects, got[got.length - 1].dialects], [['si'], ['ha']]);
+  // dataset 形式（無 getAttribute）
+  const d = c.newAudio('x.mp3'); d.dataset = { dialect: 'rh', dialectExtra: 'zh' }; d.play(); d.end();
+  assert.deepStrictEqual(got[got.length - 1].dialects, ['rh', 'zh']);
+  console.log('  ✅ 8. 音檔事件帶腔別 PASS');
+}
+
+// 9. 答題事件 noteAnswer：{ type:'answer', day, dialects }；腔碼去重、毋識个略過；訂閱者出錯毋影響別人
+{
+  const c = makeEnv(), got = [];
+  c.guardenLearnEvents.subscribe(() => { throw new Error('壞訂閱者'); });
+  c.guardenLearnEvents.subscribe((e) => got.push(JSON.parse(JSON.stringify(e))));
+  c.guardenLearnEvents.noteAnswer(['si', 'na', 'si', 'zz']);
+  c.guardenLearnEvents.noteAnswer([]);
+  c.guardenLearnEvents.noteAnswer();
+  assert.deepStrictEqual(got, [
+    { type: 'answer', day: today(), dialects: ['si', 'na'] },
+    { type: 'answer', day: today(), dialects: [] },
+    { type: 'answer', day: today(), dialects: [] }
+  ]);
+  assert.strictEqual(c.guardenLearnEvents.VERSION, '1.1.0');
+  // 舊訂閱者淨看 type、day：stats 事件毋變
+  c.guardenLearnEvents.notifyStatsChanged();
+  assert.deepStrictEqual(got[got.length - 1], { type: 'stats', day: today() });
+  console.log('  ✅ 9. 答題事件 PASS');
 }
 
 console.log('✨ All guarden learn-events tests passed!');
