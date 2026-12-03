@@ -73,6 +73,8 @@
   let activeFreeTextIdentity = '';
   let activeRowEl = null;
   let activeOpenBookMap = null;
+  let activeOrigHpp = '';
+  let feedbackEditStartedAt = Date.now();
   let inputDebounceTimer = null;
 
   // DOM refs (created lazily on init)
@@ -343,6 +345,8 @@
 
       <div class="wb-footer">
         <button type="button" id="wbSaveBtn" class="wb-btn wb-btn-primary">儲存／核可</button>
+        <button type="button" id="wbFeedbackBtn" class="wb-btn" title="將修改後个審校結果送出與作者商榷">💬 商榷／回報</button>
+        <button type="button" id="wbAdminBtn" class="wb-btn" title="站長回報排行榜與防濫用管理">📋 回報後台</button>
         <button type="button" id="wbDeleteBtn" class="wb-btn wb-btn-danger" title="從本機暫存刪除此筆黃金語料" hidden>刪除此筆</button>
         <button type="button" id="wbExportBtn" class="wb-btn">匯出 JSON</button>
         <button type="button" id="wbImportBtn" class="wb-btn">匯入 JSON</button>
@@ -471,6 +475,10 @@
     });
 
     document.getElementById('wbSaveBtn').addEventListener('click', saveCurrentItem);
+    const feedbackBtn = document.getElementById('wbFeedbackBtn');
+    if (feedbackBtn) feedbackBtn.addEventListener('click', openFeedbackModal);
+    const adminBtn = document.getElementById('wbAdminBtn');
+    if (adminBtn) adminBtn.addEventListener('click', openAdminModal);
     const deleteBtn = document.getElementById('wbDeleteBtn');
     if (deleteBtn) deleteBtn.addEventListener('click', deleteCurrentItem);
     document.getElementById('wbExportBtn').addEventListener('click', exportJson);
@@ -671,6 +679,9 @@
     }
     currentTokens = newTokens;
     prevPureCjk = newPureCjk;
+    if (manualCharOverrides.size === 0) {
+      activeOrigHpp = engine.formatTokensToHpp(newTokens, 'none');
+    }
     render();
   }
 
@@ -1353,6 +1364,8 @@
     manualCharOverrides.clear();
     currentTokens = [];
     prevPureCjk = [];
+    activeOrigHpp = '';
+    feedbackEditStartedAt = Date.now();
     render();
     updateDeleteBtnState();
     setStatus('已清空，可開始全新自由輸入');
@@ -1404,11 +1417,14 @@
       applyOverridesToTokens(freshTokens, manualCharOverrides);
       currentTokens = freshTokens;
       prevPureCjk = newPure;
+      activeOrigHpp = it.joined_hpp || engine.formatTokensToHpp(freshTokens, 'none');
+      feedbackEditStartedAt = Date.now();
       render();
       updateDeleteBtnState();
       setStatus('已載入既有自由輸入校對');
     } else {
       manualCharOverrides.clear();
+      feedbackEditStartedAt = Date.now();
       runConvert();
       updateDeleteBtnState();
       setStatus('已載入自由輸入');
@@ -1435,6 +1451,7 @@
     await ensureEngine(dk);
     if (inputEl) inputEl.value = text || '';
     manualCharOverrides.clear();
+    feedbackEditStartedAt = Date.now();
     runConvert();
     updateDeleteBtnState();
     setStatus('已載入自由輸入');
@@ -1492,6 +1509,8 @@
       applyOverridesToTokens(freshTokens, manualCharOverrides);
       currentTokens = freshTokens;
       prevPureCjk = newPure;
+      activeOrigHpp = existing.joined_hpp || engine.formatTokensToHpp(freshTokens, 'none');
+      feedbackEditStartedAt = Date.now();
       render();
       updateDeleteBtnState();
       setStatus('已載入既有校對版本');
@@ -1499,10 +1518,674 @@
       if (inputEl) inputEl.value = meta.han || '';
       if (noteEl) noteEl.value = '';
       manualCharOverrides.clear();
+      feedbackEditStartedAt = Date.now();
       runConvert();
       updateDeleteBtnState();
       setStatus('已載入例句，待校對');
     }
+  }
+
+  const GITHUB_ISSUES_NEW_URL = 'https://github.com/Aiuanyu/HakSpring/issues/new';
+  let fbModalEl = null;
+  let fbTurnstileWidgetId = null;
+  let fbTurnstileToken = '';
+  let fbTurnstileScriptPromise = null;
+
+  function getFeedbackApiUrl() {
+    if (window.romaineTableOverlay && typeof window.romaineTableOverlay.getFeedbackApiUrl === 'function') {
+      return window.romaineTableOverlay.getFeedbackApiUrl();
+    }
+    try {
+      const host = window.location && window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || /\.hakspring\.pages\.dev$/.test(host) || host === 'hakspring.pages.dev') {
+        return '/api/feedback';
+      }
+    } catch {}
+    return 'https://hakspring.pages.dev/api/feedback';
+  }
+
+  async function parseJsonResponseSafe(resp) {
+    if (window.romaineTableOverlay && typeof window.romaineTableOverlay.parseJsonResponseSafe === 'function') {
+      return window.romaineTableOverlay.parseJsonResponseSafe(resp);
+    }
+    const text = await resp.text();
+    try {
+      return text ? JSON.parse(text) : null;
+    } catch {
+      return { _nonJson: true, error: `伺服器回應非 JSON（HTTP ${resp.status}）` };
+    }
+  }
+
+  function getSubmitterId() {
+    if (window.romaineTableOverlay && typeof window.romaineTableOverlay.getSubmitterId === 'function') {
+      return window.romaineTableOverlay.getSubmitterId();
+    }
+    try {
+      let sid = localStorage.getItem('romaineFeedbackSubmitterId');
+      if (!sid) {
+        sid = `sub-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+        localStorage.setItem('romaineFeedbackSubmitterId', sid);
+      }
+      return sid;
+    } catch {
+      return '';
+    }
+  }
+
+  async function getFeedbackVersions() {
+    const engine_ver = (window.romaineTableOverlay && typeof window.romaineTableOverlay.getEngineVersion === 'function')
+      ? window.romaineTableOverlay.getEngineVersion()
+      : 'romaine-auto.js';
+    const data_ver = (window.romaineTableOverlay && typeof window.romaineTableOverlay.getDataVersion === 'function')
+      ? await window.romaineTableOverlay.getDataVersion()
+      : '';
+    return { engine_ver, data_ver };
+  }
+
+  function hasSubstantialFeedbackChange({ origHpp = '', proposedHpp = '', note = '' }) {
+    const o = String(origHpp || '').trim();
+    const p = String(proposedHpp || '').trim();
+    const n = String(note || '').trim();
+    if (!p) return false;
+    return (o !== '' && p !== o) || n.length >= 8;
+  }
+
+  function buildGithubFeedbackUrl(payload) {
+    const dialectLabel = DIALECT_OPTIONS.find((x) => x.key === payload.dialect)?.label || payload.dialect;
+    const refParts = payload.source_ref
+      ? [payload.source_ref.level, payload.source_ref.id].filter(Boolean).join(' ')
+      : '自由輸入';
+    const hanShort = String(payload.han || '').slice(0, 20);
+    const title = `[Romaine 商榷] ${dialectLabel} ${refParts}：${hanShort}`;
+
+    const fullJson = JSON.stringify(
+      {
+        dialect: payload.dialect,
+        han: payload.han,
+        joined_hpp: payload.proposed_hpp,
+        note: payload.note || undefined,
+        cert_ref: payload.source_ref || undefined,
+        tokens: payload.tokens,
+      },
+      null,
+      2,
+    );
+
+    const buildBody = (jsonBlock) => [
+      `### 審校商榷（${dialectLabel}｜${refParts || '自由輸入'}）`,
+      '',
+      `- **漢字原文**：${payload.han}`,
+      `- **系統原輸出（HPP）**：\`${payload.orig_hpp || '（無）'}\``,
+      `- **建議修改（HPP）**：\`${payload.proposed_hpp}\``,
+      payload.note ? `- **說明／理由**：${payload.note}` : '',
+      '',
+      jsonBlock ? `### 工作台結構化資料\n\`\`\`json\n${jsonBlock}\n\`\`\`` : '',
+    ]
+      .filter((l) => l !== '')
+      .join('\n');
+
+    let body = buildBody(fullJson);
+    if (body.length > 5500) {
+      const compactJson = JSON.stringify({
+        dialect: payload.dialect,
+        han: payload.han,
+        orig_hpp: payload.orig_hpp,
+        joined_hpp: payload.proposed_hpp,
+        note: payload.note || undefined,
+      });
+      body = buildBody(compactJson);
+    }
+
+    const params = new URLSearchParams({
+      title,
+      body,
+      labels: 'romaine-feedback',
+    });
+    return `${GITHUB_ISSUES_NEW_URL}?${params.toString()}`;
+  }
+
+  function loadTurnstileScript() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (fbTurnstileScriptPromise) return fbTurnstileScriptPromise;
+    fbTurnstileScriptPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.defer = true;
+      s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile 載入失敗')));
+      s.onerror = () => reject(new Error('無法載入 Cloudflare Turnstile'));
+      document.head.appendChild(s);
+    });
+    return fbTurnstileScriptPromise;
+  }
+
+  function collectCurrentFeedbackPayload() {
+    const han = inputEl ? inputEl.value.trim() : '';
+    const dialect = dialectSel ? dialectSel.value : 'xiien';
+    const proposedHpp = engine ? engine.formatTokensToHpp(currentTokens, 'none') : '';
+    const note = noteEl ? noteEl.value.trim() : '';
+    const tokens = currentTokens.map((t) => ({
+      han: t.han,
+      hpp: t.hpp,
+      ...(t.punct ? { punct: true } : {}),
+      ...(t.nonCjk ? { nonCjk: true } : {}),
+      ...(t.isSpace ? { isSpace: true } : {}),
+      ...(t.noSandhi ? { noSandhi: t.noSandhi } : {}),
+      ...(t.sylBoundaries ? { sylBoundaries: t.sylBoundaries } : {}),
+    }));
+    return {
+      dialect,
+      source_ref: activeCertRef || null,
+      han,
+      orig_hpp: activeOrigHpp || '',
+      proposed_hpp: proposedHpp,
+      tokens,
+      note,
+    };
+  }
+
+  function closeFeedbackModal() {
+    if (fbModalEl) fbModalEl.hidden = true;
+  }
+
+  async function openFeedbackModal() {
+    if (!engine || !inputEl || !inputEl.value.trim() || !currentTokens.length) {
+      setStatus('請先輸入或載入例句再送出商榷');
+      return;
+    }
+    const payload = collectCurrentFeedbackPayload();
+    const substantial = hasSubstantialFeedbackChange({
+      origHpp: payload.orig_hpp,
+      proposedHpp: payload.proposed_hpp,
+      note: payload.note,
+    });
+
+    if (!fbModalEl) {
+      fbModalEl = document.createElement('div');
+      fbModalEl.id = 'wbFeedbackModal';
+      fbModalEl.className = 'wb-fb-backdrop';
+      fbModalEl.hidden = true;
+      fbModalEl.innerHTML = `
+        <div class="wb-fb-dialog" role="dialog" aria-modal="true" aria-labelledby="wbFbTitle">
+          <div class="wb-fb-head">
+            <strong id="wbFbTitle">💬 送出審校結果與作者商榷</strong>
+            <button type="button" class="wb-icon-btn" id="wbFbCloseBtn" aria-label="關閉">&times;</button>
+          </div>
+          <div class="wb-fb-body">
+            <div class="wb-fb-preview" id="wbFbPreview"></div>
+            <div class="wb-fb-warn" id="wbFbWarn" hidden>
+              請先在工作台微調讀音／斷詞，或於下方補充至少 8 字商榷說明，再送出回報。
+            </div>
+            <div class="wb-fb-track">
+              <div class="wb-fb-track-title">軌道一：GitHub 公開商榷（推薦，支援來回討論）</div>
+              <button type="button" id="wbFbGithubBtn" class="wb-btn wb-btn-primary">↗ 前往 GitHub 開 Issue 商榷</button>
+            </div>
+            <div class="wb-fb-track">
+              <div class="wb-fb-track-title">軌道二：站內直接送出（免 GitHub 帳號）</div>
+              <div class="wb-fb-fields">
+                <input type="text" id="wbFbName" placeholder="您的稱呼（選填）" maxlength="60" />
+                <input type="text" id="wbFbContact" placeholder="聯絡方式 Email／LINE（選填，方便回覆商榷）" maxlength="120" />
+                <input type="text" id="wbFbProposalCode" placeholder="提案碼（選填，核發後免限流）" maxlength="80" />
+                <textarea id="wbFbNoteExtra" rows="2" placeholder="補充商榷說明（300 字內；若未改動音節，請寫至少 8 字理由）" maxlength="300"></textarea>
+                <input type="text" id="wbFbWebsite" class="wb-fb-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+              </div>
+              <div id="wbFbTurnstileWrap" class="wb-fb-turnstile"></div>
+              <div class="wb-fb-site-actions">
+                <button type="button" id="wbFbSiteSubmitBtn" class="wb-btn">送出站內商榷</button>
+                <span class="wb-fb-site-status" id="wbFbSiteStatus">檢查站內通道中…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(fbModalEl);
+      document.getElementById('wbFbCloseBtn').addEventListener('click', closeFeedbackModal);
+      fbModalEl.addEventListener('click', (e) => {
+        if (e.target === fbModalEl) closeFeedbackModal();
+      });
+    }
+
+    const previewEl = document.getElementById('wbFbPreview');
+    const warnEl = document.getElementById('wbFbWarn');
+    const ghBtn = document.getElementById('wbFbGithubBtn');
+    const extraNoteEl = document.getElementById('wbFbNoteExtra');
+    const siteBtn = document.getElementById('wbFbSiteSubmitBtn');
+    const siteStatus = document.getElementById('wbFbSiteStatus');
+    const turnstileWrap = document.getElementById('wbFbTurnstileWrap');
+
+    const proposalCodeEl = document.getElementById('wbFbProposalCode');
+    try {
+      proposalCodeEl.value = localStorage.getItem('romaineProposalCode') || '';
+    } catch {}
+    extraNoteEl.value = payload.note || '';
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const changed = payload.orig_hpp && payload.proposed_hpp !== payload.orig_hpp;
+    previewEl.innerHTML = `
+      <div><strong>漢字：</strong>${esc(payload.han)}</div>
+      <div><strong>原結果：</strong><code>${esc(payload.orig_hpp || '（無）')}</code></div>
+      <div><strong>修改後：</strong><code class="${changed ? 'wb-fb-diff' : ''}">${esc(payload.proposed_hpp)}</code></div>
+    `;
+
+    const refreshGateUI = () => {
+      const mergedNote = extraNoteEl.value.trim();
+      const ok = hasSubstantialFeedbackChange({
+        origHpp: payload.orig_hpp,
+        proposedHpp: payload.proposed_hpp,
+        note: mergedNote,
+      });
+      warnEl.hidden = ok;
+      ghBtn.disabled = !ok;
+      return ok;
+    };
+    refreshGateUI();
+    extraNoteEl.oninput = refreshGateUI;
+
+    ghBtn.onclick = () => {
+      const merged = { ...payload, note: extraNoteEl.value.trim() };
+      if (!hasSubstantialFeedbackChange({ origHpp: merged.orig_hpp, proposedHpp: merged.proposed_hpp, note: merged.note })) {
+        warnEl.hidden = false;
+        return;
+      }
+      window.open(buildGithubFeedbackUrl(merged), '_blank', 'noopener');
+      closeFeedbackModal();
+    };
+
+    fbTurnstileToken = '';
+    turnstileWrap.innerHTML = '';
+    siteBtn.disabled = true;
+    siteStatus.textContent = '檢查站內通道中…';
+    fbModalEl.hidden = false;
+
+    try {
+      const apiUrl = getFeedbackApiUrl();
+      const cfgResp = await fetch(`${apiUrl}?action=config`);
+      const cfg = await parseJsonResponseSafe(cfgResp);
+      if (!cfgResp.ok || (cfg && cfg._nonJson)) {
+        siteStatus.textContent = (cfg && cfg.error) || '站內後端尚未啟用，請先使用上方 GitHub 商榷。';
+        return;
+      }
+      if (!cfg || !cfg.enabled || !cfg.siteKey) {
+        siteStatus.textContent = '站內通道尚未啟用（待配置 Turnstile），請先使用上方 GitHub 商榷。';
+        return;
+      }
+      const turnstile = await loadTurnstileScript();
+      siteStatus.textContent = '請先完成上方人機驗證';
+      fbTurnstileWidgetId = turnstile.render(turnstileWrap, {
+        sitekey: cfg.siteKey,
+        callback: (token) => {
+          fbTurnstileToken = token;
+          siteBtn.disabled = false;
+          siteStatus.textContent = '人機驗證通過，可送出';
+        },
+        'expired-callback': () => {
+          fbTurnstileToken = '';
+          siteBtn.disabled = true;
+          siteStatus.textContent = '驗證已過期，請重新驗證';
+        },
+      });
+
+      siteBtn.onclick = async () => {
+        const mergedNote = extraNoteEl.value.trim();
+        if (!hasSubstantialFeedbackChange({ origHpp: payload.orig_hpp, proposedHpp: payload.proposed_hpp, note: mergedNote })) {
+          warnEl.hidden = false;
+          return;
+        }
+        if (!fbTurnstileToken) {
+          siteStatus.textContent = '請先完成人機驗證';
+          return;
+        }
+        siteBtn.disabled = true;
+        siteStatus.textContent = '送出中…';
+        try {
+          const proposalCode = proposalCodeEl ? proposalCodeEl.value.trim() : '';
+          try {
+            if (proposalCode) localStorage.setItem('romaineProposalCode', proposalCode);
+            else localStorage.removeItem('romaineProposalCode');
+          } catch {}
+          const versions = await getFeedbackVersions();
+          const resp = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tier: 2,
+              ...payload,
+              note: mergedNote,
+              contact_name: document.getElementById('wbFbName').value.trim(),
+              contact_info: document.getElementById('wbFbContact').value.trim(),
+              website: document.getElementById('wbFbWebsite').value,
+              elapsed_ms: Date.now() - feedbackEditStartedAt,
+              turnstile_token: fbTurnstileToken,
+              proposal_code: proposalCode,
+              submitter_id: getSubmitterId(),
+              ...versions,
+            }),
+          });
+          const data = await parseJsonResponseSafe(resp);
+          if (resp.status === 403 && data && data.blocked) {
+            const mailto = data.mailto || 'mailto:aiuanyu777@gmail.com';
+            siteStatus.innerHTML = `<span class="wb-fb-blocked-msg">${esc(data.error)} <a href="${esc(mailto)}">寄信聯絡站長</a></span>`;
+            siteBtn.disabled = false;
+            return;
+          }
+          if (!resp.ok) {
+            siteStatus.textContent = data.error || `送出失敗（HTTP ${resp.status}）`;
+            siteBtn.disabled = false;
+            return;
+          }
+          setStatus(`已送出站內商榷（#${data.id || 'ok'}），感謝回饋！`);
+          closeFeedbackModal();
+        } catch (err) {
+          siteStatus.textContent = `連線失敗：${err.message}`;
+          siteBtn.disabled = false;
+        }
+      };
+    } catch {
+      siteStatus.textContent = '站內通道目前無法連線，請先使用上方 GitHub 公開商榷。';
+    }
+  }
+
+  let adminModalEl = null;
+
+  async function openAdminModal() {
+    if (!adminModalEl) {
+      adminModalEl = document.createElement('div');
+      adminModalEl.id = 'wbAdminModal';
+      adminModalEl.className = 'wb-fb-backdrop';
+      adminModalEl.hidden = true;
+      adminModalEl.innerHTML = `
+        <div class="wb-fb-dialog wb-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="wbAdminTitle">
+          <div class="wb-fb-head">
+            <strong id="wbAdminTitle">📋 站長回報排行榜與防濫用後台</strong>
+            <button type="button" class="wb-icon-btn" id="wbAdminCloseBtn" aria-label="關閉">&times;</button>
+          </div>
+          <div class="wb-fb-body">
+            <div class="wb-admin-bar">
+              <input type="password" id="wbAdminKeyInput" placeholder="輸入 X-Admin-Key" autocomplete="off" />
+              <select id="wbAdminStatusSel">
+                <option value="pending">待處理 (pending)</option>
+                <option value="resolved">已解決 (resolved)</option>
+                <option value="accepted">已採納 (accepted)</option>
+                <option value="rejected">已駁回 (rejected)</option>
+                <option value="archived">已封存 (archived)</option>
+                <option value="all">全部</option>
+              </select>
+              <button type="button" id="wbAdminLoadBtn" class="wb-btn wb-btn-primary">載入排行榜</button>
+              <button type="button" id="wbAdminMaintainBtn" class="wb-btn" title="自動結案引擎已修正項目並封存 30 天低分項目">🧹 自動結案／封存</button>
+              <button type="button" id="wbAdminCodeBtn" class="wb-btn" title="核發 Trusted 提案碼給申請人">🔑 核發提案碼</button>
+            </div>
+            <div class="wb-admin-status" id="wbAdminStatus">請輸入管理金鑰載入前 20 名回報</div>
+            <div class="wb-admin-list" id="wbAdminList"></div>
+            <div class="wb-admin-more-wrap" id="wbAdminMoreWrap" hidden>
+              <button type="button" id="wbAdminShowAllBtn" class="wb-btn">展開其餘回報（顯示前 200 名）</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(adminModalEl);
+      document.getElementById('wbAdminCloseBtn').addEventListener('click', () => {
+        adminModalEl.hidden = true;
+      });
+      adminModalEl.addEventListener('click', (e) => {
+        if (e.target === adminModalEl) adminModalEl.hidden = true;
+      });
+    }
+
+    const keyInput = document.getElementById('wbAdminKeyInput');
+    const statusSel = document.getElementById('wbAdminStatusSel');
+    const loadBtn = document.getElementById('wbAdminLoadBtn');
+    const maintainBtn = document.getElementById('wbAdminMaintainBtn');
+    const codeBtn = document.getElementById('wbAdminCodeBtn');
+    const statusMsg = document.getElementById('wbAdminStatus');
+    const listEl = document.getElementById('wbAdminList');
+    const moreWrap = document.getElementById('wbAdminMoreWrap');
+    const showAllBtn = document.getElementById('wbAdminShowAllBtn');
+
+    try {
+      const savedKey = sessionStorage.getItem('romaineFeedbackAdminKey') || '';
+      if (savedKey) keyInput.value = savedKey;
+    } catch {}
+
+    let currentLimit = 20;
+    let lastItems = [];
+
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const adminFetch = async (url, opts = {}) => {
+      const key = keyInput.value.trim();
+      try {
+        if (key) sessionStorage.setItem('romaineFeedbackAdminKey', key);
+      } catch {}
+      const headers = { ...(opts.headers || {}), 'X-Admin-Key': key };
+      return fetch(url, { ...opts, headers });
+    };
+
+    const enrichItemClientSide = (item) => {
+      let score = Number(item.score || 0);
+      const badges = [];
+      let isAutoResolved = false;
+
+      let ref = null;
+      try {
+        ref = item.source_ref ? JSON.parse(item.source_ref) : null;
+      } catch {}
+
+      if (window.romaineTableOverlay && typeof window.romaineTableOverlay.getVerifiedItem === 'function') {
+        const verified = window.romaineTableOverlay.getVerifiedItem(
+          item.dialect,
+          (ref && ref.level) || '',
+          (ref && ref.id) || '',
+          item.han,
+        );
+        if (verified) {
+          score -= 20;
+          badges.push({ text: '已在黃金語料', cls: 'is-golden' });
+        }
+      }
+
+      if (engine && item.dialect === dialectSel?.value) {
+        if (item.tier === 1 && item.syllable_han && typeof engine.getCharCandidates === 'function') {
+          const cands = engine.getCharCandidates(item.syllable_han);
+          const inDict = cands.some((c) => c.hpp === item.proposed_hpp);
+          if (inDict) {
+            score += 15;
+            badges.push({ text: '教典有此音', cls: 'is-dict' });
+          } else if (cands.length > 0) {
+            score -= 10;
+            badges.push({ text: '查無此音', cls: 'is-nodict' });
+          }
+        }
+        try {
+          const curToks = engine.segmentAndConvert(item.han);
+          if (item.tier === 2 && item.proposed_hpp) {
+            const curHpp = engine.formatTokensToHpp(curToks, 'none');
+            if (curHpp === item.proposed_hpp) {
+              isAutoResolved = true;
+              badges.push({ text: '引擎已修正', cls: 'is-resolved' });
+            }
+          } else if (item.tier === 1 && item.syllable_idx !== null && item.proposed_hpp) {
+            const flatSyls = [];
+            for (const t of curToks) {
+              if (t.punct || t.nonCjk || t.isComment) continue;
+              for (const s of (t.hpp || '').trim().split(/\s+/).filter(Boolean)) flatSyls.push(s);
+            }
+            if (flatSyls[item.syllable_idx] === item.proposed_hpp) {
+              isAutoResolved = true;
+              badges.push({ text: '引擎已修正', cls: 'is-resolved' });
+            }
+          }
+        } catch {}
+      }
+
+      return { ...item, clientScore: score, badges, isAutoResolved, parsedRef: ref };
+    };
+
+    const loadSummary = async (limit = currentLimit) => {
+      const key = keyInput.value.trim();
+      if (!key) {
+        statusMsg.textContent = '請先輸入管理金鑰';
+        return;
+      }
+      currentLimit = limit;
+      statusMsg.textContent = '載入中…';
+      listEl.innerHTML = '';
+      moreWrap.hidden = true;
+      try {
+        const resp = await adminFetch(`${getFeedbackApiUrl()}?action=summary&status=${encodeURIComponent(statusSel.value)}&limit=${limit}`);
+        const data = await parseJsonResponseSafe(resp);
+        if (!resp.ok || (data && data._nonJson)) {
+          statusMsg.textContent = (data && data.error) || `載入失敗（${resp.status}）`;
+          return;
+        }
+        const enriched = (data.items || []).map(enrichItemClientSide).sort((a, b) => b.clientScore - a.clientScore);
+        lastItems = enriched;
+        statusMsg.textContent = `共 ${data.totalCount || enriched.length} 筆彙總（顯示前 ${enriched.length} 名｜模式：${data.mode || 'full'}）`;
+        moreWrap.hidden = !((data.totalCount || 0) > enriched.length && limit <= 20);
+
+        if (!enriched.length) {
+          listEl.innerHTML = '<div class="wb-admin-empty">目前沒有符合條件的回報紀錄</div>';
+          return;
+        }
+
+        const tierLabel = { 0: '0 一鍵', 1: '1 點字', 2: '2 工作台' };
+        listEl.innerHTML = enriched
+          .map(
+            (it, idx) => `
+            <div class="wb-admin-item" data-idx="${idx}">
+              <div class="wb-admin-item-head">
+                <span class="wb-admin-score">分數 ${it.clientScore}</span>
+                <span class="wb-admin-tier">${tierLabel[it.tier] || it.tier}</span>
+                <span class="wb-admin-dialect">${esc(DIALECT_OPTIONS.find((d) => d.key === it.dialect)?.label || it.dialect)}</span>
+                <span class="wb-admin-count">${it.distinct_submitters || 1} 人回報</span>
+                ${it.submitter_status === 'trusted' ? '<span class="wb-admin-badge is-trusted">Trusted</span>' : ''}
+                ${it.submitter_status === 'blocked' ? '<span class="wb-admin-badge is-blocked">Blocked</span>' : ''}
+                ${it.badges.map((b) => `<span class="wb-admin-badge ${b.cls}">${esc(b.text)}</span>`).join('')}
+              </div>
+              <div class="wb-admin-han">${esc(it.han)}</div>
+              ${it.tier === 1
+                ? `<div class="wb-admin-diff">音節 #${it.syllable_idx}（${esc(it.syllable_han)}）：<code>${esc(it.orig_syllable_hpp)}</code> → <code class="wb-fb-diff">${esc(it.proposed_hpp)}</code></div>`
+                : it.tier === 2
+                  ? `<div class="wb-admin-diff"><code>${esc(it.orig_hpp)}</code> → <code class="wb-fb-diff">${esc(it.proposed_hpp)}</code></div>`
+                  : `<div class="wb-admin-diff">原輸出：<code>${esc(it.orig_hpp || '（無）')}</code></div>`}
+              ${it.note ? `<div class="wb-admin-note">說明：${esc(it.note)}</div>` : ''}
+              <div class="wb-admin-meta">
+                ${it.contact_name || it.contact_info ? `聯絡：${esc(it.contact_name)} ${esc(it.contact_info)} ｜ ` : ''}
+                引擎：${esc(it.engine_ver || '-')} ｜ 資料：${esc(it.data_ver || '-')}
+              </div>
+              <div class="wb-admin-actions">
+                <button type="button" class="wb-btn wb-btn-sm" data-act="load" data-idx="${idx}">載入工作台</button>
+                <button type="button" class="wb-btn wb-btn-sm" data-act="accept" data-idx="${idx}">採納</button>
+                <button type="button" class="wb-btn wb-btn-sm" data-act="resolve" data-idx="${idx}">已解</button>
+                <button type="button" class="wb-btn wb-btn-sm" data-act="reject" data-idx="${idx}">駁回</button>
+                <button type="button" class="wb-btn wb-btn-sm" data-act="trust" data-idx="${idx}">設 Trusted</button>
+                <button type="button" class="wb-btn wb-btn-sm wb-btn-danger" data-act="block" data-idx="${idx}">封鎖 Flag</button>
+              </div>
+            </div>
+          `,
+          )
+          .join('');
+
+        listEl.querySelectorAll('button[data-act]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const it = lastItems[Number(btn.dataset.idx)];
+            if (!it) return;
+            const act = btn.dataset.act;
+            if (act === 'load') {
+              let parsedToks = null;
+              try {
+                const t = JSON.parse(it.tokens_json || '[]');
+                if (Array.isArray(t) && t.length) parsedToks = t;
+              } catch {}
+              adminModalEl.hidden = true;
+              await loadRow({
+                han: it.han,
+                dialect: it.dialect,
+                level: (it.parsedRef && it.parsedRef.level) || '',
+                rowId: (it.parsedRef && it.parsedRef.id) || '',
+                sourceType: (it.parsedRef && it.parsedRef.sourceType) || '',
+                word: (it.parsedRef && it.parsedRef.word) || '',
+              });
+              if (parsedToks && engine) {
+                currentTokens = parsedToks;
+                renderTokens();
+                renderOutput();
+              }
+              return;
+            }
+            if (act === 'accept' || act === 'resolve' || act === 'reject') {
+              const statusMap = { accept: 'accepted', resolve: 'resolved', reject: 'rejected' };
+              await adminFetch(getFeedbackApiUrl(), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: it.ids, status: statusMap[act] }),
+              });
+              loadSummary(currentLimit);
+              return;
+            }
+            if (act === 'trust' || act === 'block') {
+              const nextSt = act === 'trust' ? 'trusted' : 'blocked';
+              if (it.ip_hash) {
+                await adminFetch(getFeedbackApiUrl(), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'set_submitter_status', key_hash: it.ip_hash, key_type: 'ip', status: nextSt }),
+                });
+              }
+              if (it.submitter_id) {
+                await adminFetch(getFeedbackApiUrl(), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'set_submitter_status', key_hash: it.submitter_id, key_type: 'submitter', status: nextSt }),
+                });
+              }
+              loadSummary(currentLimit);
+            }
+          });
+        });
+      } catch (err) {
+        statusMsg.textContent = `連線失敗：${err.message}`;
+      }
+    };
+
+    loadBtn.onclick = () => loadSummary(20);
+    statusSel.onchange = () => loadSummary(20);
+    showAllBtn.onclick = () => loadSummary(200);
+    maintainBtn.onclick = async () => {
+      const resolvedIds = lastItems.filter((x) => x.isAutoResolved).flatMap((x) => x.ids || []);
+      if (resolvedIds.length) {
+        await adminFetch(getFeedbackApiUrl(), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: resolvedIds, status: 'resolved' }),
+        });
+      }
+      const archResp = await adminFetch(getFeedbackApiUrl(), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'archive_stale' }),
+      });
+      const archRes = await parseJsonResponseSafe(archResp);
+      statusMsg.textContent = `已自動結案 ${resolvedIds.length} 筆、封存 ${archRes.archived || 0} 筆過期項目`;
+      loadSummary(currentLimit);
+    };
+    codeBtn.onclick = async () => {
+      const label = window.prompt('請輸入申請人稱呼／備註（選填）：') || '';
+      const randomCode = `HAK-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const code = window.prompt('將核發以下提案碼（可直接修改，至少 6 碼）：', randomCode);
+      if (!code || code.trim().length < 6) return;
+      const codeResp = await adminFetch(getFeedbackApiUrl(), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_proposal_code', code: code.trim(), label: label.trim() }),
+      });
+      const res = await parseJsonResponseSafe(codeResp);
+      if (res && res.ok) {
+        statusMsg.textContent = `已核發提案碼：${code.trim()}（已設為 Trusted）`;
+      } else {
+        statusMsg.textContent = (res && res.error) || '核發失敗';
+      }
+    };
+
+    adminModalEl.hidden = false;
+    if (keyInput.value.trim()) loadSummary(20);
   }
 
   function init() {
@@ -1529,5 +2212,7 @@
     openWithText,
     loadRow,
     updateLocalCount,
+    buildGithubFeedbackUrl,
+    hasSubstantialFeedbackChange,
   };
 })();

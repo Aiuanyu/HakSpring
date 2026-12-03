@@ -29,9 +29,10 @@
     '）': ')',
   };
 
-  // 信賴度權重：official(3) > supp-derived(2, 補字典/多音字補音/沿襲) > supp-nisim(1, 廣韻擬音)
+  // 信賴度權重：official(3) > loanword(2.5, 外來語) > supp-derived(2, 補字典/多音字補音/沿襲) > supp-nisim(1, 廣韻擬音)
   const TRUST_RANK = {
     official: 3,
+    loanword: 2.5,
     'supp-derived': 2,
     'supp-nisim': 1,
   };
@@ -282,6 +283,7 @@
         { level: '高級', file: 'data/cert/115四高.json' },
       ],
       supp: 'data/supp/補字典-四.json',
+      loanwords: 'data/loanwords/外來語-四.json',
       stats: 'data/romaine/xiien_stats.json',
       prefs: 'data/romaine/xiien_prefs.json',
     },
@@ -299,6 +301,7 @@
       ],
       extractNanBracket: true,
       supp: 'data/supp/補字典-南.json',
+      loanwords: 'data/loanwords/外來語-四.json',
       stats: 'data/romaine/namxiian_stats.json',
       prefs: 'data/romaine/namxiian_prefs.json',
     },
@@ -315,6 +318,7 @@
         { level: '高級', file: 'data/cert/115海高.json' },
       ],
       supp: 'data/supp/補字典-海.json',
+      loanwords: 'data/loanwords/外來語-海.json',
       stats: 'data/romaine/hoiliug_stats.json',
       prefs: 'data/romaine/hoiliug_prefs.json',
     },
@@ -331,6 +335,7 @@
         { level: '高級', file: 'data/cert/115大高.json' },
       ],
       supp: 'data/supp/補字典-大.json',
+      loanwords: 'data/loanwords/外來語-大.json',
       stats: 'data/romaine/taibu_stats.json',
       prefs: 'data/romaine/taibu_prefs.json',
     },
@@ -347,6 +352,7 @@
         { level: '高級', file: 'data/cert/115平高.json' },
       ],
       supp: 'data/supp/補字典-平.json',
+      loanwords: 'data/loanwords/外來語-平.json',
       stats: 'data/romaine/ngiaupin_stats.json',
       prefs: 'data/romaine/ngiaupin_prefs.json',
     },
@@ -363,6 +369,7 @@
         { level: '高級', file: 'data/cert/115安高.json' },
       ],
       supp: 'data/supp/補字典-安.json',
+      loanwords: 'data/loanwords/外來語-安.json',
       stats: 'data/romaine/zhioon_stats.json',
       prefs: 'data/romaine/zhioon_prefs.json',
     },
@@ -591,14 +598,16 @@
       const certFiles = cfg.cert.map((c) => `${basePath}/${c.file}`);
       const suppFile = `${basePath}/${cfg.supp}`;
       const curatedFile = `${basePath}/${cfg.supp.replace('data/supp/補字典-', 'data/curated/加詞-')}`;
+      const loanwordsFile = cfg.loanwords ? `${basePath}/${cfg.loanwords}` : null;
       const isSixian = targetDialect === 'xiien';
       const isRaoping = targetDialect === 'ngiaupin';
 
-      const [gipJson, certJsons, suppJson, curatedJson, statsJson, prefsJson, sandhiJson, rtmJson, nanGipJson, nanSuppJson] = await Promise.all([
+      const [gipJson, certJsons, suppJson, curatedJson, loanwordsJson, statsJson, prefsJson, sandhiJson, rtmJson, nanGipJson, nanSuppJson] = await Promise.all([
         fetch(gipFile).then((r) => r.json()),
         Promise.all(certFiles.map((f) => fetch(f).then((r) => r.json()))),
         fetch(suppFile).then((r) => r.json()),
         fetch(curatedFile).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        loanwordsFile ? fetch(loanwordsFile).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
         fetch(`${basePath}/${cfg.stats}`, { cache: 'no-cache' }).then((r) => r.json()),
         fetch(`${basePath}/${cfg.prefs}`, { cache: 'no-cache' }).then((r) => r.json()),
         this.sandhiRules ? Promise.resolve(this.sandhiRules) : fetch(`${basePath}/sandhi_rules.json`).then((r) => r.json()),
@@ -820,6 +829,30 @@
             for (const item of hpps) {
               if (item.hpp.split(' ').length === hLen) {
                 this._addCandidate(h, item.hpp, 'official', '愛灣語加詞', seen, '愛灣語加詞');
+              }
+            }
+          }
+        }
+      }
+
+      // 1c. 外來語詞庫（data/loanwords/外來語-*.json，權重略低於教典／認證、高於補字典拆音）
+      if (loanwordsJson && loanwordsJson.content) {
+        const lwRows = parseCsv(loanwordsJson.content || '');
+        for (const r of lwRows) {
+          const hanSegs = String(r.han || '').split(/[／/]/).map((s) => s.trim()).filter(Boolean);
+          const hppSegs = String(r.hpp || '').split(/[／/]/).map((s) => s.trim()).filter(Boolean);
+          const pairs = hanSegs.length > 1 && hanSegs.length === hppSegs.length
+            ? hanSegs.map((hs, idx) => [hs, hppSegs[idx]])
+            : [[r.han, r.hpp]];
+          for (const [segHan, segHpp] of pairs) {
+            const hans = cleanHanVariants(segHan);
+            const hpps = cleanHppVariants(segHpp);
+            for (const h of hans) {
+              const hLen = Array.from(h).length;
+              for (const item of hpps) {
+                if (item.hpp.split(' ').length === hLen) {
+                  this._addCandidate(h, item.hpp, 'loanword', '外來語', seen);
+                }
               }
             }
           }
@@ -1204,7 +1237,9 @@
           if ((cands && cands.length) || synKind) {
             matched = true;
             const topTrust = cands && cands.length ? (TRUST_RANK[cands[0].trust] || 1) : 2;
-            const trustPenalty = synKind ? 0.2 : (topTrust === 3 ? 0 : topTrust === 2 ? 0.8 : 2.5);
+            const trustPenalty = synKind
+              ? 0.2
+              : (topTrust === 3 ? 0 : topTrust === 2.5 ? 0.35 : topTrust === 2 ? 0.8 : 2.5);
             const freq = (this.unigram[w] || 0) + (this.learnedUnigram[w] || 0) + (hasOpenBook ? 500 : synKind ? 5 : 0) + 0.5;
             const biKey = prevWord ? `${prevWord}\t${w}` : '';
             const bi = biKey ? ((this.bigram[biKey] || 0) + (this.learnedBigram[biKey] || 0)) : 0;
@@ -2039,8 +2074,22 @@
       return rule.else || null;
     }
 
+    /** 查詢單字或詞彙的候選讀音清單（依權重去重排序） */
+    getCharCandidates(han) {
+      if (!han || !this.lexicon) return [];
+      const entries = this.lexicon.get(String(han).trim()) || [];
+      const seen = new Set();
+      const out = [];
+      for (const e of entries) {
+        if (!e || !e.hpp || seen.has(e.hpp)) continue;
+        seen.add(e.hpp);
+        out.push({ hpp: e.hpp, trust: e.trust || 'unknown', label: e.label || '' });
+      }
+      return out;
+    }
+
     /** 依目前連詞模式產出整句含連讀變調 <ruby> 標記的 HTML（可選 script: 'hpp'|'pfs'|'gip'|'auto'） */
-    formatTokensToSandhiHtml(tokens, joiningMode = 'none', noSandhiMarkerOverride = null, script = 'hpp') {
+    formatTokensToSandhiHtml(tokens, joiningMode = 'none', noSandhiMarkerOverride = null, script = 'hpp', wrapSyllables = false) {
       const resolved = this._resolveDisplayScript(script);
       const esc = (s) =>
         String(s)
@@ -2087,6 +2136,7 @@
         } else {
           const syls = (tok.hpp || '').trim().split(/\s+/).filter(Boolean);
           const dispSyls = syls.map((s) => this._convertSyllableForScript(s, resolved));
+          const hanChars = Array.from(tok.han || '').filter((c) => CJK_CHAR_RE.test(c));
           for (let i = 0; i < syls.length; i++) {
             let sepBefore = '';
             if (i > 0) {
@@ -2094,7 +2144,15 @@
               sepBefore = this._getScriptSeparator(resolved, joiningMode, forced, syls[i - 1], dispSyls[i - 1], syls[i]);
             }
             if (sepBefore) stream.push({ type: 'sep', text: sepBefore });
-            stream.push({ type: 'syl', text: syls[i], dispText: dispSyls[i], noSandhi: Boolean(tok.noSandhi && tok.noSandhi[i]) });
+            const hanChar = hanChars.length === syls.length ? hanChars[i] : (hanChars[0] || '');
+            stream.push({
+              type: 'syl',
+              text: syls[i],
+              dispText: dispSyls[i],
+              noSandhi: Boolean(tok.noSandhi && tok.noSandhi[i]),
+              hanChar,
+              tokenHan: tok.han || '',
+            });
           }
           if (tok.nanHpp) {
             const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
@@ -2109,6 +2167,12 @@
 
       let out = '';
       let prevSyl = '';
+      let sylIdx = 0;
+      const wrapSylHtml = (html, item) => {
+        if (!wrapSyllables) return html;
+        const idx = sylIdx++;
+        return `<span class="romaine-syl-pick" data-syl-idx="${idx}" data-syl-hpp="${esc(item.text)}" data-syl-han="${esc(item.hanChar || '')}" data-tok-han="${esc(item.tokenHan || '')}" title="點字建議讀音">${html}</span>`;
+      };
       for (let i = 0; i < stream.length; i++) {
         const item = stream[i];
         if (item.type === 'newline') {
@@ -2129,7 +2193,7 @@
           const disp = item.dispText || item.text;
           if (item.noSandhi) {
             prevSyl = '';
-            out += `<ruby class="sandhi-none">${esc(disp)}<rt>${esc(noSandhiSym)}</rt></ruby>`;
+            out += wrapSylHtml(`<ruby class="sandhi-none">${esc(disp)}<rt>${esc(noSandhiSym)}</rt></ruby>`, item);
             continue;
           }
           let nextSyl = null;
@@ -2150,9 +2214,9 @@
             : null;
           prevSyl = item.text;
           if (newTone) {
-            out += `<ruby class="sandhi-t${esc(newTone)}">${esc(disp)}<rt>${esc(newTone)}</rt></ruby>`;
+            out += wrapSylHtml(`<ruby class="sandhi-t${esc(newTone)}">${esc(disp)}<rt>${esc(newTone)}</rt></ruby>`, item);
           } else {
-            out += esc(disp);
+            out += wrapSylHtml(esc(disp), item);
           }
         }
       }

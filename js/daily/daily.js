@@ -578,17 +578,20 @@ const DailyWord = (function () {
     }
     
 
-    const applyDailySentenceRomaine = async (blockEl, parts, rowObj, dialectHint, levelName) => {
+    const applyDailySentenceRomaine = async (blockEl, parts, rowObj, dialectHint, levelName, sourceTypeHint) => {
       if (!blockEl || !parts || !parts.length) return;
       if (!window.romaineTableOverlay || typeof window.romaineTableOverlay.renderSentenceOverlay !== 'function') return;
       const cleanLines = parts.map((s) => s.replace(/^(例|例如)\s*[：:]\s*/, '').trim()).filter(Boolean);
       if (!cleanLines.length) return;
+      const resolvedSourceType = sourceTypeHint || (levelName === '外來' ? 'loanwords' : (levelName ? 'cert' : 'gip'));
       const res = await window.romaineTableOverlay.renderSentenceOverlay({
         han: cleanLines.join('\n'),
         hanLines: cleanLines,
         dialect: dialectHint,
         level: levelName || '',
-        rowId: (rowObj && rowObj['編號']) || '',
+        rowId: (rowObj && (rowObj['編號'] || rowObj['序號'])) || '',
+        sourceType: resolvedSourceType,
+        word: (rowObj && (rowObj['客家語'] || rowObj['詞彙'])) || '',
         includeEditBtn: false,
       });
       if (!res || !res.pairItems || !res.pairItems.length) return;
@@ -776,7 +779,8 @@ const DailyWord = (function () {
         sentenceParts,
         row,
         originalDialectInfo.腔名 || dialect,
-        originalDialectInfo.級名 || level
+        originalDialectInfo.級名 || level,
+        isGip ? 'gip' : (level === '外來' ? 'loanwords' : 'cert')
       );
     }
 
@@ -982,7 +986,8 @@ const DailyWord = (function () {
                      sentenceRaw.split('<br>').map(s => s.trim()).filter(s => s !== ''),
                      foundItem,
                      itemDialectInfo.腔名 || itemDialectInfo.腔,
-                     itemDialectInfo.級名 || ''
+                     itemDialectInfo.級名 || '',
+                     isGip ? 'gip' : (itemDialectInfo.級名 === '外來' ? 'loanwords' : 'cert')
                    );
                  }
                  

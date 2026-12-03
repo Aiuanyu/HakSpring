@@ -523,6 +523,306 @@
     activeTipTarget = null;
   }
 
+  function getFeedbackApiUrl() {
+    try {
+      const host = window.location && window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || /\.hakspring\.pages\.dev$/.test(host) || host === 'hakspring.pages.dev') {
+        return '/api/feedback';
+      }
+    } catch {}
+    return 'https://hakspring.pages.dev/api/feedback';
+  }
+
+  async function parseJsonResponseSafe(resp) {
+    const text = await resp.text();
+    try {
+      return text ? JSON.parse(text) : null;
+    } catch {
+      const isLocalStatic = /^(localhost|127\.0\.0\.1)$/.test((window.location && window.location.hostname) || '');
+      return {
+        _nonJson: true,
+        error: isLocalStatic
+          ? `本機純靜態伺服器無 /api/feedback 後端（HTTP ${resp.status}），請改用 wrangler pages dev 或線上站測試`
+          : `伺服器回應非 JSON（HTTP ${resp.status}）`,
+      };
+    }
+  }
+
+  function getSubmitterId() {
+    const key = 'romaineFeedbackSubmitterId';
+    try {
+      let sid = localStorage.getItem(key);
+      if (!sid) {
+        sid = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+          ? crypto.randomUUID()
+          : `sub-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+        localStorage.setItem(key, sid);
+      }
+      return sid;
+    } catch {
+      return '';
+    }
+  }
+
+  function getProposalCode() {
+    try {
+      return localStorage.getItem('romaineProposalCode') || '';
+    } catch {
+      return '';
+    }
+  }
+
+  let cachedDataVer = '';
+  let dataVerPromise = null;
+  function getEngineVersion() {
+    try {
+      const el = document.querySelector('script[src*="js/romaine-auto.js"]');
+      if (el) {
+        const m = String(el.getAttribute('src') || '').match(/[?&]v=([^&]+)/);
+        if (m) return `romaine-auto.js?v=${m[1]}`;
+      }
+    } catch {}
+    return 'romaine-auto.js';
+  }
+
+  async function getDataVersion() {
+    if (cachedDataVer) return cachedDataVer;
+    if (window.currentDataVersion) {
+      cachedDataVer = String(window.currentDataVersion);
+      return cachedDataVer;
+    }
+    if (!dataVerPromise) {
+      dataVerPromise = fetch('data/data_version.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          cachedDataVer = d && d.version ? String(d.version) : '';
+          return cachedDataVer;
+        })
+        .catch(() => '');
+    }
+    return dataVerPromise;
+  }
+
+  let activeSylPopover = null;
+  function closeSyllablePopover() {
+    if (activeSylPopover) {
+      activeSylPopover.remove();
+      activeSylPopover = null;
+    }
+  }
+
+  function showBlockedAlert(anchorEl, data) {
+    closeStatusTip();
+    const tip = document.createElement('div');
+    tip.className = 'romaine-status-tip romaine-blocked-tip';
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const mailto = (data && data.mailto) || 'mailto:aiuanyu777@gmail.com';
+    const msg = (data && data.error) || '為著避免濫用機制，請寄信仔聯絡站長 aiuanyu777@gmail.com 打開提案權。';
+    tip.innerHTML = `${esc(msg)} <a href="${esc(mailto)}" style="color:#ffd54f;text-decoration:underline;margin-left:4px;">寄信聯絡站長</a>`;
+    document.body.appendChild(tip);
+    const rect = anchorEl.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    let left = Math.max(8, Math.min(rect.left, window.innerWidth - tipRect.width - 8));
+    let top = rect.top - tipRect.height - 8;
+    if (top < 8) top = rect.bottom + 8;
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+    activeTipEl = tip;
+    activeTipTarget = anchorEl;
+    activeTipTimer = setTimeout(closeStatusTip, 8000);
+  }
+
+  let sylTurnstilePromise = null;
+  function loadTurnstileForPopover() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (sylTurnstilePromise) return sylTurnstilePromise;
+    sylTurnstilePromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.defer = true;
+      s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile 載入失敗')));
+      s.onerror = () => reject(new Error('無法載入 Cloudflare Turnstile'));
+      document.head.appendChild(s);
+    });
+    return sylTurnstilePromise;
+  }
+
+  async function openSyllablePopover({
+    targetEl,
+    eng,
+    dialect,
+    sourceRef,
+    han,
+    origHpp,
+    sylIdx,
+    origSylHpp,
+    sylHan,
+    tokHan,
+  }) {
+    closeSyllablePopover();
+    const pop = document.createElement('div');
+    pop.id = 'romaineSyllablePopover';
+    pop.className = 'romaine-syl-popover';
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const cands = eng && typeof eng.getCharCandidates === 'function' ? eng.getCharCandidates(sylHan) : [];
+    const candChipsHtml = cands.length
+      ? cands
+          .slice(0, 10)
+          .map(
+            (c) =>
+              `<button type="button" class="romaine-syl-chip${c.hpp === origSylHpp ? ' is-current' : ''}" data-hpp="${esc(c.hpp)}" title="${esc(c.label)}">${esc(c.hpp)}</button>`,
+          )
+          .join('')
+      : '<span class="romaine-syl-empty">（辭典無其他單字讀音，請直接輸入）</span>';
+
+    pop.innerHTML = `
+      <div class="romaine-syl-pop-head">
+        <span>點字建議讀音：<strong>${esc(sylHan || tokHan || '?')}</strong>（目前：<code>${esc(origSylHpp)}</code>）</span>
+        <button type="button" class="romaine-syl-pop-close" aria-label="關閉">&times;</button>
+      </div>
+      <div class="romaine-syl-cands">${candChipsHtml}</div>
+      <div class="romaine-syl-form">
+        <input type="text" class="romaine-syl-input" value="${esc(origSylHpp)}" placeholder="輸入建議拼音（HPP）" maxlength="60" />
+        <input type="text" class="romaine-syl-note" placeholder="簡短說明（選填，300 字內；填寫需人機驗證）" maxlength="300" />
+        <input type="text" class="wb-fb-honeypot romaine-syl-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="romaine-syl-turnstile" hidden></div>
+        <div class="romaine-syl-actions">
+          <button type="button" class="romaine-syl-submit">送出建議</button>
+          <span class="romaine-syl-status"></span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(pop);
+    activeSylPopover = pop;
+
+    const rect = targetEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    let left = Math.max(8, Math.min(rect.left, window.innerWidth - popRect.width - 8));
+    let top = rect.bottom + 6;
+    if (top + popRect.height > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - popRect.height - 6);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+
+    const inputEl = pop.querySelector('.romaine-syl-input');
+    const noteInput = pop.querySelector('.romaine-syl-note');
+    const hpInput = pop.querySelector('.romaine-syl-hp');
+    const tsWrap = pop.querySelector('.romaine-syl-turnstile');
+    const submitBtn = pop.querySelector('.romaine-syl-submit');
+    const statusEl = pop.querySelector('.romaine-syl-status');
+    let tsToken = '';
+    let tsRendered = false;
+
+    pop.addEventListener('click', (e) => e.stopPropagation());
+    pop.querySelector('.romaine-syl-pop-close').addEventListener('click', closeSyllablePopover);
+
+    pop.querySelectorAll('.romaine-syl-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        inputEl.value = chip.dataset.hpp || '';
+        pop.querySelectorAll('.romaine-syl-chip').forEach((c) => c.classList.remove('is-selected'));
+        chip.classList.add('is-selected');
+      });
+    });
+
+    noteInput.addEventListener('input', async () => {
+      const hasNote = noteInput.value.trim().length > 0;
+      tsWrap.hidden = !hasNote;
+      if (hasNote && !tsRendered) {
+        tsRendered = true;
+        try {
+          const cfgResp = await fetch(`${getFeedbackApiUrl()}?action=config`);
+          const cfg = await parseJsonResponseSafe(cfgResp);
+          if (!cfgResp.ok || (cfg && cfg._nonJson)) {
+            tsWrap.textContent = (cfg && cfg.error) || '站內後端尚未啟用，請清空說明直接選音送出。';
+            return;
+          }
+          if (!cfg || !cfg.turnstileEnabled || !cfg.siteKey) {
+            tsWrap.textContent = '站內人機驗證未啟用，請清空說明直接選音送出。';
+            return;
+          }
+          const ts = await loadTurnstileForPopover();
+          tsWrap.innerHTML = '';
+          ts.render(tsWrap, {
+            sitekey: cfg.siteKey,
+            callback: (tok) => {
+              tsToken = tok;
+            },
+            'expired-callback': () => {
+              tsToken = '';
+            },
+          });
+        } catch (err) {
+          tsRendered = false;
+          tsWrap.textContent = `無法載入人機驗證：${err && err.message ? err.message : '請稍後再試'}`;
+        }
+      }
+    });
+
+    submitBtn.addEventListener('click', async () => {
+      const proposed = inputEl.value.trim();
+      const note = noteInput.value.trim();
+      if (!proposed) {
+        statusEl.textContent = '請輸入建議拼音';
+        return;
+      }
+      if (proposed === origSylHpp && !note) {
+        statusEl.textContent = '請選擇或輸入不同的讀音';
+        return;
+      }
+      if (note && !tsToken) {
+        statusEl.textContent = '填寫說明須先完成人機驗證';
+        return;
+      }
+      submitBtn.disabled = true;
+      statusEl.textContent = '送出中…';
+      try {
+        const dataVer = await getDataVersion();
+        const resp = await fetch(getFeedbackApiUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tier: 1,
+            dialect,
+            source_ref: sourceRef,
+            han,
+            syllable_idx: sylIdx,
+            syllable_han: sylHan,
+            orig_syllable_hpp: origSylHpp,
+            orig_hpp: origHpp,
+            proposed_hpp: proposed,
+            note,
+            website: hpInput.value,
+            turnstile_token: tsToken || undefined,
+            engine_ver: getEngineVersion(),
+            data_ver: dataVer,
+            submitter_id: getSubmitterId(),
+            proposal_code: getProposalCode(),
+          }),
+        });
+        const data = await parseJsonResponseSafe(resp);
+        if (resp.status === 403 && data && data.blocked) {
+          closeSyllablePopover();
+          showBlockedAlert(targetEl, data);
+          return;
+        }
+        if (!resp.ok) {
+          statusEl.textContent = (data && data.error) || `送出失敗（${resp.status}）`;
+          submitBtn.disabled = false;
+          return;
+        }
+        closeSyllablePopover();
+        targetEl.classList.add('is-suggested');
+        showStatusTip(targetEl, '已送出音節建議，感謝回饋！');
+      } catch (err) {
+        statusEl.textContent = `連線失敗：${err.message}`;
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
   function showStatusTip(targetEl, text) {
     if (!targetEl || !text) return;
     if (activeTipTarget === targetEl && activeTipEl) {
@@ -753,6 +1053,8 @@
     dialect,
     level = '',
     rowId = '',
+    sourceType = '',
+    word = '',
     openBook = null,
     includeEditBtn = false,
     onEdit = null,
@@ -761,6 +1063,11 @@
     const verifiedItem = getVerifiedItem(dialect, level, rowId, sentText);
     const eng = await getEngine(dialect);
     if (!eng || !enabled) return null;
+
+    const resolvedSourceType = sourceType || (level === '外來' ? 'loanwords' : (level ? 'cert' : 'gip'));
+    const sourceRef = (rowId || level || word || sourceType)
+      ? { sourceType: resolvedSourceType, dialect, level: level || '', id: rowId || '', word: word || '' }
+      : null;
 
     const raopingTracks = dialect === 'ngiaupin' ? getRaopingTracksPref() : ['zhuk'];
     const useMultiRaoping =
@@ -787,7 +1094,7 @@
         eng.populateNanSubTokens(rowTokens);
       }
       rawHppHtml = rowTokens
-        ? eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto')
+        ? eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto', true)
         : formatPlainFallbackByScript(verifiedItem.joined_hpp || '', eng);
       if (useMultiRaoping && rowTokens) {
         for (const tk of raopingTracks) {
@@ -809,7 +1116,8 @@
           ? window.RomaineAutoEngine.expandRaopingSentenceVariants(sentText)
           : { hasVariant: false, zhuk: sentText, zhuolan: sentText, taoyuan: sentText };
       const zhukToks = eng.segmentAndConvert(exp.zhuk, ob.mainMap);
-      const zhukHtml = eng.formatTokensToSandhiHtml(zhukToks, 'none', null, 'auto');
+      const zhukHtml = eng.formatTokensToSandhiHtml(zhukToks, 'none', null, 'auto', true);
+      if (!rowTokens) rowTokens = zhukToks;
 
       for (const tk of raopingTracks) {
         let html = '';
@@ -846,7 +1154,7 @@
       }
     } else {
       rowTokens = eng.segmentAndConvert(sentText, openBookMap);
-      rawHppHtml = eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto');
+      rawHppHtml = eng.formatTokensToSandhiHtml(rowTokens, 'none', null, 'auto', true);
       trackLinesMap.zhuk = rawHppHtml.split('\n');
       if (trackLinesMap.zhuk.length > pairCount) pairCount = trackLinesMap.zhuk.length;
     }
@@ -892,6 +1200,27 @@
         hppTextSpan.title = statusTitle;
         const hppLineHtml = (trackLinesMap[tk] && trackLinesMap[tk][i] !== undefined) ? trackLinesMap[tk][i] : '';
         hppTextSpan.innerHTML = tk === 'zhuk' ? applyHppVariantColors(hppLineHtml, dialect) : hppLineHtml;
+        if (tk === 'zhuk' && rowTokens) {
+          const origHppStr = eng.formatTokensToHpp(rowTokens, 'none');
+          hppTextSpan.addEventListener('click', (e) => {
+            const sylEl = e.target && e.target.closest ? e.target.closest('.romaine-syl-pick') : null;
+            if (!sylEl) return;
+            e.preventDefault();
+            e.stopPropagation();
+            openSyllablePopover({
+              targetEl: sylEl,
+              eng,
+              dialect,
+              sourceRef,
+              han: sentText,
+              origHpp: origHppStr,
+              sylIdx: Number(sylEl.dataset.sylIdx || 0),
+              origSylHpp: sylEl.dataset.sylHpp || '',
+              sylHan: sylEl.dataset.sylHan || '',
+              tokHan: sylEl.dataset.tokHan || '',
+            });
+          });
+        }
         hppDiv.appendChild(hppTextSpan);
 
         const statusIcon = document.createElement('button');
@@ -911,6 +1240,59 @@
           showStatusTip(statusIcon, statusTitle);
         });
         hppDiv.appendChild(statusIcon);
+
+        if (tIdx === 0 && i === 0) {
+          const origHppStr = rowTokens ? eng.formatTokensToHpp(rowTokens, 'none') : ((verifiedItem && verifiedItem.joined_hpp) || '');
+          const flagBtn = document.createElement('button');
+          flagBtn.type = 'button';
+          flagBtn.className = 'romaine-flag-btn';
+          flagBtn.textContent = '🚩';
+          flagBtn.title = '這句怪怪（一鍵回報）';
+          flagBtn.setAttribute('aria-label', '這句怪怪（一鍵回報）');
+          flagBtn.addEventListener('mousedown', stopIconEvent);
+          flagBtn.addEventListener('mouseup', stopIconEvent);
+          flagBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (flagBtn.dataset.sending === '1') return;
+            flagBtn.dataset.sending = '1';
+            try {
+              const dataVer = await getDataVersion();
+              const resp = await fetch(getFeedbackApiUrl(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tier: 0,
+                  dialect,
+                  source_ref: sourceRef,
+                  han: sentText,
+                  orig_hpp: origHppStr,
+                  engine_ver: getEngineVersion(),
+                  data_ver: dataVer,
+                  submitter_id: getSubmitterId(),
+                  proposal_code: getProposalCode(),
+                }),
+              });
+              const data = await parseJsonResponseSafe(resp);
+              if (resp.status === 403 && data && data.blocked) {
+                showBlockedAlert(flagBtn, data);
+                return;
+              }
+              if (!resp.ok) {
+                showStatusTip(flagBtn, (data && data.error) || `回報失敗（${resp.status}）`);
+                return;
+              }
+              flagBtn.classList.add('is-flagged');
+              flagBtn.textContent = '🚩✓';
+              showStatusTip(flagBtn, data.duplicate ? '已記錄過您的回報' : '已記錄：這句怪怪，感謝回報！');
+            } catch (err) {
+              showStatusTip(flagBtn, `連線失敗：${err.message}`);
+            } finally {
+              flagBtn.dataset.sending = '';
+            }
+          });
+          hppDiv.appendChild(flagBtn);
+        }
 
         if (includeEditBtn && typeof onEdit === 'function' && tIdx === 0 && i === 0) {
           const editBtn = document.createElement('button');
@@ -999,6 +1381,8 @@
       dialect,
       level: opts.level || '',
       rowId: opts.rowId || '',
+      sourceType: opts.sourceType || '',
+      word: opts.word || '',
       openBook: opts.openBook || null,
       includeEditBtn: Boolean(opts.includeEditBtn),
       onEdit: opts.onEdit || null,
@@ -1012,8 +1396,9 @@
     const sentSpan = td3.querySelector('.sentence');
     if (!sentSpan) return;
 
-    const { dialect, level, rowId } = detectContextInfo(row);
+    const { dialect, level, rowId, sourceType } = detectContextInfo(row);
     if (!dialect) return;
+    const cellWord = extractCleanCellWord(row);
 
     const hanLines = splitSentenceHtmlLines(sentSpan.innerHTML);
     const tmpDiv = document.createElement('div');
@@ -1040,6 +1425,8 @@
       dialect,
       level,
       rowId,
+      sourceType,
+      word: cellWord,
       openBook,
       includeEditBtn: true,
       onEdit: () => {
@@ -1320,7 +1707,20 @@
     refreshFromStorage,
     getVerifiedItem,
     renderSentenceOverlay,
+    getFeedbackApiUrl,
+    parseJsonResponseSafe,
+    getSubmitterId,
+    getProposalCode,
+    getEngineVersion,
+    getDataVersion,
+    showBlockedAlert,
   };
+
+  document.addEventListener('click', (e) => {
+    if (activeSylPopover && !activeSylPopover.contains(e.target)) {
+      closeSyllablePopover();
+    }
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

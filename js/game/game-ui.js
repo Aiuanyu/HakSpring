@@ -1265,7 +1265,11 @@ function appendSentenceUI(feedback, question) {
         ? translationTextValue.replace(/"/g, '').replace(/\r/g, '').split(/<br\s*\/?>|\n/i).map((s) => s.trim()).filter(Boolean)
         : [];
       const qFull = typeof getFullLevelName === 'function' ? getFullLevelName(dialectName) : dialectName;
-      const lvlMatch = qFull.match(/(基礎級|初級|中級|中高級|高級)/);
+      const lvlMatch = qFull.match(/(基礎級|初級|中級|中高級|高級|外來)/);
+      const qDataVar = question.targetWord.dataVarName || getQuestionDataVarName(question) || '';
+      const qSourceType = (question.targetWord.source === 'gip' || qDataVar.startsWith('教典'))
+        ? 'gip'
+        : ((lvlMatch && lvlMatch[1] === '外來') ? 'loanwords' : 'cert');
       window.romaineTableOverlay
         .renderSentenceOverlay({
           han: sentText,
@@ -1273,7 +1277,9 @@ function appendSentenceUI(feedback, question) {
           transLines,
           dialect: qFull,
           level: lvlMatch ? lvlMatch[1] : '',
-          rowId: question.targetWord.編號 || '',
+          rowId: question.targetWord.編號 || question.targetWord.序號 || '',
+          sourceType: qSourceType,
+          word: question.targetWord.客家語 || '',
           includeEditBtn: false,
         })
         .then((res) => {
