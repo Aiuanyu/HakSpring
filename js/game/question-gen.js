@@ -292,6 +292,10 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   if (typeof beginFamiliarityBatch === 'function') {
     beginFamiliarityBatch();
   }
+  // 學習進度一局淨讀一擺（見 game-progress.js 个 beginProgressBatch）
+  if (typeof beginProgressBatch === 'function') {
+    beginProgressBatch();
+  }
 
   try {
     const todayEpochDay = Math.floor(Date.now() / 86400000);
@@ -507,7 +511,45 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
     if (typeof endFamiliarityBatch === 'function') {
       endFamiliarityBatch();
     }
+    if (typeof endProgressBatch === 'function') {
+      endProgressBatch();
+    }
   }
+}
+
+// ---- 遊戲音檔網址（20261203）----
+// 遊戲各題型、各畫面要擺喇叭以前，一律經過這兩個函式，照「這個詞／這句」實際有無音檔決定。
+// 教典題目（dataVarName 以「教典」起頭）來源名用 gip，詞音檔另外對照 js/game/gip-audio-missing.js
+// （scripts/check_gip_audio_curl.py 實測 404 个編號）；教典資料無例句音檔欄位，constructSentenceAudioUrl 自然回傳 null。
+function gameWordVarName(word) {
+  if (!word) return '';
+  if (word.dataVarName) return word.dataVarName;
+  return (word.progressKey && typeof varNameFromProgressKey === 'function') ? varNameFromProgressKey(word.progressKey) : '';
+}
+function gameAudioSourceName(word) {
+  const v = gameWordVarName(word);
+  return v.startsWith('教典') ? 'gip' + v : 'cert' + v;
+}
+let gipAudioMissingSets = null;
+function isGipAudioMissing(word) {
+  const map = (typeof window !== 'undefined' && window.GIP_AUDIO_MISSING) || null;
+  if (!map) return false;
+  if (!gipAudioMissingSets) {
+    gipAudioMissingSets = {};
+    Object.keys(map).forEach(k => { gipAudioMissingSets[k] = new Set(map[k]); });
+  }
+  const set = gipAudioMissingSets[gameWordVarName(word)];
+  return !!(set && set.has(word.編號));
+}
+function gameWordAudioUrl(word) {
+  if (!word || typeof constructWordAudioUrl !== 'function') return null;
+  const src = gameAudioSourceName(word);
+  if (src.startsWith('gip') && isGipAudioMissing(word)) return null;
+  return constructWordAudioUrl(word, src);
+}
+function gameSentenceAudioUrl(word) {
+  if (!word || typeof constructSentenceAudioUrl !== 'function') return null;
+  return constructSentenceAudioUrl(word, gameAudioSourceName(word));
 }
 
 /**
@@ -522,6 +564,8 @@ function isEligibleForType(targetWord, type) {
     return sentences.some(s => s.includes(cleanWord));
   }
   if (type === 'l') {
+    // 無詞音檔就毋出聽力題（教典對照實測缺漏名單，認證照 NAmedias 等規則）
+    if (typeof constructWordAudioUrl === 'function' && !gameWordAudioUrl(targetWord)) return false;
     const tableName = typeof getFullLevelName === 'function' ? getFullLevelName(targetWord.dataVarName) : `cert${targetWord.dataVarName}`;
     const missing = typeof getMissingAudioInfo === 'function' ? getMissingAudioInfo(tableName, targetWord.分類, targetWord.編號) : null;
     if (missing && missing.word === false) return false;

@@ -1108,6 +1108,28 @@ function mergeDailyStatsByLevel(localObj, cloudObj, syncedObj) {
 }
 
 /**
+ * 收藏 id 正規化（20261203）：教典收藏統一做「g＋腔字＋流水號:詞目」，例 `g四10927:淚淒淒`，
+ * 摎學習進度鍵名（`g四10927|m`）共樣規格。舊格式 `g教典四gip-10927:…`（遊戲產个）、
+ * `g四gip-10927:…`（日日一詞產个）一律轉過來；認證（c 頭）毋變。冪等，重複做無影響。
+ */
+function normalizeDailyFavKey(k) {
+  if (typeof k !== 'string' || k.charAt(0) !== 'g') return k;
+  const i = k.indexOf(':');
+  const id = i === -1 ? k : k.slice(0, i);
+  const rest = i === -1 ? '' : k.slice(i);
+  return 'g' + id.slice(1).replace(/^教典/, '').replace(/gip-/, '') + rest;
+}
+// { key: 時間 } 个鍵全部正規化；撞著共樣个鍵，時間取較新
+function normalizeDailyFavMap(m) {
+  const out = {};
+  for (const [k, ts] of Object.entries(m || {})) {
+    const nk = normalizeDailyFavKey(k);
+    if (!out[nk] || ts > out[nk]) out[nk] = ts;
+  }
+  return out;
+}
+
+/**
  * 每日一詞收藏合併：逐項單調（聯集）＋ tombstone
  * items 與 tomb 皆存儲 { key: timestamp }，以最新時間為準。
  */
@@ -1126,12 +1148,13 @@ function mergeDailyFavs(localObj, cloudObj) {
     return items || {};
   };
 
-  const localItems = normalizeItems(local.items);
-  const cloudItems = normalizeItems(cloud.items);
+  // 教典收藏 id 舊格式先轉成新格式（normalizeDailyFavKey），兩邊格式無共樣也合併得著
+  const localItems = normalizeDailyFavMap(normalizeItems(local.items));
+  const cloudItems = normalizeDailyFavMap(normalizeItems(cloud.items));
 
   // 2. 合併 tomb (取兩邊最新時間戳)
-  const mergedTomb = { ...(local.tomb || {}) };
-  for (const [key, ts] of Object.entries(cloud.tomb || {})) {
+  const mergedTomb = normalizeDailyFavMap(local.tomb);
+  for (const [key, ts] of Object.entries(normalizeDailyFavMap(cloud.tomb))) {
     if (!mergedTomb[key] || ts > mergedTomb[key]) {
       mergedTomb[key] = ts;
     }
@@ -1945,6 +1968,7 @@ if (typeof module !== 'undefined' && module.exports) {
     mergeProgress,
     mergeDailyStats,
     mergeDailyFavs,
+    normalizeDailyFavKey,
     mergeFamiliarity,
     mergeAudioProfiles,
     mergeBoolPref,
