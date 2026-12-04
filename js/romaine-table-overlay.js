@@ -8,6 +8,7 @@
   'use strict';
 
   const STORAGE_KEY = 'romaineAutoSentenceEnabled';
+  const FIRST_VISIT_BANNER_DISMISSED_KEY = 'romaineFirstVisitBannerDismissed';
   const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/u;
 
   let enabled = localStorage.getItem(STORAGE_KEY) !== 'false';
@@ -1039,6 +1040,53 @@
     bar.style.display = 'flex';
   }
 
+  function isFirstVisitBannerDismissed() {
+    try {
+      return localStorage.getItem(FIRST_VISIT_BANNER_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function dismissFirstVisitBanner() {
+    try {
+      localStorage.setItem(FIRST_VISIT_BANNER_DISMISSED_KEY, '1');
+    } catch {}
+    const banner = document.getElementById('romaineFirstVisitBanner');
+    if (banner) banner.remove();
+  }
+
+  function syncFirstVisitBanner(generated) {
+    const existing = document.getElementById('romaineFirstVisitBanner');
+    const hasAutoHpp = Boolean(generated && generated.querySelector('.romaine-auto-hpp'));
+    const shouldShow = enabled && !isFirstVisitBannerDismissed() && hasAutoHpp;
+
+    if (!shouldShow) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    if (existing) return;
+
+    const banner = document.createElement('div');
+    banner.id = 'romaineFirstVisitBanner';
+    banner.className = 'romaine-first-visit-banner';
+    banner.setAttribute('role', 'note');
+    banner.innerHTML =
+      '<span class="romaine-banner-text">💡 新功能「句 Lo」：<em>斜體</em>為程式自動推導的例句羅馬字，難免有誤；正體為人工校對。點任一音節或 🚩 可直接指正，點上方「句 Lo」可隨時關閉。</span>' +
+      '<button type="button" class="romaine-banner-close" aria-label="關閉提示">知吔 ✕</button>';
+
+    const closeBtn = banner.querySelector('.romaine-banner-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        dismissFirstVisitBanner();
+      });
+    }
+
+    const anchorTarget = generated.closest('.main-workspace-layout') || generated;
+    anchorTarget.insertAdjacentElement('beforebegin', banner);
+  }
+
   function updateToggleButton() {
     const btn = document.getElementById('autoSentenceHppBtn');
     if (!btn) return;
@@ -1175,7 +1223,7 @@
       pair.className = 'romaine-pair ' + (isVerified ? 'is-verified' : 'is-auto');
 
       const statusTitle = isVerified
-        ? '作者已初校（待社群回報確認）'
+        ? '愛灣語已初校（待社群回報確認）'
         : '單純程式產生，還毋曾經過人工檢驗，請細義使用！';
       const activeTracks = useMultiRaoping ? raopingTracks : ['zhuk'];
 
@@ -1478,6 +1526,7 @@
 
     if (!enabled) {
       ensureRaopingMainBar(generated, false);
+      syncFirstVisitBanner(generated);
       for (const el of generated.querySelectorAll('.romaine-interleaved')) {
         const td3 = el.closest('td[data-label="例句"]');
         if (td3) {
@@ -1507,6 +1556,7 @@
     for (const row of rows) {
       await renderRowOverlay(row);
     }
+    syncFirstVisitBanner(generated);
   }
 
   function scheduleApply() {
@@ -1615,8 +1665,13 @@
       updateToggleButton();
       btn.addEventListener('click', () => {
         enabled = !enabled;
-        localStorage.setItem(STORAGE_KEY, String(enabled));
+        try {
+          localStorage.setItem(STORAGE_KEY, String(enabled));
+        } catch {}
         updateToggleButton();
+        if (!enabled) {
+          syncFirstVisitBanner(document.getElementById('generated'));
+        }
         scheduleApply();
       });
     }
@@ -1632,7 +1687,14 @@
               !n.closest?.('.romaine-interleaved')
           )
         );
-        if (hasRelevant) scheduleApply();
+        if (hasRelevant) {
+          scheduleApply();
+        } else if (
+          mutations.some((m) => m.removedNodes.length > 0) &&
+          !generated.querySelector('.romaine-auto-hpp')
+        ) {
+          syncFirstVisitBanner(generated);
+        }
       });
       observer.observe(generated, { childList: true, subtree: true });
       scheduleApply();
@@ -1666,6 +1728,7 @@
     if (rowEl && enabled) {
       resetRowOverlay(rowEl);
       await renderRowOverlay(rowEl);
+      syncFirstVisitBanner(document.getElementById('generated'));
     } else if (enabled) {
       refreshFromStorage();
     }

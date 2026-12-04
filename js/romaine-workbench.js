@@ -345,7 +345,7 @@
 
       <div class="wb-footer">
         <button type="button" id="wbSaveBtn" class="wb-btn wb-btn-primary">儲存／核可</button>
-        <button type="button" id="wbFeedbackBtn" class="wb-btn" title="將修改後个審校結果送出與作者商榷">💬 商榷／回報</button>
+        <button type="button" id="wbFeedbackBtn" class="wb-btn" title="將修改後个審校結果送出與愛灣語商榷">💬 商榷／回報</button>
         <button type="button" id="wbAdminBtn" class="wb-btn" title="站長回報排行榜與防濫用管理">📋 回報後台</button>
         <button type="button" id="wbDeleteBtn" class="wb-btn wb-btn-danger" title="從本機暫存刪除此筆黃金語料" hidden>刪除此筆</button>
         <button type="button" id="wbExportBtn" class="wb-btn">匯出 JSON</button>
@@ -1708,7 +1708,7 @@
       fbModalEl.innerHTML = `
         <div class="wb-fb-dialog" role="dialog" aria-modal="true" aria-labelledby="wbFbTitle">
           <div class="wb-fb-head">
-            <strong id="wbFbTitle">💬 送出審校結果與作者商榷</strong>
+            <strong id="wbFbTitle">💬 送出審校結果與愛灣語商榷</strong>
             <button type="button" class="wb-icon-btn" id="wbFbCloseBtn" aria-label="關閉">&times;</button>
           </div>
           <div class="wb-fb-body">

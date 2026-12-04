@@ -8406,3 +8406,81 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 .lw-dialect-group {
   max-width: 100%;
 }
+
+/* === 句 Lo 首次導覽／免責提示橫幅 === */
+.romaine-first-visit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  max-width: 900px;
+  margin: 6px auto 10px auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #98d8b7;
+  background: #ecfdf5;
+  color: #14532d;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+.romaine-first-visit-banner .romaine-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.romaine-first-visit-banner .romaine-banner-text em {
+  font-style: italic;
+  font-weight: 600;
+}
+.romaine-first-visit-banner .romaine-banner-close {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 83, 45, 0.35);
+  background: #ffffff;
+  color: #14532d;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.romaine-first-visit-banner .romaine-banner-close:hover {
+  background: #14532d;
+  color: #ffffff;
+  border-color: #14532d;
+}
+@media (max-width: 639px) {
+  .romaine-first-visit-banner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .romaine-first-visit-banner .romaine-banner-text {
+    flex: 1 1 100%;
+  }
+  .romaine-first-visit-banner .romaine-banner-close {
+    margin-left: auto;
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .romaine-first-visit-banner {
+    background: #102a1d;
+    border-color: rgba(74, 222, 128, 0.35);
+    color: #dcfce7;
+  }
+  .romaine-first-visit-banner .romaine-banner-close {
+    background: #1b4332;
+    color: #ecfdf5;
+    border-color: #4ade80;
+  }
+  .romaine-first-visit-banner .romaine-banner-close:hover {
+    background: #4ade80;
+    color: #052e16;
+    border-color: #4ade80;
+  }
+}
