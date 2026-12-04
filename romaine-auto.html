@@ -389,12 +389,12 @@
 <body>
   <div class="container">
     <details class="card cert-loader" id="certLoaderCard" open>
-      <summary>CERT 認證例句載入器（邊學邊測）</summary>
+      <summary data-romaine-i18n="poc.certSummary">CERT 認證例句載入器（邊學邊測）</summary>
       <div class="cert-loader-controls">
         <select id="certLevelSelect" title="級別"></select>
         <select id="certCategorySelect" title="分類"></select>
-        <button type="button" id="certPrevBtn">◀ 上一句</button>
-        <button type="button" id="certNextBtn">下一句 ▶</button>
+        <button type="button" id="certPrevBtn" data-romaine-i18n="poc.certPrevBtn">◀ 上一句</button>
+        <button type="button" id="certNextBtn" data-romaine-i18n="poc.certNextBtn">下一句 ▶</button>
         <span class="status-line" id="certCounter"></span>
       </div>
       <div class="cert-active-meta" id="certActiveMeta" style="display:none"></div>
@@ -403,9 +403,9 @@
 
     <div class="main-col">
     <div class="card">
-      <h2 style="margin:0 0 8px">Romaine Auto PoC（多腔詞典／例句測試）</h2>
+      <h2 style="margin:0 0 8px" data-romaine-i18n="poc.heading">Romaine Auto PoC（多腔詞典／例句測試）</h2>
       <div class="toolbar">
-        <select id="dialectSelect" title="選擇腔調">
+        <select id="dialectSelect" title="擇腔頭" data-romaine-i18n-title="wb.dialectAria">
           <option value="xiien">四縣</option>
           <option value="namxiian">南四縣</option>
           <option value="hoiliug">海陸</option>
@@ -415,36 +415,36 @@
         </select>
         <label class="switch">
           <input type="checkbox" id="autoToggle" checked />
-          全自動即時產生
+          <span data-romaine-i18n="poc.autoLive">全自動即時產生</span>
         </label>
         <select id="joiningMode">
-          <option value="none">連寫（標準 HPP）</option>
-          <option value="hyphen">連字號（-）</option>
-          <option value="space">空格（　）</option>
+          <option value="none" data-romaine-i18n="poc.joinNone">連寫（標準 HPP）</option>
+          <option value="hyphen" data-romaine-i18n="wb.joinHyphen">連字號（-）</option>
+          <option value="space" data-romaine-i18n="poc.joinSpace">閬縫（　）</option>
         </select>
-        <select id="scriptModeSelect" title="書寫系統">
-          <option value="hpp">書寫：HPP</option>
-          <option value="pfs">書寫：四 PFS</option>
-          <option value="gip">書寫：GIP</option>
+        <select id="scriptModeSelect" title="書寫系統" data-romaine-i18n-title="wb.scriptAria">
+          <option value="hpp" data-romaine-i18n="wb.scriptHpp">書寫：HPP</option>
+          <option value="pfs" data-romaine-i18n="wb.scriptPfs">書寫：四 PFS</option>
+          <option value="gip" data-romaine-i18n="wb.scriptGip">書寫：GIP</option>
         </select>
-        <button class="primary" id="runBtn">立即轉換</button>
-        <button id="loadSampleBtn">載入 P0 範例</button>
-        <button id="evalP0Btn">跑 P0 基準分</button>
+        <button class="primary" id="runBtn" data-romaine-i18n="poc.runBtn">即時轉換</button>
+        <button id="loadSampleBtn" data-romaine-i18n="poc.loadSampleBtn">載入 P0 範例</button>
+        <button id="evalP0Btn" data-romaine-i18n="poc.evalP0Btn">跑 P0 基準分</button>
       </div>
-      <div class="status-line" id="statusLine" style="margin-top:8px">詞庫（教典＋認證＋補字典）載入中…</div>
+      <div class="status-line" id="statusLine" style="margin-top:8px" data-romaine-i18n="poc.statusLoading">詞庫（教典＋認證＋補字典）當在載入…</div>
       <div class="toolbar" style="margin-top:8px; gap:14px;">
-        <div class="radio-group" role="radiogroup" aria-label="無愛變調个標示字元">
-          <span>無愛變調个標示字元：</span>
+        <div class="radio-group" role="radiogroup" aria-label="無愛變調个標示字元" data-romaine-i18n-aria-label="settings.noSandhiMarkerLabel">
+          <span><span data-romaine-i18n="settings.noSandhiMarkerLabel">無愛變調个標示字元</span>：</span>
           <label><input type="radio" name="noSandhiMarker" value="#" /> <code>#</code></label>
           <label><input type="radio" name="noSandhiMarker" value="~" checked /> <code>~</code></label>
         </div>
         <label class="switch" style="font-size:13px; font-weight:500;">
           <input type="checkbox" id="unverifiedItalicToggle" checked />
-          毋曾有人審查過个句仔用竵體／斜體
+          <span data-romaine-i18n="settings.unverifiedItalicLabel">還毋曾有人審查過个句仔用竵體／斜體</span>
         </label>
         <label class="switch" style="font-size:13px; font-weight:500;">
           <input type="checkbox" id="trustUnderlineToggle" />
-          用底線表示例句羅馬字个可信度
+          <span data-romaine-i18n="settings.trustUnderlineLabel">用底線表示例句羅馬字个可信度</span>
         </label>
       </div>
       <div class="hint-line">
@@ -453,7 +453,7 @@
     </div>
 
     <div class="card">
-      <textarea id="inputHan" placeholder="輸入客話諸夏字…（試看：輕-井-澤、美=臺、恁+早、妳）"></textarea>
+      <textarea id="inputHan" placeholder="打入客話諸夏字…（試看：輕-井-澤、美=臺、恁+早、妳）" data-romaine-i18n-placeholder="poc.inputPlaceholder"></textarea>
     </div>
 
     <div class="card">
@@ -466,33 +466,33 @@
     <div class="card">
       <div class="toolbar" style="margin-bottom:8px; justify-content:space-between">
         <div class="toolbar">
-          <strong>HagPinPlus 輸出</strong>
+          <strong data-romaine-i18n="poc.outputHeading">HagPinPlus 輸出</strong>
           <label class="switch" style="font-size:13px;font-weight:500">
             <input type="checkbox" id="sandhiToggle" checked />
-            顯示變調 (Sandhi)
+            <span data-romaine-i18n="poc.showSandhi">顯示變調 (Sandhi)</span>
           </label>
         </div>
         <div class="toolbar">
-          <button id="copyBtn">複製結果</button>
-          <button class="primary" id="verifyBtn">✓ 確認校正並入庫（localStorage）</button>
-          <button id="saveAsNewBtn" style="display:none">另存別筆</button>
-          <button id="toggleVerifiedBtn">檢視黃金語料 (<span id="verifiedCount">0</span>)</button>
-          <button id="importBtn" type="button">匯入 JSON</button>
+          <button id="copyBtn" data-romaine-i18n="poc.copyBtn">複製結果</button>
+          <button class="primary" id="verifyBtn" data-romaine-i18n="poc.verifyBtn">✓ 確認校正並入庫（localStorage）</button>
+          <button id="saveAsNewBtn" style="display:none" data-romaine-i18n="poc.saveAsNewBtn">另存別筆</button>
+          <button id="toggleVerifiedBtn" data-romaine-i18n-html="poc.toggleVerifiedBtnHtml">看黃金語料 (<span id="verifiedCount">0</span>)</button>
+          <button id="importBtn" type="button" data-romaine-i18n="wb.importJson">匯入 JSON</button>
           <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" />
-          <button id="exportBtn">匯出 JSON</button>
+          <button id="exportBtn" data-romaine-i18n="wb.exportJson">匯出 JSON</button>
         </div>
       </div>
       <div class="output-box" id="outputHpp"></div>
       <div style="margin-top:10px;">
-        <textarea id="noteInput" rows="2" style="min-height:48px;font-size:14px;" placeholder="註解／校對備註（僅記入黃金語料，不影響轉換）"></textarea>
+        <textarea id="noteInput" rows="2" style="min-height:48px;font-size:14px;" placeholder="註解／校對備註（單淨記入黃金語料，無影響轉換）" data-romaine-i18n-placeholder="poc.notePlaceholder"></textarea>
       </div>
       <div class="hint-line" id="exportReminder" style="margin-top:8px;"></div>
     </div>
 
     <div class="card" id="verifiedPanel" style="display:none">
       <div class="toolbar" style="justify-content:space-between">
-        <strong>已存黃金語料（localStorage）</strong>
-        <button id="clearVerifiedBtn">清空全部</button>
+        <strong data-romaine-i18n="poc.verifiedTitle">既經存黃金語料（localStorage）</strong>
+        <button id="clearVerifiedBtn" data-romaine-i18n="poc.clearVerifiedBtn">清忒全部</button>
       </div>
       <div class="verified-list" id="verifiedList"></div>
     </div>
@@ -504,10 +504,10 @@
   <div class="dict-modal-overlay" id="dictModal" role="dialog" aria-modal="true" aria-labelledby="dictModalTitle">
     <div class="dict-modal-dialog">
       <div class="dict-modal-header">
-        <span class="dict-modal-title" id="dictModalTitle">客源翠詞典查詢</span>
+        <span class="dict-modal-title" id="dictModalTitle" data-romaine-i18n="poc.dictModalTitle">客源翠詞典查詢</span>
         <div class="dict-modal-actions">
-          <a class="dict-modal-ext" id="dictModalExtLink" href="#" target="_blank" rel="noopener">在新分頁開啟 ↗</a>
-          <button type="button" id="dictModalCloseBtn">✕ 關閉</button>
+          <a class="dict-modal-ext" id="dictModalExtLink" href="#" target="_blank" rel="noopener" data-romaine-i18n="poc.dictModalExtLink">在新分頁打開 ↗</a>
+          <button type="button" id="dictModalCloseBtn" data-romaine-i18n="poc.dictModalCloseBtn">✕ 關起來</button>
         </div>
       </div>
       <div class="dict-modal-cands" id="dictModalCands" style="display:none"></div>
@@ -518,6 +518,7 @@
   <script src="exclusions.js"></script>
   <script src="NAmedias.js"></script>
   <script src="js/romaine-join.js"></script>
+  <script src="js/romaine-i18n.js?v=1.0.0"></script>
   <script src="js/gip-converter.js"></script>
   <script src="js/pfs-converter.js"></script>
   <script src="js/gip-superscript.js"></script>

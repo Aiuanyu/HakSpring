@@ -132,17 +132,17 @@ function validateFeedbackPayload(body) {
 
   const tier = body.tier === undefined ? 2 : Number(body.tier);
   if (!Number.isInteger(tier) || !ALLOWED_TIERS.has(tier)) {
-    return { error: '無效的回饋層級' };
+    return { error: '無效个回饋層級' };
   }
 
   const dialect = String(body.dialect || '').trim();
   if (!ALLOWED_DIALECTS.has(dialect)) {
-    return { error: '無效的腔調代碼' };
+    return { error: '無效个腔調代碼' };
   }
 
   const han = String(body.han || '').trim();
   if (!han || han.length > 500 || !CJK_RE.test(han)) {
-    return { error: '漢字例句不可為空，且須包含漢字（500 字內）' };
+    return { error: '漢字例句做毋得係空个，還過愛包含漢字（500 字內）' };
   }
 
   const note = String(body.note || '').trim().slice(0, MAX_NOTE_LEN);
@@ -197,7 +197,7 @@ function validateFeedbackPayload(body) {
       return { error: '建議音節拼音格式無效' };
     }
     if (origSyllableHpp && proposedHpp === origSyllableHpp && !note) {
-      return { error: '請選擇或輸入不同的讀音，或填寫說明' };
+      return { error: '請擇還係打入無共樣个讀音，還係寫說明' };
     }
     return {
       data: {
@@ -225,12 +225,12 @@ function validateFeedbackPayload(body) {
   // 第 2 層：工作台完整審校
   const elapsedMs = Number(body.elapsed_ms);
   if (!Number.isFinite(elapsedMs) || elapsedMs < MIN_ELAPSED_MS) {
-    return { error: '操作時間過短，請仔細核對後再送出' };
+    return { error: '操作時間昶短，請詳細核對過後正送出' };
   }
 
   const proposedHpp = String(body.proposed_hpp || '').trim();
   if (!proposedHpp || proposedHpp.length > 1500) {
-    return { error: '修改後的羅馬字不可為空（1500 字內）' };
+    return { error: '修改過後个羅馬字做毋得係空个（1500 字內）' };
   }
 
   if (!Array.isArray(body.tokens) || body.tokens.length === 0 || body.tokens.length > 200) {
@@ -239,12 +239,12 @@ function validateFeedbackPayload(body) {
 
   const hasMeaningfulDiff = origHpp !== '' && proposedHpp !== origHpp;
   if (!hasMeaningfulDiff && note.length < MIN_NOTE_LEN_WHEN_UNCHANGED) {
-    return { error: `請先微調讀音／斷詞，或填寫至少 ${MIN_NOTE_LEN_WHEN_UNCHANGED} 字商榷說明` };
+    return { error: `請先微調讀音／斷詞，還係寫至少 ${MIN_NOTE_LEN_WHEN_UNCHANGED} 字商榷說明` };
   }
 
   const tokensJson = JSON.stringify(body.tokens);
   if (tokensJson.length > 35_000) {
-    return { error: 'tokens 資料過長' };
+    return { error: 'tokens 資料昶長' };
   }
 
   return {
@@ -423,10 +423,10 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (!isAdminAuthorized(request, env)) {
-    return jsonResponse({ error: '未授權存取' }, 401, request);
+    return jsonResponse({ error: '還吂授權存取' }, 401, request);
   }
   if (!env.DB) {
-    return jsonResponse({ error: '尚未綁定 D1 資料庫' }, 500, request);
+    return jsonResponse({ error: '還吂綁定 D1 資料庫' }, 500, request);
   }
 
   const action = url.searchParams.get('action') || 'list';
@@ -435,7 +435,7 @@ export async function onRequestGet({ request, env }) {
   const limit = Math.max(1, Math.min(200, Number.isFinite(limitRaw) ? limitRaw : ADMIN_DEFAULT_LIMIT));
 
   if (status !== 'all' && !ALLOWED_STATUSES.has(status)) {
-    return jsonResponse({ error: '無效的狀態篩選' }, 400, request);
+    return jsonResponse({ error: '無效个狀態篩選' }, 400, request);
   }
 
   if (action === 'summary') {
@@ -500,17 +500,17 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPatch({ request, env }) {
   if (!isAdminAuthorized(request, env)) {
-    return jsonResponse({ error: '未授權存取' }, 401, request);
+    return jsonResponse({ error: '還吂授權存取' }, 401, request);
   }
   if (!env.DB) {
-    return jsonResponse({ error: '尚未綁定 D1 資料庫' }, 500, request);
+    return jsonResponse({ error: '還吂綁定 D1 資料庫' }, 500, request);
   }
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return jsonResponse({ error: 'JSON 格式錯誤' }, 400, request);
+    return jsonResponse({ error: 'JSON 格式毋著' }, 400, request);
   }
 
   const action = (body && body.action) || 'update_status';
@@ -523,7 +523,7 @@ export async function onRequestPatch({ request, env }) {
     const status = String((body && body.status) || '').trim();
     const label = String((body && body.label) || '').trim().slice(0, 80);
     if (!keyHash || !ALLOWED_KEY_TYPES.has(keyType) || !ALLOWED_SUBMITTER_STATUSES.has(status)) {
-      return jsonResponse({ error: '無效的提交者參數' }, 400, request);
+      return jsonResponse({ error: '無效个提交者參數' }, 400, request);
     }
     await env.DB.prepare(
       `INSERT INTO romaine_submitters (key_hash, key_type, status, label, updated_at, created_at)
@@ -539,7 +539,7 @@ export async function onRequestPatch({ request, env }) {
     const code = String((body && body.code) || '').trim();
     const label = String((body && body.label) || '').trim().slice(0, 80);
     if (!code || code.length < 6 || code.length > 80) {
-      return jsonResponse({ error: '翠友碼長度須介於 6 至 80 字元' }, 400, request);
+      return jsonResponse({ error: '翠友碼長度愛在 6 到 80 字元之間' }, 400, request);
     }
     const codeHash = await sha256Hex(`${salt}code:${code}`);
     await env.DB.prepare(
@@ -572,7 +572,7 @@ export async function onRequestPatch({ request, env }) {
     : (Number.isInteger(Number(body && body.id)) && Number(body.id) > 0 ? [Number(body.id)] : []);
 
   if (!ids.length || !ALLOWED_STATUSES.has(status)) {
-    return jsonResponse({ error: '無效的 id 或 status' }, 400, request);
+    return jsonResponse({ error: '無效个 id 還係 status' }, 400, request);
   }
 
   const placeholders = ids.map(() => '?').join(', ');
@@ -587,26 +587,26 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
   const mode = getFeedbackMode(env);
   if (mode === 'off') {
     return jsonResponse(
-      { error: '站內回饋功能目前已暫停，請改用 GitHub 公開商榷' },
+      { error: '站內回饋功能這下既經暫停，請改用 GitHub 公開商榷' },
       503,
       request,
     );
   }
 
   if (!env.DB) {
-    return jsonResponse({ error: '尚未綁定 D1 資料庫' }, 500, request);
+    return jsonResponse({ error: '還吂綁定 D1 資料庫' }, 500, request);
   }
 
   const rawText = await request.text();
   if (rawText.length > MAX_BODY_BYTES) {
-    return jsonResponse({ error: '資料過大' }, 413, request);
+    return jsonResponse({ error: '資料昶大' }, 413, request);
   }
 
   let body;
   try {
     body = JSON.parse(rawText);
   } catch {
-    return jsonResponse({ error: 'JSON 格式錯誤' }, 400, request);
+    return jsonResponse({ error: 'JSON 格式毋著' }, 400, request);
   }
 
   const validated = validateFeedbackPayload(body);
@@ -620,7 +620,7 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
   const d = validated.data;
   if (mode === 'flag-only' && (d.tier === 2 || d.note.length > 0)) {
     return jsonResponse(
-      { error: '自由文字回饋通道目前已暫時關閉，僅開放一鍵回報／點字選音，或改用 GitHub 商榷' },
+      { error: '自由文字回饋通道這下暫時關起來，單淨開放一撳回報／點字擇音，還係改用 GitHub 商榷' },
       503,
       request,
     );
@@ -633,14 +633,14 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
     const siteKey = env && env.TURNSTILE_SITE_KEY ? String(env.TURNSTILE_SITE_KEY) : '';
     if (!secretKey || !siteKey) {
       return jsonResponse(
-        { error: '站內回饋通道尚未配置 Turnstile 金鑰，請先改用 GitHub 公開商榷' },
+        { error: '站內回饋通道還吂配置 Turnstile 金鑰，請先改用 GitHub 公開商榷' },
         503,
         request,
       );
     }
     const turnstileOk = await verifyTurnstileFn(body.turnstile_token, clientIp, secretKey);
     if (!turnstileOk) {
-      return jsonResponse({ error: '人機驗證失敗，請重新勾選驗證後再送出' }, 403, request);
+      return jsonResponse({ error: '真人驗證失敗，請重新勾擇驗證過後正送出' }, 403, request);
     }
   }
 
@@ -673,7 +673,7 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
         .first();
       if (hourRow && Number(hourRow.cnt) >= TIER2_HOURLY_LIMIT) {
         return jsonResponse(
-          { error: `送出過於頻繁（每小時上限 ${TIER2_HOURLY_LIMIT} 筆），請稍後再試或改用 GitHub 商榷` },
+          { error: `送出昶頻繁（逐點鐘上限 ${TIER2_HOURLY_LIMIT} 筆），請等一下再試還係改用 GitHub 商榷` },
           429,
           request,
         );
@@ -687,7 +687,7 @@ export async function onRequestPost({ request, env }, { verifyTurnstileFn = veri
         .first();
       if (dayRow && Number(dayRow.cnt) >= TIER01_DAILY_LIMIT) {
         return jsonResponse(
-          { error: `今日快速回報已達上限（${TIER01_DAILY_LIMIT} 筆），歡迎明日再試` },
+          { error: `今晡日快速回報既經到上限（${TIER01_DAILY_LIMIT} 筆），歡迎天光日再試` },
           429,
           request,
         );

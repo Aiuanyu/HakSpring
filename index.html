@@ -82,9 +82,10 @@
       defer
     ></script>
     <script type="text/javascript" src="js/romaine-join.js?v=1.0.1" defer></script>
+    <script type="text/javascript" src="js/romaine-i18n.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/romaine-auto.js?v=1.0.26" defer></script>
-    <script type="text/javascript" src="js/romaine-table-overlay.js?v=1.0.35" defer></script>
-    <script type="text/javascript" src="js/romaine-workbench.js?v=1.0.29" defer></script>
+    <script type="text/javascript" src="js/romaine-table-overlay.js?v=1.0.36" defer></script>
+    <script type="text/javascript" src="js/romaine-workbench.js?v=1.0.30" defer></script>
     <script type="text/javascript" src="js/romanizer.js?v=1.0.9" defer></script>
     <script type="text/javascript" src="js/supabase-config.js" defer></script>
     <script
@@ -221,14 +222,16 @@
         <button id="infoButton" title="看說明文件">
           <i class="fas fa-info-circle"></i>
         </button>
-        <button id="showRomanizerBtn" type="button" title="蘿蔓生菜工作台（客話羅馬字轉換／主表即時校對）" aria-pressed="false">
+        <button id="showRomanizerBtn" type="button" title="蘿蔓生菜工作台（客話羅馬字轉換／主表即時校對）" data-romaine-i18n-title="header.workbenchBtnTitle" aria-pressed="false">
           <i class="fas fa-pen-to-square"></i>
         </button>
         <button
           id="autoSentenceHppBtn"
           type="button"
           class="header-pill-btn is-active"
-          title="切換主表例句羅馬字＋Sandhi 顯示"
+          title="切換主表例句羅馬字摎 sandhi 顯示"
+          data-romaine-i18n="header.autoSentenceBtn"
+          data-romaine-i18n-title="header.autoSentenceBtnTitle"
           aria-pressed="true"
         >句 Lo</button>
         <span id="progressDetails"></span>
@@ -1276,7 +1279,7 @@
 
       <div id="mainWorkspaceLayout" class="main-workspace-layout">
         <div id="generated"></div>
-        <aside id="romaineWorkbenchPane" class="romaine-workbench-pane" aria-label="蘿蔓生菜工作台" hidden></aside>
+        <aside id="romaineWorkbenchPane" class="romaine-workbench-pane" aria-label="蘿蔓生菜工作台" data-romaine-i18n-aria-label="header.workbenchPaneAria" hidden></aside>
       </div>
 
       <button id="backToTopBtn" title="歸頂高">
@@ -1530,9 +1533,9 @@
           <!-- 變調字有色目（預設開；關忒時變調字維持原字色，仍保留上標變調數字） -->
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label for="sandhiColorToggle">變調字有色目</label>
-              <span class="setting-description"
-                >預設開，依變調調值顯示無共樣个色目；關忒時變調字維持原字色（上標變調數字仍保留）</span
+              <label for="sandhiColorToggle" data-romaine-i18n="settings.sandhiColorLabel">變調字有色目</label>
+              <span class="setting-description" data-romaine-i18n="settings.sandhiColorDesc"
+                >預設開，照變調調值顯示無共樣个色目；關忒時變調字維持原字色（上標變調數字還係保留）</span
               >
             </div>
             <label class="toggle-switch">
@@ -1543,12 +1546,12 @@
           <!-- 例句羅馬字（句 Lo）：無愛變調个標示字元 & 未審查句竵體／斜體 -->
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label>無愛變調个標示字元</label>
-              <span class="setting-description"
-                >語料裡肚輸入 <code>~</code> 抑係 <code>#</code> 都做得，這位切換畫面上背顯示个標示字元（同工作台設定連動）</span
+              <label data-romaine-i18n="settings.noSandhiMarkerLabel">無愛變調个標示字元</label>
+              <span class="setting-description" data-romaine-i18n-html="settings.noSandhiMarkerDescHtml"
+                >語料裡肚打 <code>~</code> 還係 <code>#</code> 都做得，這位切換畫面頂高顯示个標示字元（同工作台設定連動）</span
               >
             </div>
-            <div class="romaine-marker-radios" role="radiogroup" aria-label="無愛變調个標示字元">
+            <div class="romaine-marker-radios" role="radiogroup" aria-label="無愛變調个標示字元" data-romaine-i18n-aria-label="settings.noSandhiMarkerLabel">
               <label class="romaine-radio-option">
                 <input type="radio" name="romaineNoSandhiMarker" value="#" />
                 <code>#</code>
@@ -1561,8 +1564,8 @@
           </div>
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label for="romaineUnverifiedItalicToggle">毋曾有人審查過个句仔用竵體／斜體</label>
-              <span class="setting-description"
+              <label for="romaineUnverifiedItalicToggle" data-romaine-i18n="settings.unverifiedItalicLabel">還毋曾有人審查過个句仔用竵體／斜體</label>
+              <span class="setting-description" data-romaine-i18n="settings.unverifiedItalicDesc"
                 >勾擇時，程式自動推導、還毋曾人工審查過个例句羅馬字會用竵體／斜體顯示（同工作台設定連動）</span
               >
             </div>
@@ -1577,9 +1580,9 @@
           </div>
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label for="romaineTrustUnderlineToggle">用底線表示例句羅馬字个可信度</label>
-              <span class="setting-description"
-                >預設關（用空心圓圈 <code>i</code> 圖示：紫紅＝未校對、黃＝愛灣語初校、綠＝社群確認）；勾擇時改用底線（虛線＝未校對、點線＝愛灣語初校、實線＝社群確認，同工作台設定連動）</span
+              <label for="romaineTrustUnderlineToggle" data-romaine-i18n="settings.trustUnderlineLabel">用底線表示例句羅馬字个可信度</label>
+              <span class="setting-description" data-romaine-i18n-html="settings.trustUnderlineDescHtml"
+                >預設關（用空心圓圈 <code>i</code> 圖示：紫紅＝還吂校對、黃＝愛灣語初校、綠＝社群確認）；勾擇時改用底線（虛線＝還吂校對、點線＝愛灣語初校、實線＝社群確認，同工作台設定連動）</span
               >
             </div>
             <label style="display: inline-flex; align-items: center; cursor: pointer; flex-shrink: 0;">
@@ -1592,15 +1595,15 @@
           </div>
           <div class="setting-item" style="margin-bottom: 20px">
             <div class="setting-info">
-              <label>饒平例句地區顯示（竹／卓／桃）</label>
-              <span class="setting-description"
-                >開啟「句 Lo」或工作台顯示饒平例句時，可自由切換要顯示哪幾隻地區音（新竹含 6 條連讀變調；卓蘭、桃園目前顯示本調，同工作台設定連動）</span
+              <label data-romaine-i18n="settings.raopingTrackLabel">饒平例句地區顯示（竹／卓／桃）</label>
+              <span class="setting-description" data-romaine-i18n="settings.raopingTrackDesc"
+                >打開「句 Lo」還係工作台顯示饒平例句時節，做得自由切換愛顯示哪幾隻地區音（新竹含 6 型連讀變調；卓蘭、桃園這下顯示本調，同工作台設定連動）</span
               >
             </div>
-            <div class="romaine-raoping-setting-checks" role="group" aria-label="饒平例句地區顯示">
-              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="zhuk" checked /><span class="variant-label variant-label-竹">竹</span>新竹</label>
-              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="zhuolan" checked /><span class="variant-label variant-label-卓">卓</span>卓蘭</label>
-              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="taoyuan" checked /><span class="variant-label variant-label-桃">桃</span>桃園</label>
+            <div class="romaine-raoping-setting-checks" role="group" aria-label="饒平例句地區顯示（竹／卓／桃）" data-romaine-i18n-aria-label="settings.raopingTrackLabel">
+              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="zhuk" checked /><span data-romaine-i18n-html="settings.raopingZhukChipHtml"><span class="variant-label variant-label-竹">竹</span>新竹</span></label>
+              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="zhuolan" checked /><span data-romaine-i18n-html="settings.raopingZhuolanChipHtml"><span class="variant-label variant-label-卓">卓</span>卓蘭</span></label>
+              <label class="wb-raoping-chip"><input type="checkbox" name="romaineRaopingTrackSetting" value="taoyuan" checked /><span data-romaine-i18n-html="settings.raopingTaoyuanChipHtml"><span class="variant-label variant-label-桃">桃</span>桃園</span></label>
             </div>
           </div>
           <!-- 客委會外來語（LW）資料開關，預設關閉不顯示 -->

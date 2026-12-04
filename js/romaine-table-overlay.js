@@ -7,6 +7,8 @@
 (function () {
   'use strict';
 
+  const t = (key, params) => (window.romaineI18n ? window.romaineI18n.t(key, params) : key);
+
   const STORAGE_KEY = 'romaineAutoSentenceEnabled';
   const FIRST_VISIT_BANNER_DISMISSED_KEY = 'romaineFirstVisitBannerDismissed';
   const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/u;
@@ -543,8 +545,8 @@
       return {
         _nonJson: true,
         error: isLocalStatic
-          ? `本機純靜態伺服器無 /api/feedback 後端（HTTP ${resp.status}），請改用 wrangler pages dev 或線上站測試`
-          : `伺服器回應非 JSON（HTTP ${resp.status}）`,
+          ? t('overlay.staticServerErr', { status: resp.status })
+          : t('overlay.nonJsonErr', { status: resp.status }),
       };
     }
   }
@@ -618,8 +620,8 @@
     tip.className = 'romaine-status-tip romaine-blocked-tip';
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const mailto = (data && data.mailto) || 'mailto:aiuanyu777@gmail.com';
-    const msg = (data && data.error) || '為著避免濫用機制，請寄信仔聯絡站長 aiuanyu777@gmail.com 打開提案權。';
-    tip.innerHTML = `${esc(msg)} <a href="${esc(mailto)}" style="color:#ffd54f;text-decoration:underline;margin-left:4px;">寄信聯絡站長</a>`;
+    const msg = (data && data.error) || t('overlay.blockedFallback');
+    tip.innerHTML = `${esc(msg)} <a href="${esc(mailto)}" style="color:#ffd54f;text-decoration:underline;margin-left:4px;">${esc(t('overlay.mailAdminLink'))}</a>`;
     document.body.appendChild(tip);
     const rect = anchorEl.getBoundingClientRect();
     const tipRect = tip.getBoundingClientRect();
@@ -642,8 +644,8 @@
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       s.async = true;
       s.defer = true;
-      s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile 載入失敗')));
-      s.onerror = () => reject(new Error('無法載入 Cloudflare Turnstile'));
+      s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error(t('overlay.turnstileLoadFail'))));
+      s.onerror = () => reject(new Error(t('overlay.turnstileUnavailable')));
       document.head.appendChild(s);
     });
     return sylTurnstilePromise;
@@ -676,21 +678,21 @@
               `<button type="button" class="romaine-syl-chip${c.hpp === origSylHpp ? ' is-current' : ''}" data-hpp="${esc(c.hpp)}" title="${esc(c.label)}">${esc(c.hpp)}</button>`,
           )
           .join('')
-      : '<span class="romaine-syl-empty">（辭典無其他單字讀音，請直接輸入）</span>';
+      : `<span class="romaine-syl-empty">${esc(t('overlay.sylNoOther'))}</span>`;
 
     pop.innerHTML = `
       <div class="romaine-syl-pop-head">
-        <span>點字建議讀音：<strong>${esc(sylHan || tokHan || '?')}</strong>（目前：<code>${esc(origSylHpp)}</code>）</span>
-        <button type="button" class="romaine-syl-pop-close" aria-label="關閉">&times;</button>
+        <span>${t('overlay.sylTitleHtml', { han: esc(sylHan || tokHan || '?'), orig: esc(origSylHpp) })}</span>
+        <button type="button" class="romaine-syl-pop-close" aria-label="${esc(t('overlay.closeAria'))}">&times;</button>
       </div>
       <div class="romaine-syl-cands">${candChipsHtml}</div>
       <div class="romaine-syl-form">
-        <input type="text" class="romaine-syl-input" value="${esc(origSylHpp)}" placeholder="輸入建議拼音（HPP）" maxlength="60" />
-        <input type="text" class="romaine-syl-note" placeholder="簡短說明（選填，300 字內；填寫需人機驗證）" maxlength="300" />
+        <input type="text" class="romaine-syl-input" value="${esc(origSylHpp)}" placeholder="${esc(t('overlay.sylInputPlaceholder'))}" maxlength="60" />
+        <input type="text" class="romaine-syl-note" placeholder="${esc(t('overlay.sylNotePlaceholder'))}" maxlength="300" />
         <input type="text" class="wb-fb-honeypot romaine-syl-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <div class="romaine-syl-turnstile" hidden></div>
         <div class="romaine-syl-actions">
-          <button type="button" class="romaine-syl-submit">送出建議</button>
+          <button type="button" class="romaine-syl-submit">${esc(t('overlay.sylSubmit'))}</button>
           <span class="romaine-syl-status"></span>
         </div>
       </div>
@@ -737,11 +739,11 @@
           const cfgResp = await fetch(`${getFeedbackApiUrl()}?action=config`);
           const cfg = await parseJsonResponseSafe(cfgResp);
           if (!cfgResp.ok || (cfg && cfg._nonJson)) {
-            tsWrap.textContent = (cfg && cfg.error) || '站內後端尚未啟用，請清空說明直接選音送出。';
+            tsWrap.textContent = (cfg && cfg.error) || t('overlay.sylNeedBackend');
             return;
           }
           if (!cfg || !cfg.turnstileEnabled || !cfg.siteKey) {
-            tsWrap.textContent = '站內人機驗證未啟用，請清空說明直接選音送出。';
+            tsWrap.textContent = t('overlay.sylNeedTurnstile');
             return;
           }
           const ts = await loadTurnstileForPopover();
@@ -757,7 +759,7 @@
           });
         } catch (err) {
           tsRendered = false;
-          tsWrap.textContent = `無法載入人機驗證：${err && err.message ? err.message : '請稍後再試'}`;
+          tsWrap.textContent = t('overlay.sylTurnstileErr', { msg: err && err.message ? err.message : t('overlay.retryLater') });
         }
       }
     });
@@ -766,19 +768,19 @@
       const proposed = inputEl.value.trim();
       const note = noteInput.value.trim();
       if (!proposed) {
-        statusEl.textContent = '請輸入建議拼音';
+        statusEl.textContent = t('overlay.sylNeedHpp');
         return;
       }
       if (proposed === origSylHpp && !note) {
-        statusEl.textContent = '請選擇或輸入不同的讀音';
+        statusEl.textContent = t('overlay.sylNeedDiff');
         return;
       }
       if (note && !tsToken) {
-        statusEl.textContent = '填寫說明須先完成人機驗證';
+        statusEl.textContent = t('overlay.sylNeedCaptcha');
         return;
       }
       submitBtn.disabled = true;
-      statusEl.textContent = '送出中…';
+      statusEl.textContent = t('overlay.submitting');
       try {
         const dataVer = await getDataVersion();
         const resp = await fetch(getFeedbackApiUrl(), {
@@ -810,15 +812,15 @@
           return;
         }
         if (!resp.ok) {
-          statusEl.textContent = (data && data.error) || `送出失敗（${resp.status}）`;
+          statusEl.textContent = (data && data.error) || t('overlay.submitFail', { status: resp.status });
           submitBtn.disabled = false;
           return;
         }
         closeSyllablePopover();
         targetEl.classList.add('is-suggested');
-        showStatusTip(targetEl, '已送出音節建議，感謝回饋！');
+        showStatusTip(targetEl, t('overlay.sylOk'));
       } catch (err) {
-        statusEl.textContent = `連線失敗：${err.message}`;
+        statusEl.textContent = t('overlay.netFail', { msg: err.message });
         submitBtn.disabled = false;
       }
     });
@@ -1012,10 +1014,10 @@
       bar.id = 'romaineRaopingMainBar';
       bar.className = 'romaine-raoping-main-bar';
       bar.innerHTML = `
-        <span class="wb-raoping-title">饒平例句地區：</span>
-        <label class="wb-raoping-chip"><input type="checkbox" value="zhuk" /><span class="variant-label variant-label-竹">竹</span>新竹</label>
-        <label class="wb-raoping-chip"><input type="checkbox" value="zhuolan" /><span class="variant-label variant-label-卓">卓</span>卓蘭</label>
-        <label class="wb-raoping-chip"><input type="checkbox" value="taoyuan" /><span class="variant-label variant-label-桃">桃</span>桃園</label>
+        <span class="wb-raoping-title">${t('overlay.raopingPrefix')}</span>
+        <label class="wb-raoping-chip"><input type="checkbox" value="zhuk" />${t('settings.raopingZhukChipHtml')}</label>
+        <label class="wb-raoping-chip"><input type="checkbox" value="zhuolan" />${t('settings.raopingZhuolanChipHtml')}</label>
+        <label class="wb-raoping-chip"><input type="checkbox" value="taoyuan" />${t('settings.raopingTaoyuanChipHtml')}</label>
       `;
       const anchorTarget = generated.closest('.main-workspace-layout') || generated;
       anchorTarget.insertAdjacentElement('beforebegin', bar);
@@ -1073,8 +1075,8 @@
     banner.className = 'romaine-first-visit-banner';
     banner.setAttribute('role', 'note');
     banner.innerHTML =
-      '<span class="romaine-banner-text">💡 新功能「句 Lo」：<em>斜體</em>為程式自動推導的例句羅馬字，難免有誤；正體為人工校對。點任一音節或 🚩 可直接指正，點上方「句 Lo」可隨時關閉。</span>' +
-      '<button type="button" class="romaine-banner-close" aria-label="關閉提示">知吔 ✕</button>';
+      t('banner.firstVisitHtml') +
+      `<button type="button" class="romaine-banner-close" aria-label="${t('banner.closeAria')}">${t('banner.closeBtn')}</button>`;
 
     const closeBtn = banner.querySelector('.romaine-banner-close');
     if (closeBtn) {
@@ -1208,9 +1210,9 @@
     }
 
     const TRACK_META = {
-      zhuk: { badge: '竹', cls: 'variant-label-竹', title: '新竹饒平（含 6 條連讀變調）' },
-      zhuolan: { badge: '卓', cls: 'variant-label-卓', title: '卓蘭饒平（本調，尚無官方變調規則）' },
-      taoyuan: { badge: '桃', cls: 'variant-label-桃', title: '桃園饒平（本調，尚無官方變調規則）' },
+      zhuk: { badge: '竹', cls: 'variant-label-竹', title: t('overlay.raopingZhukTitle') },
+      zhuolan: { badge: '卓', cls: 'variant-label-卓', title: t('overlay.raopingZhuolanTitle') },
+      taoyuan: { badge: '桃', cls: 'variant-label-桃', title: t('overlay.raopingTaoyuanTitle') },
     };
 
     const container = document.createElement('div');
@@ -1223,8 +1225,8 @@
       pair.className = 'romaine-pair ' + (isVerified ? 'is-verified' : 'is-auto');
 
       const statusTitle = isVerified
-        ? '愛灣語已初校（待社群回報確認）'
-        : '單純程式產生，還毋曾經過人工檢驗，請細義使用！';
+        ? t('overlay.trustReviewing')
+        : t('overlay.trustAuto');
       const activeTracks = useMultiRaoping ? raopingTracks : ['zhuk'];
 
       const hppDivs = [];
@@ -1295,8 +1297,8 @@
           flagBtn.type = 'button';
           flagBtn.className = 'romaine-flag-btn';
           flagBtn.textContent = '🚩';
-          flagBtn.title = '這句怪怪（一鍵回報）';
-          flagBtn.setAttribute('aria-label', '這句怪怪（一鍵回報）');
+          flagBtn.title = t('overlay.flagTitle');
+          flagBtn.setAttribute('aria-label', t('overlay.flagTitle'));
           flagBtn.addEventListener('mousedown', stopIconEvent);
           flagBtn.addEventListener('mouseup', stopIconEvent);
           flagBtn.addEventListener('click', async (e) => {
@@ -1327,14 +1329,14 @@
                 return;
               }
               if (!resp.ok) {
-                showStatusTip(flagBtn, (data && data.error) || `回報失敗（${resp.status}）`);
+                showStatusTip(flagBtn, (data && data.error) || t('overlay.flagFail', { status: resp.status }));
                 return;
               }
               flagBtn.classList.add('is-flagged');
               flagBtn.textContent = '🚩✓';
-              showStatusTip(flagBtn, data.duplicate ? '已記錄過您的回報' : '已記錄：這句怪怪，感謝回報！');
+              showStatusTip(flagBtn, data.duplicate ? t('overlay.flagDup') : t('overlay.flagOk'));
             } catch (err) {
-              showStatusTip(flagBtn, `連線失敗：${err.message}`);
+              showStatusTip(flagBtn, t('overlay.netFail', { msg: err.message }));
             } finally {
               flagBtn.dataset.sending = '';
             }
@@ -1347,8 +1349,8 @@
           editBtn.type = 'button';
           editBtn.className = 'romaine-edit-btn';
           editBtn.textContent = '✎';
-          editBtn.title = '在工作台校對這句';
-          editBtn.setAttribute('aria-label', '在工作台校對這句');
+          editBtn.title = t('overlay.editInWbTitle');
+          editBtn.setAttribute('aria-label', t('overlay.editInWbTitle'));
           editBtn.addEventListener('mousedown', stopIconEvent);
           editBtn.addEventListener('mouseup', stopIconEvent);
           editBtn.addEventListener('click', (e) => {
@@ -1364,7 +1366,7 @@
           qBtn.type = 'button';
           qBtn.className = 'romaine-note-toggle';
           qBtn.textContent = '？';
-          qBtn.title = '檢視校對註解';
+          qBtn.title = t('overlay.viewNoteTitle');
           qBtn.setAttribute('aria-expanded', 'false');
           hppDiv.appendChild(qBtn);
 
