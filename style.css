@@ -432,6 +432,65 @@ a {
   font-family: var(--title-font);
 }
 
+@media screen and (max-width: 768px) {
+  #header {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 6px 10px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  #header #progressDropdown {
+    flex: 1 1 130px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 0.95rem;
+  }
+
+  #header #infoButton,
+  #header #showRomanizerBtn {
+    font-size: 1.15rem;
+    padding: 2px 4px;
+  }
+
+  #header #autoSentenceHppBtn {
+    margin-left: 0;
+    font-size: 0.82rem;
+    padding: 3px 8px;
+  }
+
+  #header #progressDetails {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 0.85rem;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  #header #search-container {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+    order: 10;
+  }
+
+  #header #search-input,
+  #header #search-input:focus {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #header #search-popup {
+    left: 0;
+    right: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
 .bookmarkBtn {
   background: none;
   border: none;
@@ -8088,6 +8147,10 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 }
 .wb-fb-backdrop[hidden] {
   display: none !important;
+}
+.wb-fb-site-status.is-error {
+  color: #dc2626;
+  font-weight: 600;
 }
 .wb-fb-dialog {
   width: min(560px, 100%);

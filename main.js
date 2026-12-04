@@ -4316,11 +4316,20 @@ function setupAudioProfilesUI() {
   const list = document.getElementById('audioProfileList');
   if (!accentSel || !levelSel || !speedSel || !repeatSel || !saveBtn || !list) return;
 
+  const levelEntries = [
+    ...Object.keys(LEVEL_INFO).map((k) => [k, LEVEL_INFO[k].級名]),
+    ['外', '外來語'],
+  ];
+  const levelNameMap = {
+    ...Object.fromEntries(levelEntries),
+    外來: '外來語',
+  };
+
   accentSel.innerHTML = Object.keys(ACCENT_INFO)
     .map((k) => `<option value="${k}">${ACCENT_INFO[k].腔名}</option>`)
     .join('');
-  levelSel.innerHTML = Object.keys(LEVEL_INFO)
-    .map((k) => `<option value="${k}">${LEVEL_INFO[k].級名}</option>`)
+  levelSel.innerHTML = levelEntries
+    .map(([k, name]) => `<option value="${k}">${name}</option>`)
     .join('');
   speedSel.innerHTML = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
     .map((v) => `<option value="${v}">${formatSpeedLabel(v)}</option>`)
@@ -4346,8 +4355,9 @@ function setupAudioProfilesUI() {
       const label = document.createElement('span');
       label.className = 'audio-profile-label';
       const accent = ACCENT_INFO[k[0]];
-      const level = LEVEL_INFO[k.substring(1)];
-      label.textContent = `${accent ? accent.腔名 : k[0]}${level ? level.級名 : k.substring(1)}　${formatSpeedLabel(p.speed)}　${p.repeat} 擺`;
+      const rawLvl = k.substring(1);
+      const levelName = levelNameMap[rawLvl] || rawLvl;
+      label.textContent = `${accent ? accent.腔名 : k[0]}${levelName}　${formatSpeedLabel(p.speed)}　${p.repeat} 擺`;
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'audio-profile-btn';

@@ -135,7 +135,7 @@
 
   async function ensureVerifiedLoaded() {
     if (!verifiedPromise) {
-      verifiedPromise = fetch('data/romaine/verified_sentences.json?v=20261127')
+      verifiedPromise = fetch('data/romaine/verified_sentences.json?v=20261204')
         .then((r) => (r.ok ? r.json() : { items: [] }))
         .then((data) => {
           for (const it of data.items || []) registerVerifiedItem(it, true);
@@ -529,7 +529,16 @@
   function getFeedbackApiUrl() {
     try {
       const host = window.location && window.location.hostname;
-      if (host === 'localhost' || host === '127.0.0.1' || /\.hakspring\.pages\.dev$/.test(host) || host === 'hakspring.pages.dev') {
+      const port = window.location && window.location.port;
+      const isPrivateLan =
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host || '');
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        /\.hakspring\.pages\.dev$/.test(host) ||
+        host === 'hakspring.pages.dev' ||
+        (isPrivateLan && port === '8788')
+      ) {
         return '/api/feedback';
       }
     } catch {}

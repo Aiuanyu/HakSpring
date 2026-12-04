@@ -4630,6 +4630,3309 @@
         "sourceType": "cert"
       },
       "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "占+位仔",
+      "tokens": [
+        {
+          "han": "占位仔",
+          "hpp": "Jiam vi è",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        }
+      ],
+      "joined_hpp": "Jiam vi'è",
+      "note": "",
+      "updated_at": "2026-11-27T18:36:20.665Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "",
+        "id": "gip-9665",
+        "word": "占",
+        "sourceType": "gip"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "暗晡夜个英文課，拜託你同𠊎先占+位仔，好無？",
+      "tokens": [
+        {
+          "han": "暗晡夜",
+          "hpp": "Am bú ia",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "英文",
+          "hpp": "ín vǔn",
+          "nanHpp": null
+        },
+        {
+          "han": "課",
+          "hpp": "ko",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "拜託",
+          "hpp": "bai tòg",
+          "nanHpp": null
+        },
+        {
+          "han": "你",
+          "hpp": "ň",
+          "nanHpp": null
+        },
+        {
+          "han": "同",
+          "hpp": "tǔng",
+          "nanHpp": null
+        },
+        {
+          "han": "𠊎",
+          "hpp": "ngǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "先",
+          "hpp": "xién",
+          "nanHpp": null
+        },
+        {
+          "han": "占位仔",
+          "hpp": "jiam vi è",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "好",
+          "hpp": "hò",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ambú'ia ge ínvǔn ko, baitòg ň tǔng ngǎi xién jiam vi'è, hò mǒ?",
+      "note": "",
+      "updated_at": "2026-11-27T18:36:25.846Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "",
+        "id": "gip-9666",
+        "word": "占位仔",
+        "sourceType": "gip"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "吂出去就潰碗，占頭毋好哦！",
+      "tokens": [
+        {
+          "han": "吂",
+          "hpp": "Mǎng",
+          "nanHpp": null
+        },
+        {
+          "han": "出去",
+          "hpp": "cùd hi",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "潰",
+          "hpp": "kui",
+          "nanHpp": null
+        },
+        {
+          "han": "碗",
+          "hpp": "vòn",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "占頭",
+          "hpp": "zam těu",
+          "nanHpp": null
+        },
+        {
+          "han": "毋好",
+          "hpp": "m̌ hò",
+          "nanHpp": null
+        },
+        {
+          "han": "哦",
+          "hpp": "ó",
+          "nanHpp": null
+        },
+        {
+          "han": "！",
+          "hpp": "! ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Mǎng cùdhi qiu kui vòn, zamtěu m̌hò ó!",
+      "note": "",
+      "updated_at": "2026-11-27T18:36:48.149Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "8-510",
+        "word": "占頭",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "厥个病，眼時間看來無打-緊，可能一兩日就會好吔。",
+      "tokens": [
+        {
+          "han": "厥",
+          "hpp": "Giá",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "病",
+          "hpp": "piang",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "眼時間",
+          "hpp": "ngièn sǐi gién",
+          "nanHpp": null
+        },
+        {
+          "han": "看",
+          "hpp": "kon",
+          "nanHpp": null
+        },
+        {
+          "han": "來",
+          "hpp": "lǒi",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "打緊",
+          "hpp": "dà gìn",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "可能",
+          "hpp": "kò něn",
+          "nanHpp": null
+        },
+        {
+          "han": "一",
+          "hpp": "ìd",
+          "nanHpp": null
+        },
+        {
+          "han": "兩",
+          "hpp": "liòng",
+          "nanHpp": null
+        },
+        {
+          "han": "日",
+          "hpp": "ngìd",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "會",
+          "hpp": "voi",
+          "nanHpp": null
+        },
+        {
+          "han": "好",
+          "hpp": "hò",
+          "nanHpp": null
+        },
+        {
+          "han": "吔",
+          "hpp": "ě",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Giá ge piang, ngiènsǐigién kon lǒi mǒ dàgìn, kòněn ìd liòng ngìd qiu voi hò ě.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:08.648Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-6",
+        "word": "眼時間",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "天時恁熱，食西瓜當過食冰。",
+      "tokens": [
+        {
+          "han": "天時",
+          "hpp": "Tién sǐi",
+          "nanHpp": null
+        },
+        {
+          "han": "恁",
+          "hpp": "àn",
+          "nanHpp": null
+        },
+        {
+          "han": "熱",
+          "hpp": "ngied",
+          "nanHpp": "ngiad"
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "食",
+          "hpp": "siid",
+          "nanHpp": null
+        },
+        {
+          "han": "西瓜",
+          "hpp": "xí guá",
+          "nanHpp": null
+        },
+        {
+          "han": "當過",
+          "hpp": "dong go",
+          "nanHpp": null
+        },
+        {
+          "han": "食",
+          "hpp": "siid",
+          "nanHpp": null
+        },
+        {
+          "han": "冰",
+          "hpp": "bén",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Tiénsǐi àn ngied (ngiad), siid xíguá donggo siid bén.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:15.315Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-7",
+        "word": "當過",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "這件事情个頭-尾，𠊎或或仔知。",
+      "tokens": [
+        {
+          "han": "這",
+          "hpp": "Ià",
+          "nanHpp": null
+        },
+        {
+          "han": "件",
+          "hpp": "kien",
+          "nanHpp": "kian"
+        },
+        {
+          "han": "事情",
+          "hpp": "sii qǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "頭尾",
+          "hpp": "těu mí",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "𠊎",
+          "hpp": "ngǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "或或仔",
+          "hpp": "fed fed è",
+          "nanHpp": null
+        },
+        {
+          "han": "知",
+          "hpp": "dí",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ià kien (kian) siiqǐn ge těumí, ngǎi fedfed'è dí.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:20.744Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-9",
+        "word": "或或仔",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "阿=賢伯戴在大-湖同獅-潭合界个位所。",
+      "tokens": [
+        {
+          "han": "阿賢",
+          "hpp": "Á Hiěn",
+          "sylBoundaries": [
+            "hyphen"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "伯",
+          "hpp": "Bàg",
+          "nanHpp": null
+        },
+        {
+          "han": "戴",
+          "hpp": "dai",
+          "nanHpp": null
+        },
+        {
+          "han": "在",
+          "hpp": "di",
+          "nanHpp": "té"
+        },
+        {
+          "han": "大湖",
+          "hpp": "Tai fǔ",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "同",
+          "hpp": "tǔng",
+          "nanHpp": null
+        },
+        {
+          "han": "獅潭",
+          "hpp": "Síi tǎm",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "合界",
+          "hpp": "gàb gie",
+          "nanHpp": "gàb giai"
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "位所",
+          "hpp": "vi sò",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Á-Hiěn Bàg dai di (té) Taifǔ tǔng Síitǎm gàbgie (gàbgiai) ge visò.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:24.579Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-10",
+        "word": "合界",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "佢生到嶄然高，隔遠就看+著佢行過來。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "生",
+          "hpp": "sáng",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "do",
+          "nanHpp": null
+        },
+        {
+          "han": "嶄然",
+          "hpp": "zàm iěn",
+          "nanHpp": "zàm iǎn"
+        },
+        {
+          "han": "高",
+          "hpp": "gó",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "隔遠",
+          "hpp": "gàg ièn",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "看著",
+          "hpp": "kon dò",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "佢",
+          "hpp": "gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "行",
+          "hpp": "hǎng",
+          "nanHpp": null
+        },
+        {
+          "han": "過來",
+          "hpp": "go lǒi",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gǐ sáng do zàm'iěn (zàm'iǎn) gó, gàg'ièn qiu kon dò gǐ hǎng golǒi.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:29.867Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-11",
+        "word": "隔遠",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "厥倈仔踢球踢到徑背去吔，尋就尋毋 著。",
+      "tokens": [
+        {
+          "han": "厥",
+          "hpp": "Giá",
+          "nanHpp": null
+        },
+        {
+          "han": "倈仔",
+          "hpp": "lai è",
+          "nanHpp": null
+        },
+        {
+          "han": "踢",
+          "hpp": "tèd",
+          "nanHpp": null
+        },
+        {
+          "han": "球",
+          "hpp": "kiǔ",
+          "nanHpp": null
+        },
+        {
+          "han": "踢",
+          "hpp": "tèd",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "do",
+          "nanHpp": null
+        },
+        {
+          "han": "徑背",
+          "hpp": "gang boi",
+          "nanHpp": null
+        },
+        {
+          "han": "去",
+          "hpp": "hi",
+          "nanHpp": null
+        },
+        {
+          "han": "吔",
+          "hpp": "ě",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "尋",
+          "hpp": "qǐm",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "尋",
+          "hpp": "qǐm",
+          "nanHpp": null
+        },
+        {
+          "han": "毋",
+          "hpp": "m̌",
+          "nanHpp": null
+        },
+        {
+          "han": " ",
+          "hpp": " ",
+          "punct": true
+        },
+        {
+          "han": "著",
+          "hpp": "dò",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Giá lai'è tèd kiǔ tèd do gangboi hi ě, qǐm qiu qǐm m̌ dò.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:34.463Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-12",
+        "word": "徑背",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "分+人+請愛早啊去，過晝缽𤊶正到，人全食飽哩！",
+      "tokens": [
+        {
+          "han": "分人請",
+          "hpp": "Bún ngǐn qiàng",
+          "sylBoundaries": [
+            "space",
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "愛",
+          "hpp": "oi",
+          "nanHpp": null
+        },
+        {
+          "han": "早",
+          "hpp": "zò",
+          "nanHpp": null
+        },
+        {
+          "han": "啊",
+          "hpp": "a",
+          "nanHpp": null
+        },
+        {
+          "han": "去",
+          "hpp": "hi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "過晝缽𤊶",
+          "hpp": "go zu bàd làd",
+          "nanHpp": null
+        },
+        {
+          "han": "正",
+          "hpp": "zang",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "do",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "人",
+          "hpp": "ngǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "全",
+          "hpp": "qiǒn",
+          "nanHpp": null
+        },
+        {
+          "han": "食飽",
+          "hpp": "siid bàu",
+          "nanHpp": null
+        },
+        {
+          "han": "哩",
+          "hpp": "lé",
+          "nanHpp": "lí"
+        },
+        {
+          "han": "！",
+          "hpp": "! ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Bún ngǐn qiàng oi zò a hi, gozubàdlàd zang do, ngǐn qiǒn siidbàu lé (lí)!",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:37.889Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-13",
+        "word": "過晝缽𤊶",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "若眠床項衫褲歸+拖拉，係愛拿來墊睡係無？",
+      "tokens": [
+        {
+          "han": "若",
+          "hpp": "Ngiá",
+          "nanHpp": null
+        },
+        {
+          "han": "眠床",
+          "hpp": "mǐn cǒng",
+          "nanHpp": null
+        },
+        {
+          "han": "項",
+          "hpp": "hong",
+          "nanHpp": null
+        },
+        {
+          "han": "衫褲",
+          "hpp": "sám fu",
+          "nanHpp": null
+        },
+        {
+          "han": "歸拖拉",
+          "hpp": "gúi tó ló",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "係",
+          "hpp": "he",
+          "nanHpp": null
+        },
+        {
+          "han": "愛",
+          "hpp": "oi",
+          "nanHpp": null
+        },
+        {
+          "han": "拿",
+          "hpp": "ná",
+          "nanHpp": null
+        },
+        {
+          "han": "來",
+          "hpp": "lǒi",
+          "nanHpp": null
+        },
+        {
+          "han": "墊睡",
+          "hpp": "tiàb soi",
+          "nanHpp": null
+        },
+        {
+          "han": "係無",
+          "hpp": "he mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngiá mǐncǒng hong sámfu gúi tóló, he oi ná lǒi tiàbsoi hemǒ?",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:42.192Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-14",
+        "word": "歸拖拉",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "若花園个花開到還成靚。",
+      "tokens": [
+        {
+          "han": "若",
+          "hpp": "Ngiá",
+          "nanHpp": null
+        },
+        {
+          "han": "花園",
+          "hpp": "fá iěn",
+          "nanHpp": "fá iǎn"
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "花",
+          "hpp": "fá",
+          "nanHpp": null
+        },
+        {
+          "han": "開",
+          "hpp": "kói",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "do",
+          "nanHpp": null
+        },
+        {
+          "han": "還成",
+          "hpp": "hǎn sǎng",
+          "nanHpp": null
+        },
+        {
+          "han": "靚",
+          "hpp": "jiáng",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngiá fá'iěn (fá'iǎn) ge fá kói do hǎnsǎng jiáng.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:49.550Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-15",
+        "word": "還成",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "乞食仔占門樓，緊占緊入頭。",
+      "tokens": [
+        {
+          "han": "乞食仔",
+          "hpp": "Kièd siid è",
+          "nanHpp": "Kiàd siid è"
+        },
+        {
+          "han": "占",
+          "hpp": "jiam",
+          "nanHpp": null
+        },
+        {
+          "han": "門樓",
+          "hpp": "mǔn lěu",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "緊",
+          "hpp": "gìn",
+          "nanHpp": null
+        },
+        {
+          "han": "占",
+          "hpp": "jiam",
+          "nanHpp": null
+        },
+        {
+          "han": "緊",
+          "hpp": "gìn",
+          "nanHpp": null
+        },
+        {
+          "han": "入頭",
+          "hpp": "ngib těu",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Kièdsiid'è (Kiàdsiid'è) jiam mǔnlěu, gìn jiam gìn ngibtěu.",
+      "note": "",
+      "updated_at": "2026-11-27T18:37:54.429Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-16",
+        "word": "入頭",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "東西𠊎準備便便，你寅時+卯時講愛，𠊎都 會赴分+你。",
+      "tokens": [
+        {
+          "han": "東西",
+          "hpp": "Dúng xí",
+          "nanHpp": null
+        },
+        {
+          "han": "𠊎",
+          "hpp": "ngǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "準備",
+          "hpp": "zùn pi",
+          "nanHpp": null
+        },
+        {
+          "han": "便便",
+          "hpp": "pien pien",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "你",
+          "hpp": "ň",
+          "nanHpp": null
+        },
+        {
+          "han": "寅時卯時",
+          "hpp": "ǐ sǐi máu sǐi",
+          "sylBoundaries": [
+            "normal",
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "講",
+          "hpp": "gòng",
+          "nanHpp": null
+        },
+        {
+          "han": "愛",
+          "hpp": "oi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "𠊎",
+          "hpp": "ngǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "都",
+          "hpp": "du",
+          "nanHpp": "dú"
+        },
+        {
+          "han": " ",
+          "hpp": " ",
+          "punct": true
+        },
+        {
+          "han": "會",
+          "hpp": "voi",
+          "nanHpp": null
+        },
+        {
+          "han": "赴",
+          "hpp": "fu",
+          "nanHpp": null
+        },
+        {
+          "han": "分你",
+          "hpp": "bún ň",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": "bún ňg"
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Dúngxí ngǎi zùnpi pienpien, ň ǐsǐi máusǐi gòng oi, ngǎi du (dú) voi fu bún ň (bún ňg).",
+      "note": "",
+      "updated_at": "2026-11-27T18:39:49.095Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-17",
+        "word": "寅時卯時",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "又毋+係愛請人，粗粗仔食就做得哩，毋使煮恁豐沛。\n田荒忒恁久，今晡日先粗粗仔改=改啊就好。",
+      "tokens": [
+        {
+          "han": "又",
+          "hpp": "Iu",
+          "nanHpp": null
+        },
+        {
+          "han": "毋係",
+          "hpp": "m̌ he",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "愛",
+          "hpp": "oi",
+          "nanHpp": null
+        },
+        {
+          "han": "請人",
+          "hpp": "qiàng ngǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "粗粗仔",
+          "hpp": "cú cú è",
+          "nanHpp": "cú cú é"
+        },
+        {
+          "han": "食",
+          "hpp": "siid",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "做得",
+          "hpp": "zo dèd",
+          "nanHpp": null
+        },
+        {
+          "han": "哩",
+          "hpp": "lé",
+          "nanHpp": "lí"
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "毋使",
+          "hpp": "m̌ sìi",
+          "nanHpp": null
+        },
+        {
+          "han": "煮",
+          "hpp": "zù",
+          "nanHpp": null
+        },
+        {
+          "han": "恁",
+          "hpp": "àn",
+          "nanHpp": null
+        },
+        {
+          "han": "豐沛",
+          "hpp": "póng pai",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "田",
+          "hpp": "Tiěn",
+          "nanHpp": null
+        },
+        {
+          "han": "荒",
+          "hpp": "fóng",
+          "nanHpp": null
+        },
+        {
+          "han": "忒",
+          "hpp": "tèd",
+          "nanHpp": null
+        },
+        {
+          "han": "恁久",
+          "hpp": "àn giù",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "今晡日",
+          "hpp": "gím bú ngìd",
+          "nanHpp": "gín bú ngìd"
+        },
+        {
+          "han": "先",
+          "hpp": "xién",
+          "nanHpp": null
+        },
+        {
+          "han": "粗粗仔",
+          "hpp": "cú cú è",
+          "nanHpp": "cú cú é"
+        },
+        {
+          "han": "改改",
+          "hpp": "gòi gòi",
+          "sylBoundaries": [
+            "hyphen"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "啊",
+          "hpp": "a",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "好",
+          "hpp": "hò",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Iu m̌ he oi qiàngngǐn, cúcú'è (cúcú'é) siid qiu zodèd lé (lí), m̌sìi zù àn póngpai.\nTiěn fóng tèd àn'giù, gímbú'ngìd (gínbú'ngìd) xién cúcú'è (cúcú'é) gòi-gòi a qiu hò.",
+      "note": "",
+      "updated_at": "2026-11-27T23:25:36.139Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-5",
+        "word": "粗粗仔",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "這膏藥貼落去，愛經過一對時正好換。",
+      "tokens": [
+        {
+          "han": "這",
+          "hpp": "Ià",
+          "nanHpp": null
+        },
+        {
+          "han": "膏藥",
+          "hpp": "gáu iog",
+          "nanHpp": null
+        },
+        {
+          "han": "貼",
+          "hpp": "diàb",
+          "nanHpp": null
+        },
+        {
+          "han": "落去",
+          "hpp": "log hi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "愛",
+          "hpp": "oi",
+          "nanHpp": null
+        },
+        {
+          "han": "經過",
+          "hpp": "gín go",
+          "nanHpp": null
+        },
+        {
+          "han": "一對時",
+          "hpp": "ìd dui sǐi",
+          "nanHpp": null
+        },
+        {
+          "han": "正好",
+          "hpp": "zang hò",
+          "nanHpp": "nang hò"
+        },
+        {
+          "han": "換",
+          "hpp": "von",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ià gáu'iog diàb loghi, oi gín'go ìdduisǐi zanghò (nanghò) von.",
+      "note": "",
+      "updated_at": "2026-11-28T01:27:39.496Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-19",
+        "word": "一對時",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "朝晨這班人落田割禾，一齣火大坵嫲就畀割忒哩。",
+      "tokens": [
+        {
+          "han": "朝晨",
+          "hpp": "Zéu sǐin",
+          "nanHpp": null
+        },
+        {
+          "han": "這",
+          "hpp": "ià",
+          "nanHpp": null
+        },
+        {
+          "han": "班",
+          "hpp": "bán",
+          "nanHpp": null
+        },
+        {
+          "han": "人",
+          "hpp": "ngǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "落田",
+          "hpp": "log tiěn",
+          "nanHpp": null
+        },
+        {
+          "han": "割禾",
+          "hpp": "gòd vǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "一齣火",
+          "hpp": "ìd cùd fò",
+          "nanHpp": null
+        },
+        {
+          "han": "大坵嫲",
+          "hpp": "tai kiú mǎ",
+          "nanHpp": null
+        },
+        {
+          "han": "就",
+          "hpp": "qiu",
+          "nanHpp": null
+        },
+        {
+          "han": "畀",
+          "hpp": "bì",
+          "nanHpp": null
+        },
+        {
+          "han": "割",
+          "hpp": "gòd",
+          "nanHpp": null
+        },
+        {
+          "han": "忒",
+          "hpp": "tèd",
+          "nanHpp": null
+        },
+        {
+          "han": "哩",
+          "hpp": "lé",
+          "nanHpp": "lí"
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Zéusǐin ià bán ngǐn logtiěn gòdvǒ, ìdcùdfò taikiúmǎ qiu bì gòd tèd lé (lí).",
+      "note": "",
+      "updated_at": "2026-11-28T02:47:25.381Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-18",
+        "word": "一齣火",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "人都無+在吔，佢少个這兜數一抹煞就算吔。",
+      "tokens": [
+        {
+          "han": "人",
+          "hpp": "Ngǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "都",
+          "hpp": "du",
+          "nanHpp": "dú"
+        },
+        {
+          "han": "無在",
+          "hpp": "mǒ cói",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "吔",
+          "hpp": "ě",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "少",
+          "hpp": "sèu",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "這兜",
+          "hpp": "ià déu",
+          "nanHpp": null
+        },
+        {
+          "han": "數",
+          "hpp": "sii",
+          "nanHpp": null
+        },
+        {
+          "han": "一抹煞",
+          "hpp": "ìd màd sàd",
+          "nanHpp": null
+        },
+        {
+          "han": "就算",
+          "hpp": "qiu son",
+          "nanHpp": "lu son"
+        },
+        {
+          "han": "吔",
+          "hpp": "ě",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngǐn du (dú) mǒ cói ě, gǐ sèu ge iàdéu sii ìdmàdsàd qiuson (luson) ě.",
+      "note": "",
+      "updated_at": "2026-11-28T03:02:02.434Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "高級",
+        "id": "11-21",
+        "word": "一抹煞",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "人都無+在咧，佢少个這兜數一抹煞就算咧。",
+      "tokens": [
+        {
+          "han": "人",
+          "hpp": "Ngin",
+          "nanHpp": null
+        },
+        {
+          "han": "都",
+          "hpp": "dū",
+          "nanHpp": null
+        },
+        {
+          "han": "無在",
+          "hpp": "mo còi",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "咧",
+          "hpp": "lè",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "gi",
+          "nanHpp": null
+        },
+        {
+          "han": "少",
+          "hpp": "sháu",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "這兜",
+          "hpp": "liá dèu",
+          "nanHpp": null
+        },
+        {
+          "han": "數",
+          "hpp": "sǐi",
+          "nanHpp": null
+        },
+        {
+          "han": "一抹煞",
+          "hpp": "rhid mad sad",
+          "nanHpp": null
+        },
+        {
+          "han": "就算",
+          "hpp": "ciū sǒn",
+          "nanHpp": null
+        },
+        {
+          "han": "咧",
+          "hpp": "lè",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngin dū mo còi lè, gi sháu gǎi liádèu sǐi rhidmadsad ciūsǒn lè.",
+      "note": "",
+      "updated_at": "2026-11-28T03:05:35.947Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "高級",
+        "id": "11-21",
+        "word": "一抹煞",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "人都無+在咧，佢少个這兜數一抹煞斯算咧。",
+      "tokens": [
+        {
+          "han": "人",
+          "hpp": "Ngǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "都",
+          "hpp": "dō",
+          "nanHpp": null
+        },
+        {
+          "han": "無在",
+          "hpp": "mǒ cōi",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "咧",
+          "hpp": "lē",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "少",
+          "hpp": "shêu",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gāi",
+          "nanHpp": null
+        },
+        {
+          "han": "這兜",
+          "hpp": "liâ dēu",
+          "nanHpp": null
+        },
+        {
+          "han": "數",
+          "hpp": "sìi",
+          "nanHpp": null
+        },
+        {
+          "han": "一抹煞",
+          "hpp": "rhîd mâd sâd",
+          "nanHpp": null
+        },
+        {
+          "han": "斯",
+          "hpp": "sīi",
+          "nanHpp": null
+        },
+        {
+          "han": "算",
+          "hpp": "sòn",
+          "nanHpp": null
+        },
+        {
+          "han": "咧",
+          "hpp": "lē",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngǐn dō mǒ cōi lē, gǐ shêu gāi liâdēu sìi rhîdmâdsâd sīi sòn lē.",
+      "note": "",
+      "updated_at": "2026-11-28T03:06:17.058Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "高級",
+        "id": "11-21",
+        "word": "一抹煞",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "較好个好垤路，還係毋+當自家个狗竇。",
+      "tokens": [
+        {
+          "han": "較",
+          "hpp": "Kā",
+          "nanHpp": null
+        },
+        {
+          "han": "好",
+          "hpp": "hô",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gāi",
+          "nanHpp": null
+        },
+        {
+          "han": "好垤路",
+          "hpp": "hō de lû",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "還係",
+          "hpp": "hǎn hè",
+          "nanHpp": null
+        },
+        {
+          "han": "毋當",
+          "hpp": "m̌ dòng",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "自家",
+          "hpp": "cī gā",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gāi",
+          "nanHpp": null
+        },
+        {
+          "han": "狗竇",
+          "hpp": "giêu dèu",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Kā hô gāi hōdelû, hǎnhè m̌ dòng cīgā gāi giêudèu.",
+      "note": "",
+      "updated_at": "2026-11-28T10:13:08.133Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-01",
+        "word": "好垤路",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "這+條+路脣，開當多間摩特魯。",
+      "tokens": [
+        {
+          "han": "這條路",
+          "hpp": "Liâ tiǎu lù",
+          "sylBoundaries": [
+            "space",
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "脣",
+          "hpp": "shǔn",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "開",
+          "hpp": "kōi",
+          "nanHpp": null
+        },
+        {
+          "han": "當多",
+          "hpp": "dōng dō",
+          "nanHpp": null
+        },
+        {
+          "han": "間",
+          "hpp": "giēn",
+          "nanHpp": null
+        },
+        {
+          "han": "摩特魯",
+          "hpp": "mō tè lû",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Liâ tiǎu lù shǔn, kōi dōngdō giēn mōtèlû.",
+      "note": "",
+      "updated_at": "2026-11-29T14:03:28.053Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-02",
+        "word": "摩特魯",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "若這秀擠做都已雅-式。",
+      "tokens": [
+        {
+          "han": "若",
+          "hpp": "Ngiā",
+          "nanHpp": null
+        },
+        {
+          "han": "這",
+          "hpp": "liâ",
+          "nanHpp": null
+        },
+        {
+          "han": "秀擠",
+          "hpp": "shò rhî",
+          "nanHpp": null
+        },
+        {
+          "han": "做",
+          "hpp": "zò",
+          "nanHpp": null
+        },
+        {
+          "han": "都",
+          "hpp": "dō",
+          "nanHpp": null
+        },
+        {
+          "han": "已",
+          "hpp": "ì",
+          "nanHpp": null
+        },
+        {
+          "han": "雅式",
+          "hpp": "ngâ shîd",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngiā liâ shòrhî zò dō ì ngâshîd.",
+      "note": "",
+      "updated_at": "2026-11-29T14:04:26.215Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-03",
+        "word": "秀擠",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "阿=義這下在湖-口開一間食堂。",
+      "tokens": [
+        {
+          "han": "阿義",
+          "hpp": "Ā Ngì",
+          "sylBoundaries": [
+            "hyphen"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "這下",
+          "hpp": "liâ hà",
+          "nanHpp": null
+        },
+        {
+          "han": "在",
+          "hpp": "tō",
+          "nanHpp": null
+        },
+        {
+          "han": "湖口",
+          "hpp": "Fǔ hêu",
+          "sylBoundaries": [
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "開",
+          "hpp": "kōi",
+          "nanHpp": null
+        },
+        {
+          "han": "一",
+          "hpp": "rhîd",
+          "nanHpp": null
+        },
+        {
+          "han": "間",
+          "hpp": "giēn",
+          "nanHpp": null
+        },
+        {
+          "han": "食堂",
+          "hpp": "shog dò",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ā-Ngì liâhà tō Fǔhêu kōi rhîd giēn shogdò.",
+      "note": "",
+      "updated_at": "2026-11-29T14:05:20.582Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-04",
+        "word": "食堂",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "拜託！便所借用一下好無？",
+      "tokens": [
+        {
+          "han": "拜託",
+          "hpp": "Bài tôg",
+          "nanHpp": null
+        },
+        {
+          "han": "！",
+          "hpp": "! ",
+          "punct": true
+        },
+        {
+          "han": "便所",
+          "hpp": "Bièn rhiô",
+          "nanHpp": null
+        },
+        {
+          "han": "借用",
+          "hpp": "zià rhùng",
+          "nanHpp": null
+        },
+        {
+          "han": "一下",
+          "hpp": "rhîd hà",
+          "nanHpp": null
+        },
+        {
+          "han": "好",
+          "hpp": "hô",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Bàitôg! Biènrhiô ziàrhùng rhîdhà hô mǒ?",
+      "note": "",
+      "updated_at": "2026-11-29T14:23:55.486Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-05",
+        "word": "便所",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "你有帶着汗克治無？",
+      "tokens": [
+        {
+          "han": "你",
+          "hpp": "Hň",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiū",
+          "nanHpp": null
+        },
+        {
+          "han": "帶",
+          "hpp": "dài",
+          "nanHpp": null
+        },
+        {
+          "han": "着",
+          "hpp": "dô",
+          "nanHpp": null
+        },
+        {
+          "han": "汗克治",
+          "hpp": "hán kàd zhî",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Hň rhiū dài dô hánkàdzhî mǒ?",
+      "note": "《外來語》手冊為早年資料，當時尚有區分「着」「著」兩字，後已合流，-故所一律當做「着」來計算就好",
+      "updated_at": "2026-12-03T14:34:59.617Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "外來",
+        "id": "8-08",
+        "word": "汗克治",
+        "sourceType": "loanwords"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "這題你曉得無？你這張嘴，還曉得食哦！",
+      "tokens": [
+        {
+          "han": "這",
+          "hpp": "Ià",
+          "nanHpp": null
+        },
+        {
+          "han": "題",
+          "hpp": "tǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "你",
+          "hpp": "ň",
+          "nanHpp": null
+        },
+        {
+          "han": "曉得",
+          "hpp": "hiàu dèd",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        },
+        {
+          "han": "你",
+          "hpp": "Ň",
+          "nanHpp": null
+        },
+        {
+          "han": "這",
+          "hpp": "ià",
+          "nanHpp": null
+        },
+        {
+          "han": "張",
+          "hpp": "zóng",
+          "nanHpp": null
+        },
+        {
+          "han": "嘴",
+          "hpp": "zoi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "還",
+          "hpp": "hǎn",
+          "nanHpp": null
+        },
+        {
+          "han": "曉得",
+          "hpp": "hiàu dèd",
+          "nanHpp": null
+        },
+        {
+          "han": "食",
+          "hpp": "siid",
+          "nanHpp": null
+        },
+        {
+          "han": "哦",
+          "hpp": "ó",
+          "nanHpp": null
+        },
+        {
+          "han": "！",
+          "hpp": "! ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ià tǐ ň hiàudèd mǒ? Ň ià zóng zoi, hǎn hiàudèd siid ó!",
+      "note": "",
+      "updated_at": "2026-12-03T17:38:02.290Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "初級",
+        "id": "2-14",
+        "word": "曉得",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "這題你曉得無？\n你這張嘴，恁曉得食哦！",
+      "tokens": [
+        {
+          "han": "這",
+          "hpp": "Liá",
+          "nanHpp": null
+        },
+        {
+          "han": "題",
+          "hpp": "ti",
+          "nanHpp": null
+        },
+        {
+          "han": "你",
+          "hpp": "ngi",
+          "nanHpp": null
+        },
+        {
+          "han": "曉得",
+          "hpp": "hiáu ded",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mo",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "你",
+          "hpp": "Ngi",
+          "nanHpp": null
+        },
+        {
+          "han": "這",
+          "hpp": "liá",
+          "nanHpp": null
+        },
+        {
+          "han": "張",
+          "hpp": "zhòng",
+          "nanHpp": null
+        },
+        {
+          "han": "嘴",
+          "hpp": "zhǒi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "恁",
+          "hpp": "ǎn",
+          "nanHpp": null
+        },
+        {
+          "han": "曉得",
+          "hpp": "hiáu ded",
+          "nanHpp": null
+        },
+        {
+          "han": "食",
+          "hpp": "shìd",
+          "nanHpp": null
+        },
+        {
+          "han": "哦",
+          "hpp": "ó",
+          "nanHpp": null
+        },
+        {
+          "han": "！",
+          "hpp": "! ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Liá ti ngi hiáuded mo?\nNgi liá zhòng zhǒi, ǎn hiáuded shìd ó!",
+      "note": "",
+      "updated_at": "2026-12-03T17:40:13.696Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-14",
+        "word": "曉得",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "佢對數學當有興趣。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "對",
+          "hpp": "dǔi",
+          "nanHpp": null
+        },
+        {
+          "han": "數學",
+          "hpp": "sǔ hòg",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dòng",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiù",
+          "nanHpp": null
+        },
+        {
+          "han": "興趣",
+          "hpp": "hǐm cǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gi dǔi sǔhòg dòng rhiù hǐmcǐ.",
+      "note": "",
+      "updated_at": "2026-12-03T17:41:24.089Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-15",
+        "word": "興趣",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "看+起來已有精神。\n歸+暗晡無睡，佢精神當毋好。",
+      "tokens": [
+        {
+          "han": "看起來",
+          "hpp": "Kǒn hí loi",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "已",
+          "hpp": "ì",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiù",
+          "nanHpp": null
+        },
+        {
+          "han": "精神",
+          "hpp": "zìn shin",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "歸暗晡",
+          "hpp": "Gùi ǎm bù",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mo",
+          "nanHpp": null
+        },
+        {
+          "han": "睡",
+          "hpp": "shōi",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "gi",
+          "nanHpp": null
+        },
+        {
+          "han": "精神",
+          "hpp": "zìn shin",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dòng",
+          "nanHpp": null
+        },
+        {
+          "han": "毋好",
+          "hpp": "m hó",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Kǒn híloi ì rhiù zìnshin.\nGùi ǎmbù mo shōi, gi zìnshin dòng mhó.",
+      "note": "",
+      "updated_at": "2026-12-03T17:42:44.306Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-16",
+        "word": "精神",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "老弟毋聽話，阿姆當閼。\n佢面+臭臭，毋+知在該閼麼个？",
+      "tokens": [
+        {
+          "han": "老弟",
+          "hpp": "Ló tài",
+          "nanHpp": null
+        },
+        {
+          "han": "毋",
+          "hpp": "m",
+          "nanHpp": null
+        },
+        {
+          "han": "聽話",
+          "hpp": "tǎngvòi fǎ",
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "阿姆",
+          "hpp": "ā mè",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dòng",
+          "nanHpp": null
+        },
+        {
+          "han": "閼",
+          "hpp": "ad",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "面臭臭",
+          "hpp": "miěn chiǔ chiǔ",
+          "sylBoundaries": [
+            "space",
+            "normal"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "，",
+          "hpp": ", ",
+          "punct": true
+        },
+        {
+          "han": "毋知",
+          "hpp": "m dì",
+          "sylBoundaries": [
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "在該",
+          "hpp": "dǐ gai",
+          "nanHpp": null
+        },
+        {
+          "han": "閼",
+          "hpp": "ad",
+          "nanHpp": null
+        },
+        {
+          "han": "麼个",
+          "hpp": "má gǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "？",
+          "hpp": "? ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Lótài m tǎngvòifǎ, āmè dòng ad.\nGi miěn chiǔchiǔ, m dì dǐgai ad mágǎi?",
+      "note": "聽話 [tǎngvòi]",
+      "updated_at": "2026-12-03T17:46:15.773Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-17",
+        "word": "閼",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "你愛先確定正摎+𠊎+講。",
+      "tokens": [
+        {
+          "han": "你",
+          "hpp": "Ngi",
+          "nanHpp": null
+        },
+        {
+          "han": "愛",
+          "hpp": "ǒi",
+          "nanHpp": null
+        },
+        {
+          "han": "先",
+          "hpp": "sèn",
+          "nanHpp": null
+        },
+        {
+          "han": "確定",
+          "hpp": "kog tīn",
+          "nanHpp": null
+        },
+        {
+          "han": "正",
+          "hpp": "zhǎng",
+          "nanHpp": null
+        },
+        {
+          "han": "摎𠊎講",
+          "hpp": "làu ngai góng",
+          "sylBoundaries": [
+            "space",
+            "space"
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Ngi ǒi sèn kogtīn zhǎng làu ngai góng.",
+      "note": "",
+      "updated_at": "2026-12-03T17:47:54.322Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-18",
+        "word": "確定",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "佢个日仔過到當苦。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "日仔",
+          "hpp": "ngid er",
+          "nanHpp": null
+        },
+        {
+          "han": "過",
+          "hpp": "gǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "dǒ",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dòng",
+          "nanHpp": null
+        },
+        {
+          "han": "苦",
+          "hpp": "kú",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gi gǎi ngid'er gǒ dǒ dòng kú.",
+      "note": "",
+      "updated_at": "2026-12-03T17:48:48.838Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-19",
+        "word": "苦",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "厥日仔過到當（蓋）苦。",
+      "tokens": [
+        {
+          "han": "厥",
+          "hpp": "Giá",
+          "nanHpp": null
+        },
+        {
+          "han": "日仔",
+          "hpp": "ngìd ě",
+          "nanHpp": "ngìd è"
+        },
+        {
+          "han": "過",
+          "hpp": "go",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "do",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dóng",
+          "nanHpp": null
+        },
+        {
+          "han": "（",
+          "hpp": "(",
+          "punct": true
+        },
+        {
+          "han": "蓋",
+          "hpp": "goi",
+          "nanHpp": null
+        },
+        {
+          "han": "）",
+          "hpp": ")",
+          "punct": true
+        },
+        {
+          "han": "苦",
+          "hpp": "kù",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Giá ngìd'ě (ngìd'è) go do dóng (goi) kù.",
+      "note": "",
+      "updated_at": "2026-12-03T17:49:41.073Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "初級",
+        "id": "2-19",
+        "word": "苦",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "厥屋家當匱。",
+      "tokens": [
+        {
+          "han": "厥",
+          "hpp": "Giā",
+          "nanHpp": null
+        },
+        {
+          "han": "屋家",
+          "hpp": "vûg kā",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dōng",
+          "nanHpp": null
+        },
+        {
+          "han": "匱",
+          "hpp": "kuǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Giā vûgkā dōng kuǎi.",
+      "note": "",
+      "updated_at": "2026-12-03T17:50:05.003Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "初級",
+        "id": "2-19",
+        "word": "匱",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "ngiaupin",
+      "han": "佢个日仔過到當苦。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gài",
+          "nanHpp": null
+        },
+        {
+          "han": "日仔",
+          "hpp": "ngìd èr",
+          "nanHpp": null
+        },
+        {
+          "han": "過",
+          "hpp": "gò",
+          "nanHpp": null
+        },
+        {
+          "han": "到",
+          "hpp": "dò",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dǒng",
+          "nanHpp": null
+        },
+        {
+          "han": "苦",
+          "hpp": "kù",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gi gài ngìd'èr gò dò dǒng kù.",
+      "note": "",
+      "updated_at": "2026-12-03T17:51:01.403Z",
+      "cert_ref": {
+        "dialect": "ngiaupin",
+        "level": "初級",
+        "id": "2-19",
+        "word": "苦",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "zhioon",
+      "han": "佢#个屋下真散。",
+      "tokens": [
+        {
+          "han": "佢个",
+          "hpp": "Gùi e",
+          "noSandhi": [
+            true,
+            false
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "屋下",
+          "hpp": "bbú hǎ",
+          "nanHpp": null
+        },
+        {
+          "han": "真",
+          "hpp": "zhǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "散",
+          "hpp": "sân",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gùi'e bbúhǎ zhǐn sân.",
+      "note": "",
+      "updated_at": "2026-12-03T17:51:44.606Z",
+      "cert_ref": {
+        "dialect": "zhioon",
+        "level": "初級",
+        "id": "2-19",
+        "word": "散",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "hoiliug",
+      "han": "佢有當高个人生理想。\n佢這擺个成績毋理想。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiù",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dòng",
+          "nanHpp": null
+        },
+        {
+          "han": "高",
+          "hpp": "gò",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "人生",
+          "hpp": "ngin sèn",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lì sióng",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "Gi",
+          "nanHpp": null
+        },
+        {
+          "han": "這擺",
+          "hpp": "liá bái",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gǎi",
+          "nanHpp": null
+        },
+        {
+          "han": "成績",
+          "hpp": "shin zid",
+          "nanHpp": null
+        },
+        {
+          "han": "毋",
+          "hpp": "m",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lì sióng",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gi rhiù dòng gò gǎi nginsèn lìsióng.\nGi liábái gǎi shinzid m lìsióng.",
+      "note": "",
+      "updated_at": "2026-12-03T17:52:12.223Z",
+      "cert_ref": {
+        "dialect": "hoiliug",
+        "level": "初級",
+        "id": "2-20",
+        "word": "理想",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "xiien",
+      "han": "佢有當（蓋）高个人生理想。佢這擺个成績毋理想。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "iú",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dóng",
+          "nanHpp": null
+        },
+        {
+          "han": "（",
+          "hpp": "(",
+          "punct": true
+        },
+        {
+          "han": "蓋",
+          "hpp": "goi",
+          "nanHpp": null
+        },
+        {
+          "han": "）",
+          "hpp": ")",
+          "punct": true
+        },
+        {
+          "han": "高",
+          "hpp": "gó",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "人生",
+          "hpp": "ngǐn sén",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lí xiòng",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "Gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "這擺",
+          "hpp": "ià bài",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "ge",
+          "nanHpp": null
+        },
+        {
+          "han": "成績",
+          "hpp": "sǐin jìd",
+          "nanHpp": null
+        },
+        {
+          "han": "毋",
+          "hpp": "m̌",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lí xiòng",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gǐ iú dóng (goi) gó ge ngǐnsén líxiòng. Gǐ iàbài ge sǐinjìd m̌ líxiòng.",
+      "note": "",
+      "updated_at": "2026-12-03T17:52:56.787Z",
+      "cert_ref": {
+        "dialect": "xiien",
+        "level": "初級",
+        "id": "2-20",
+        "word": "理想",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "taibu",
+      "han": "佢有當高个人生理想。\n厥這擺个成績毋理想。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gǐ",
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiū",
+          "nanHpp": null
+        },
+        {
+          "han": "當",
+          "hpp": "dōng",
+          "nanHpp": null
+        },
+        {
+          "han": "高",
+          "hpp": "gō",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gāi",
+          "nanHpp": null
+        },
+        {
+          "han": "人生",
+          "hpp": "ngǐn sēn",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lī siông",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "厥",
+          "hpp": "Giā",
+          "nanHpp": null
+        },
+        {
+          "han": "這擺",
+          "hpp": "liâ bâi",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "gāi",
+          "nanHpp": null
+        },
+        {
+          "han": "成績",
+          "hpp": "shǐn zîd",
+          "nanHpp": null
+        },
+        {
+          "han": "毋",
+          "hpp": "m̌",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lī siông",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gǐ rhiū dōng gō gāi ngǐnsēn līsiông.\nGiā liâbâi gāi shǐnzîd m̌ līsiông.",
+      "note": "",
+      "updated_at": "2026-12-03T17:53:21.855Z",
+      "cert_ref": {
+        "dialect": "taibu",
+        "level": "初級",
+        "id": "2-20",
+        "word": "理想",
+        "sourceType": "cert"
+      },
+      "status": "verified"
+    },
+    {
+      "dialect": "zhioon",
+      "han": "佢#有真高个人生理想。\n佢#這#擺个成績無理想。",
+      "tokens": [
+        {
+          "han": "佢",
+          "hpp": "Gùi",
+          "noSandhi": [
+            true
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "有",
+          "hpp": "rhiǔ",
+          "nanHpp": null
+        },
+        {
+          "han": "真",
+          "hpp": "zhǐn",
+          "nanHpp": null
+        },
+        {
+          "han": "高",
+          "hpp": "gǒo",
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "e",
+          "nanHpp": null
+        },
+        {
+          "han": "人生",
+          "hpp": "ngìn sěn",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lî siông",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        },
+        {
+          "han": "\n",
+          "hpp": "\n",
+          "punct": true
+        },
+        {
+          "han": "佢",
+          "hpp": "Gùi",
+          "noSandhi": [
+            true
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "這擺",
+          "hpp": "lí bâi",
+          "noSandhi": [
+            true,
+            false
+          ],
+          "nanHpp": null
+        },
+        {
+          "han": "个",
+          "hpp": "e",
+          "nanHpp": null
+        },
+        {
+          "han": "成績",
+          "hpp": "shìn zíd",
+          "nanHpp": null
+        },
+        {
+          "han": "無",
+          "hpp": "mò",
+          "nanHpp": null
+        },
+        {
+          "han": "理想",
+          "hpp": "lî siông",
+          "nanHpp": null
+        },
+        {
+          "han": "。",
+          "hpp": ". ",
+          "punct": true
+        }
+      ],
+      "joined_hpp": "Gùi rhiǔ zhǐn gǒo e ngìnsěn lîsiông.\nGùi líbâi e shìnzíd mò lîsiông.",
+      "note": "",
+      "updated_at": "2026-12-03T17:58:53.837Z",
+      "cert_ref": {
+        "dialect": "zhioon",
+        "level": "初級",
+        "id": "2-20",
+        "word": "理想",
+        "sourceType": "cert"
+      },
+      "status": "verified"
     }
   ]
 }

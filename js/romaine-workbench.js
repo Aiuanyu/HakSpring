@@ -1576,7 +1576,16 @@
     }
     try {
       const host = window.location && window.location.hostname;
-      if (host === 'localhost' || host === '127.0.0.1' || /\.hakspring\.pages\.dev$/.test(host) || host === 'hakspring.pages.dev') {
+      const port = window.location && window.location.port;
+      const isPrivateLan =
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host || '');
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        /\.hakspring\.pages\.dev$/.test(host) ||
+        host === 'hakspring.pages.dev' ||
+        (isPrivateLan && port === '8788')
+      ) {
         return '/api/feedback';
       }
     } catch {}
@@ -1825,13 +1834,18 @@
         warnEl.hidden = false;
         return;
       }
-      window.open(buildGithubFeedbackUrl(merged), '_blank', 'noopener');
+      const ghUrl = buildGithubFeedbackUrl(merged);
+      const opened = window.open(ghUrl, '_blank', 'noopener');
+      if (!opened) {
+        window.location.href = ghUrl;
+      }
       closeFeedbackModal();
     };
 
     fbTurnstileToken = '';
     turnstileWrap.innerHTML = '';
     siteBtn.disabled = true;
+    siteStatus.classList.remove('is-error');
     siteStatus.textContent = t('fb.checking');
     fbModalEl.hidden = false;
 
@@ -1840,10 +1854,12 @@
       const cfgResp = await fetch(`${apiUrl}?action=config`);
       const cfg = await parseJsonResponseSafe(cfgResp);
       if (!cfgResp.ok || (cfg && cfg._nonJson)) {
+        siteStatus.classList.add('is-error');
         siteStatus.textContent = (cfg && cfg.error) || t('fb.backendDisabled');
         return;
       }
       if (!cfg || !cfg.enabled || !cfg.siteKey) {
+        siteStatus.classList.add('is-error');
         siteStatus.textContent = t('fb.turnstileDisabled');
         return;
       }
@@ -1854,14 +1870,32 @@
         callback: (token) => {
           fbTurnstileToken = token;
           siteBtn.disabled = false;
+          siteStatus.classList.remove('is-error');
           siteStatus.textContent = t('fb.captchaOk');
         },
         'expired-callback': () => {
           fbTurnstileToken = '';
           siteBtn.disabled = true;
+          siteStatus.classList.remove('is-error');
           siteStatus.textContent = t('fb.captchaExpired');
         },
+        'error-callback': () => {
+          fbTurnstileToken = '';
+          siteBtn.disabled = true;
+          siteStatus.classList.add('is-error');
+          siteStatus.textContent = t('overlay.turnstileLoadFail');
+        },
       });
+
+      const resetTurnstileAfterFail = () => {
+        fbTurnstileToken = '';
+        siteBtn.disabled = true;
+        try {
+          if (fbTurnstileWidgetId !== null && window.turnstile && typeof window.turnstile.reset === 'function') {
+            window.turnstile.reset(fbTurnstileWidgetId);
+          }
+        } catch {}
+      };
 
       siteBtn.onclick = async () => {
         const mergedNote = extraNoteEl.value.trim();
@@ -1870,10 +1904,12 @@
           return;
         }
         if (!fbTurnstileToken) {
+          siteStatus.classList.add('is-error');
           siteStatus.textContent = t('fb.needCaptchaShort');
           return;
         }
         siteBtn.disabled = true;
+        siteStatus.classList.remove('is-error');
         siteStatus.textContent = t('overlay.submitting');
         try {
           const proposalCode = proposalCodeEl ? proposalCodeEl.value.trim() : '';
@@ -1902,23 +1938,30 @@
           const data = await parseJsonResponseSafe(resp);
           if (resp.status === 403 && data && data.blocked) {
             const mailto = data.mailto || 'mailto:aiuanyu777@gmail.com';
+            siteStatus.classList.add('is-error');
             siteStatus.innerHTML = `<span class="wb-fb-blocked-msg">${esc(data.error)} <a href="${esc(mailto)}">${esc(t('overlay.mailAdminLink'))}</a></span>`;
-            siteBtn.disabled = false;
+            siteStatus.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            resetTurnstileAfterFail();
             return;
           }
           if (!resp.ok) {
-            siteStatus.textContent = data.error || t('fb.submitFail', { status: resp.status });
-            siteBtn.disabled = false;
+            siteStatus.classList.add('is-error');
+            siteStatus.textContent = (data && data.error) || t('fb.submitFail', { status: resp.status });
+            siteStatus.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            resetTurnstileAfterFail();
             return;
           }
           setStatus(t('fb.submitOk', { id: data.id || 'ok' }));
           closeFeedbackModal();
         } catch (err) {
+          siteStatus.classList.add('is-error');
           siteStatus.textContent = t('overlay.netFail', { msg: err.message });
+          siteStatus.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           siteBtn.disabled = false;
         }
       };
     } catch {
+      siteStatus.classList.add('is-error');
       siteStatus.textContent = t('fb.channelOffline');
     }
   }
