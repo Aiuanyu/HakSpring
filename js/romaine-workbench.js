@@ -13,7 +13,31 @@
 
   const STORAGE_KEY = 'romaineAutoVerifiedCorpus';
   const RAOPING_TRACKS_KEY = 'romaineRaopingTracks';
+  const MAINTAINER_MODE_KEY = 'romaineMaintainerMode';
   const CJK_CHAR_TEST_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/u;
+
+  function syncMaintainerParamFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const val = params.get('maintainer') ?? params.get('admin');
+      if (val === '1' || val === 'true') localStorage.setItem(MAINTAINER_MODE_KEY, '1');
+      else if (val === '0' || val === 'false') localStorage.removeItem(MAINTAINER_MODE_KEY);
+    } catch {}
+  }
+  syncMaintainerParamFromUrl();
+
+  function isMaintainerMode() {
+    try {
+      if (localStorage.getItem(MAINTAINER_MODE_KEY) === '1') return true;
+      if (sessionStorage.getItem('romaineFeedbackAdminKey')) return true;
+    } catch {}
+    return false;
+  }
+
+  function getVisibleStoredList() {
+    const list = loadVerifiedList();
+    return isMaintainerMode() ? list : list.filter((it) => !it || !it.cert_ref);
+  }
 
   function loadRaopingTracks() {
     if (window.RomaineAutoEngine && typeof window.RomaineAutoEngine.getRaopingTracks === 'function') {
@@ -172,12 +196,12 @@
     } catch (e) {
       console.warn('[romaine-workbench] localStorage save failed:', e);
     }
-    updateLocalCount(list.length);
+    updateLocalCount();
   }
 
   function renderPendingList() {
     if (!pendingListEl) return;
-    const list = loadVerifiedList();
+    const list = getVisibleStoredList();
     pendingListEl.innerHTML = '';
     if (!list.length) {
       pendingListEl.hidden = true;
@@ -247,7 +271,7 @@
 
   function togglePendingList() {
     if (!localCountEl || !pendingListEl) return;
-    const list = loadVerifiedList();
+    const list = getVisibleStoredList();
     if (!list.length) {
       isPendingListOpen = false;
       pendingListEl.hidden = true;
@@ -261,9 +285,9 @@
     updateLocalCount(list.length);
   }
 
-  function updateLocalCount(count) {
+  function updateLocalCount() {
     if (!localCountEl) return;
-    const n = typeof count === 'number' ? count : loadVerifiedList().length;
+    const n = getVisibleStoredList().length;
     localCountEl.textContent = n > 0 ? t('wb.localPending', { n, arrow: isPendingListOpen ? '▴' : '▾' }) : t('wb.localNone');
     localCountEl.classList.toggle('has-pending', n > 0);
     localCountEl.disabled = n === 0;
@@ -510,7 +534,10 @@
       if (isOpen || currentTokens.length > 0) render();
     });
 
-    updateLocalCount();
+    const maintainer = isMaintainerMode();
+    if (adminBtn) adminBtn.hidden = !maintainer;
+    if (localCountEl) updateLocalCount();
+    updateDeleteBtnState();
     return true;
   }
 
@@ -1070,6 +1097,7 @@
 
   function saveCurrentItem() {
     if (!engine || !inputEl) return;
+    if (!isMaintainerMode() && activeCertRef) return;
     const han = inputEl.value.trim();
     if (!han) {
       setStatus(t('wb.needInputOrLoad'));
@@ -1197,8 +1225,17 @@
   }
 
   function updateDeleteBtnState() {
+    const maintainer = isMaintainerMode();
+    const saveBtn = document.getElementById('wbSaveBtn');
+    if (saveBtn) saveBtn.hidden = !maintainer && Boolean(activeCertRef);
+    const adminBtn = document.getElementById('wbAdminBtn');
+    if (adminBtn) adminBtn.hidden = !maintainer;
     const deleteBtn = document.getElementById('wbDeleteBtn');
     if (!deleteBtn) return;
+    if (!maintainer && activeCertRef) {
+      deleteBtn.hidden = true;
+      return;
+    }
     const idx = findCurrentLocalIndex(loadVerifiedList());
     deleteBtn.hidden = idx < 0;
   }
@@ -1222,7 +1259,7 @@
   }
 
   function exportJson() {
-    const list = loadVerifiedList();
+    const list = getVisibleStoredList();
     if (!list.length) {
       setStatus(t('wb.noExportData'));
       return;

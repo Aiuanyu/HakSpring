@@ -130,4 +130,19 @@ console.log('🧪 Starting Romaine script display tests...');
   console.log('  ✅ 5. auto 模式跟隨 hakfaDisplayScript PASS');
 }
 
+// 6. 括弧地區音 nanHpp 亦套用 sandhi ruby 且不佔用主線 data-syl-idx
+{
+  const si = makeEngine('xiien', '四縣', 'si');
+  const html = si.formatTokensToSandhiHtml(
+    [{ han: '煙家', hpp: 'ién gá', nanHpp: 'ián gá' }],
+    'none',
+    null,
+    'hpp',
+    true,
+  );
+  assert.ok(html.includes('(<ruby class="sandhi-t11">ián<rt>11</rt></ruby>\'gá)'), 'nanHpp should include sandhi ruby: ' + html);
+  assert.ok(html.includes('data-syl-idx="0"') && html.includes('data-syl-idx="1"') && !html.includes('data-syl-idx="2"'), 'nanHpp should not shift main syllable indices');
+  console.log('  ✅ 6. 括弧地區音 nanHpp 連讀變調 ruby 標示 PASS');
+}
+
 console.log('🎉 All Romaine script display tests passed!');

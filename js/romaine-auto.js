@@ -2156,9 +2156,23 @@
           }
           if (tok.nanHpp) {
             const syncedNan = this._syncCaseWithHpp(tok.nanHpp, tok.hpp);
+            const nanSyls = syncedNan.trim().split(/\s+/).filter(Boolean);
+            const nanDispSyls = nanSyls.map((s) => this._convertSyllableForScript(s, resolved));
             stream.push({ type: 'word-space' });
             stream.push({ type: 'open-paren', text: '(' });
-            stream.push({ type: 'block', text: this.formatWordHpp(syncedNan, joiningMode, tok.sylBoundaries, resolved) });
+            for (let k = 0; k < nanSyls.length; k++) {
+              if (k > 0) {
+                const forced = (nanSyls.length === syls.length && tok.sylBoundaries) ? tok.sylBoundaries[k - 1] : undefined;
+                const nanSep = this._getScriptSeparator(resolved, joiningMode, forced, nanSyls[k - 1], nanDispSyls[k - 1], nanSyls[k]);
+                if (nanSep) stream.push({ type: 'sep', text: nanSep });
+              }
+              stream.push({
+                type: 'nan-syl',
+                text: nanSyls[k],
+                dispText: nanDispSyls[k],
+                noSandhi: Boolean(nanSyls.length === syls.length && tok.noSandhi && tok.noSandhi[k]),
+              });
+            }
             stream.push({ type: 'punct', text: ')' });
           }
         }
@@ -2167,6 +2181,7 @@
 
       let out = '';
       let prevSyl = '';
+      let nanPrevSyl = '';
       let sylIdx = 0;
       const wrapSylHtml = (html, item) => {
         if (!wrapSyllables) return html;
@@ -2177,6 +2192,7 @@
         const item = stream[i];
         if (item.type === 'newline') {
           prevSyl = '';
+          nanPrevSyl = '';
           out = out.replace(/[ \t]+$/, '') + '\n';
         } else if (item.type === 'space') {
           if (!out.endsWith(' ') && !out.endsWith('\n')) out += ' ';
@@ -2185,10 +2201,59 @@
         } else if (item.type === 'sep') {
           out += esc(item.text);
         } else if (item.type === 'open-paren') {
+          nanPrevSyl = '';
           out += esc(item.text);
         } else if (item.type === 'block' || item.type === 'punct') {
           if (item.type === 'block') prevSyl = '';
+          if (item.type === 'punct' && item.text === ')') nanPrevSyl = '';
           out = out.replace(/[ ]+$/, '') + esc(item.text);
+        } else if (item.type === 'nan-syl') {
+          const disp = item.dispText || item.text;
+          if (item.noSandhi) {
+            nanPrevSyl = '';
+            out += `<ruby class="sandhi-none">${esc(disp)}<rt>${esc(noSandhiSym)}</rt></ruby>`;
+            continue;
+          }
+          let nanNextSyl = null;
+          let nanNext2Syl = null;
+          let exitedParen = false;
+          for (let j = i + 1; j < stream.length; j++) {
+            const st = stream[j];
+            if (!exitedParen) {
+              if (st.type === 'nan-syl') {
+                if (!nanNextSyl) nanNextSyl = st.text;
+                else {
+                  nanNext2Syl = st.text;
+                  break;
+                }
+              } else if (st.type === 'punct' && st.text === ')') {
+                exitedParen = true;
+              } else if (st.type === 'block' || st.type === 'newline') {
+                break;
+              }
+            } else {
+              if (st.type === 'syl') {
+                if (!nanNextSyl) nanNextSyl = st.text;
+                else {
+                  nanNext2Syl = st.text;
+                  break;
+                }
+              } else if (st.type === 'nan-syl' || st.type === 'sep' || st.type === 'word-space' || st.type === 'space' || st.type === 'open-paren') {
+                continue;
+              } else if (st.type === 'block' || st.type === 'newline') {
+                break;
+              }
+            }
+          }
+          const nanNewTone = (nanNextSyl || (dialectCode === 'zh' && nanPrevSyl))
+            ? this._getSandhiTone(item.text, nanNextSyl || '', dialectCode, nanPrevSyl, nanNext2Syl || '')
+            : null;
+          nanPrevSyl = item.text;
+          if (nanNewTone) {
+            out += `<ruby class="sandhi-t${esc(nanNewTone)}">${esc(disp)}<rt>${esc(nanNewTone)}</rt></ruby>`;
+          } else {
+            out += esc(disp);
+          }
         } else if (item.type === 'syl') {
           const disp = item.dispText || item.text;
           if (item.noSandhi) {
@@ -2199,6 +2264,7 @@
           let nextSyl = null;
           let next2Syl = null;
           for (let j = i + 1; j < stream.length; j++) {
+            if (stream[j].type === 'nan-syl' || stream[j].type === 'open-paren') continue;
             if (stream[j].type === 'syl') {
               if (!nextSyl) {
                 nextSyl = stream[j].text;
