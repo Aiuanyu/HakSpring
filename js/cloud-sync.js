@@ -9,8 +9,12 @@ const SYNC_API_OVERRIDE_STORAGE = 'hakkaSyncApiBase'; // 開發用：本機測�
 // 金鑰會放在請求標頭送出去，所以覆寫个目標淨准許官方網域（正式站摎各分支預覽站），毋准許任意網址
 const SYNC_API_OVERRIDE_RE = /^https:\/\/([a-z0-9-]+\.)?hakspring\.pages\.dev$/;
 
+function isLocalDevHost(host) {
+  return host === '127.0.0.1' || /^([a-z0-9-]+\.)*localhost$/.test(host || '');
+}
+
 /**
- * 開發用覆寫：本機（localhost／127.0.0.1）測試新功能个雲端同步時，正式站伺服器還毋認得新欄位，
+ * 開發用覆寫：本機（localhost／*.localhost／127.0.0.1）測試新功能个雲端同步時，正式站伺服器還毋認得新欄位，
  * 會把新欄位洗掉。網址加 ?sync-api=<分支預覽站> 就改打該站个 API，並記在 localStorage：
  *   ?sync-api=feat-garden-poc                          （簡寫：分支預覽站个子網域）
  *   ?sync-api=https://feat-garden-poc.hakspring.pages.dev （完整來源）
@@ -21,7 +25,7 @@ function getSyncApiOverride() {
   try {
     if (typeof window === 'undefined' || !window.location) return '';
     const host = window.location.hostname;
-    if (host !== 'localhost' && host !== '127.0.0.1') return '';
+    if (!isLocalDevHost(host)) return '';
     const m = /[?&]sync-api=([^&#]*)/.exec(window.location.search || '');
     if (m) {
       const raw = decodeURIComponent(m[1]).trim().replace(/\/+$/, '');
@@ -41,13 +45,13 @@ function getSyncApiOverride() {
 }
 
 function getSyncApiEndpoint() {
-  // 若在本機 (localhost/127.0.0.1) 且非 wrangler 預設 port (8788)，
-  // 則強制導向正式環境的 API，解決 local Apache 找不到 Endpoint 的問題（同 main.js 音檔代理機制）。
+  // 若在本機 (localhost/*.localhost/127.0.0.1) 且非 wrangler 預設 port (8788)，
+  // 則強制導向正式環境的 API，解決 local Apache/Caddy 找不到 Endpoint 的問題（同 main.js 音檔代理機制）。
   // 有開發用覆寫（?sync-api=）就改打覆寫个站。
   if (
     typeof window !== 'undefined' &&
     window.location &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    isLocalDevHost(window.location.hostname) &&
     window.location.port !== '8788'
   ) {
     const override = getSyncApiOverride();
