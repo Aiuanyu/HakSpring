@@ -449,10 +449,10 @@ a {
   }
 
   #header #progressDropdown {
-    flex: 1 1 0;
+    flex: 0.85 1 0;
     width: 0;
     min-width: 0;
-    max-width: 44%;
+    max-width: 36%;
     font-size: 0.85rem;
     padding: 4px 6px;
     overflow: hidden;
@@ -478,7 +478,7 @@ a {
   }
 
   #header #search-container {
-    flex: 1 1 0;
+    flex: 1.35 1 0;
     min-width: 0;
     margin-left: 0;
     display: flex;
@@ -1592,9 +1592,14 @@ input:checked+.slider:before {
 }
 
 #search-input:focus {
-  width: 300px;
-  /* focus 時變闊 */
   background-color: #f8f8f8;
+}
+
+@media screen and (min-width: 769px) {
+  #search-input:focus {
+    width: 300px;
+    /* 寬螢幕 focus 時才變闊 */
+  }
 }
 
 #search-popup {
