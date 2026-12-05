@@ -2485,19 +2485,7 @@ input:checked+.slider:before {
     /* <-- 拿忒 !important */
   }
 
-  /* --- 新增：調整搜尋框在狹窄螢幕下的樣式 --- */
-  #search-input {
-    width: 50px !important;
-    /* 再縮小預設寬度 */
-    padding: 6px 10px;
-    /* 縮小內距 */
-    /* 字型大小已由主要規則中的 clamp() 處理 */
-  }
-
-  #search-input:focus {
-    width: 150px !important;
-    /* 再縮小 focus 時的寬度 */
-  }
+  /* 窄螢幕搜尋框已於上方 #header @media 區統一撐滿可用寬度，不再縮為 50px */
 
 
   /* 暗夜模式下个調整 */
@@ -3731,10 +3719,14 @@ tr.ios-autoplay-instruction td::before {
 }
 
 #search-input:focus {
-  width: 220px;
-  /* focus 个時節變闊兜 */
   background-color: #f8f8f8;
-  /* focus 个時節背景色小小愛變 */
+  /* focus 个時節背景色小小愛變（寬度放大由 min-width: 769px 規則處理） */
+}
+
+@media screen and (min-width: 769px) {
+  #search-input:focus {
+    width: 220px;
+  }
 }
 
 /* --- 查詢設定彈出面板 (Search Settings Popup) --- */
