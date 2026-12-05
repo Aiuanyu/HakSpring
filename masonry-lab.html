@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主表 masonry 實驗</title>
+<style>
+  /* 實驗頁：用同源 iframe 載入真正个主站，對主站渲染出來个 #category-table 套不同排版。
+     主站程式一行都無改；資料、羅馬字、字型全部係主站原樣。 */
+  :root { --fg: #245d48; --line: rgba(36, 93, 72, .25); }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font-family: 'PT Sans', 'Heiti TC', sans-serif; color: var(--fg); background: #eef2ee; }
+  #bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #bar fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; }
+  #bar legend { float: left; margin-right: 4px; font-weight: 700; }
+  #bar label.mode { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+  #bar label.mode:has(input:checked) { background: var(--fg); color: #fff; }
+  #bar label.mode input { display: none; }
+  #bar input[type=text] { width: 26em; max-width: 60vw; }
+  #bar button, #bar select { font: inherit; }
+  #stats { font-variant-numeric: tabular-nums; background: #f7f9f7; border-radius: 6px; padding: 2px 8px; }
+  #note { color: #8a5a12; }
+  #stage { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 10px 0; }
+  #f { border: 1px solid var(--line); background: #fff; height: 100%; width: var(--w, 100%); max-width: 100%; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <fieldset id="modes">
+    <legend>排版</legend>
+    <label class="mode"><input type="radio" name="mode" value="table" checked>現行表格</label>
+    <label class="mode"><input type="radio" name="mode" value="multicol">CSS 多欄</label>
+    <label class="mode"><input type="radio" name="mode" value="masonry">masonry-layout（JS）</label>
+    <label class="mode"><input type="radio" name="mode" value="lanes">CSS grid masonry</label>
+  </fieldset>
+  <label>寬度
+    <select id="width">
+      <option value="100%">全寬</option>
+      <option value="1280px">1280</option>
+      <option value="1024px">1024</option>
+      <option value="768px">768</option>
+      <option value="390px">390（手機）</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="seq" checked>顯示編號（看閱讀順序）</label>
+  <label title="卡片模式下，播放時照主站手機版个做法，逐格捲到正在放个詞／句；毋勾就係寬螢幕个做法，整張卡置中"><input type="checkbox" id="follow" checked>卡片逐詞句捲動</label>
+  <button id="loadAll" type="button">載入整組</button>
+  <span id="stats">—</span>
+  <span id="note"></span>
+  <span style="flex-basis:100%;height:0"></span>
+  <label>網址 <input type="text" id="src"></label>
+  <button id="go" type="button">開</button>
+</div>
+<div id="stage"><iframe id="f" title="主站"></iframe></div>
+
+<script>
+(() => {
+  const DEFAULT_SRC = 'index.html?dialect=si&level=3&category=%E5%A4%96%E5%9C%A8%E6%B4%BB%E5%8B%95%E8%88%87%E5%8B%95%E4%BD%9C';
+  const MASONRY_CDN = 'https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js';
+  const GAP = 12;
+  const $ = (s) => document.querySelector(s);
+  const frame = $('#f');
+  const params = new URLSearchParams(location.search);
+  $('#src').value = params.get('src') || DEFAULT_SRC;
+
+  // 注入 iframe 內肚个 CSS：欄數由 iframe 寬度个 media query 決定（3／2／1 欄）
+  const INJECT_CSS = `
+    :root { --mlab-cols: 1; --mlab-gap: ${GAP}px; }
+    @media (min-width: 700px) { :root { --mlab-cols: 2; } }
+    @media (min-width: 1100px) { :root { --mlab-cols: 3; } }
+    html.mlab-card #category-table,
+    html.mlab-card #category-table > tbody { display: block !important; width: 100% !important; }
+    html.mlab-card #category-table > tbody > tr {
+      display: block !important; box-sizing: border-box; position: relative;
+      break-inside: avoid; page-break-inside: avoid;
+      border: 1px solid rgba(36, 93, 72, .18); border-radius: 10px;
+      padding: 6px 10px; margin: 0 0 var(--mlab-gap);
+    }
+    html.mlab-card #category-table > tbody > tr > td { display: block !important; width: auto !important; border: 0 !important; }
+    /* 主站窄螢幕（字型放大也會觸發）會用 td::before 顯示「詞彙」「例句」標籤、左邊留 15%；
+       卡片模式一律收起來，省空間 */
+    html.mlab-card #category-table > tbody > tr > td[data-label]::before { content: none !important; display: none !important; }
+    /* 標籤收起來後，詞、句格左右各留 --mlab-td-pad（預設 10%），毋好全部拿掉；卡頭（td.no）毋留 */
+    html.mlab-card #category-table > tbody > tr > td[data-label]:not(.no) {
+      padding-left: var(--mlab-td-pad, 10%) !important; padding-right: var(--mlab-td-pad, 10%) !important;
+    }
+    html.mlab-card #category-table > tbody > tr > td.no { padding-left: 0 !important; }
+    /* 主站窄螢幕強制 text-align:left；卡片模式詞彙格（詞、羅馬字、音檔、詞義）一律置中 */
+    html.mlab-card #category-table > tbody > tr > td[data-label="詞彙"] { text-align: center !important; }
+    /* 卡片頭：編號、播放、熟悉度按鈕收做一列，省高度 */
+    html.mlab-card #category-table > tbody > tr > td.no br.fam-btn-br { display: none; }
+    /* 主站窄螢幕會將 ❤️🟢🔴 絕對定位、直排貼在卡片左緣；卡片模式拉轉來同編號、播放鈕共一列 */
+    html.mlab-card #category-table > tbody > tr > td.no .fam-btn-group {
+      position: static !important; transform: none !important; display: inline-flex !important;
+      flex-direction: row !important; gap: 2px !important; width: auto !important;
+      vertical-align: middle; margin: 0 0 0 4px !important;
+    }
+    html.mlab-card #category-table > tbody > tr > td.no .fam-btn-group .fam-btn { padding: 1px 3px !important; }
+    html.mlab-multicol #category-table > tbody { column-count: var(--mlab-cols); column-gap: var(--mlab-gap); }
+    html.mlab-masonry #category-table > tbody > tr {
+      width: calc((100% - (var(--mlab-cols) - 1) * var(--mlab-gap)) / var(--mlab-cols));
+    }
+    html.mlab-lanes #category-table > tbody {
+      display: grid !important; grid-template-columns: repeat(var(--mlab-cols), minmax(0, 1fr));
+      gap: var(--mlab-gap); align-items: start;
+    }
+    @supports (grid-template-rows: masonry) {
+      html.mlab-lanes #category-table > tbody { grid-template-rows: masonry; }
+    }
+    @supports (display: grid-lanes) {
+      html.mlab-lanes #category-table > tbody { display: grid-lanes !important; }
+    }
+    html.mlab-lanes #category-table > tbody > tr { margin: 0; }
+    html.mlab-seq.mlab-card #category-table > tbody > tr::before {
+      content: attr(data-line-no); position: absolute; top: 4px; right: 6px; z-index: 1;
+      font: 700 12px/1.4 sans-serif; color: #fff; background: #5e4a72; border-radius: 9px; padding: 0 7px;
+    }
+  `;
+
+  // Firefox 重新載入會保留表單選項，所以模式、寬度愛照畫面上个選項起始，毋好寫死
+  let mode = document.querySelector('input[name=mode]:checked')?.value || 'table';
+  let msnry = null;
+  let ro = null, mo = null, bodyMo = null, poll = 0, relayoutPending = false, lastRelayout = 0;
+
+  const win = () => frame.contentWindow;
+  const doc = () => frame.contentDocument;
+  const tbody = () => doc()?.querySelector('#category-table > tbody');
+  const rows = () => [...(tbody()?.children || [])].filter((el) => el.tagName === 'TR');
+
+  function ensureStyle() {
+    const d = doc();
+    if (!d || d.getElementById('mlab-style')) return;
+    const st = d.createElement('style');
+    st.id = 'mlab-style';
+    st.textContent = INJECT_CSS;
+    d.head.appendChild(st);
+  }
+
+  function loadMasonryLib() {
+    const w = win();
+    if (w.Masonry) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = doc().createElement('script');
+      s.src = MASONRY_CDN;
+      s.onload = res;
+      s.onerror = () => rej(new Error('masonry-layout 載入失敗（CDN 連不到？）'));
+      doc().head.appendChild(s);
+    });
+  }
+
+  function stopMasonry() {
+    if (msnry) { msnry.destroy(); msnry = null; }
+    ro?.disconnect(); mo?.disconnect(); bodyMo?.disconnect(); ro = mo = bodyMo = null;
+    clearInterval(poll); poll = 0;
+    win()?.removeEventListener('resize', scheduleRelayout);
+  }
+
+  // 主站有時會將整個 tbody（甚至成張表）重新產生，譬如關跨腔對照盒；
+  // masonry 還黏在舊 tbody 頂，新卡片就無排版、全部疊在左片。偵測著就換黏新个。
+  function reattachIfReplaced() {
+    if (mode !== 'masonry' || !msnry) return;
+    const tb = tbody();
+    if (tb && tb !== msnry.element) { stopMasonry(); startMasonry(); }
+  }
+
+  // 節流（毋係防抖）：有事件最慢 150ms 一定重排一擺。
+  // 舊版每來一個事件就重新計時，事件接連毋斷（捲動補載、高度一直變）時重排會一直延後，
+  // 新載入个卡片就淨堆在左片一欄（Zen 實測）。
+  function scheduleRelayout() {
+    if (relayoutPending) return;
+    relayoutPending = true;
+    const wait = Math.max(0, 150 - (Date.now() - lastRelayout));
+    setTimeout(() => {
+      relayoutPending = false;
+      lastRelayout = Date.now();
+      if (msnry) { msnry.reloadItems(); msnry.layout(); }
+      measure();
+    }, wait);
+  }
+
+  async function startMasonry() {
+    await loadMasonryLib();
+    const tb = tbody();
+    if (!tb || mode !== 'masonry') return;
+    msnry = new (win().Masonry)(tb, { itemSelector: 'tr', gutter: GAP, percentPosition: true, transitionDuration: 0 });
+    // 詞條高度變（字型晚到、展開內容）或捲動載入新詞條時，愛重排，毋過會疊字
+    ro = new (win().ResizeObserver)(scheduleRelayout);
+    rows().forEach((r) => ro.observe(r));
+    // 詞條增減（捲動補載、隱藏卡片）就即時同步重排，毋等計時器：
+    // Firefox／Zen 實測，計時器會分瀏覽器拖慢（背景分頁尤其嚴重），新卡片就先疊在左片一欄。
+    // MutationObserver 个回呼係 microtask，毋會分節流，畫面出來之前就排好吔。
+    mo = new (win().MutationObserver)(() => {
+      rows().forEach((r) => ro.observe(r));
+      if (msnry) { msnry.reloadItems(); msnry.layout(); lastRelayout = Date.now(); }
+      measure();
+    });
+    mo.observe(tb, { childList: true });
+    // 保險：觀察器萬一漏報（各瀏覽器時機無共樣），定時比對卡片數同已排版个數
+    poll = setInterval(() => {
+      reattachIfReplaced();
+      if (msnry && msnry.items.length !== rows().length) scheduleRelayout();
+    }, 600);
+    // tbody 換新个時，舊 tbody 頂个 mo 收毋著；改看整個 body 个子孫增減（回呼淨比對，代價細）
+    bodyMo = new (win().MutationObserver)(reattachIfReplaced);
+    bodyMo.observe(doc().body, { childList: true, subtree: true });
+    doc().fonts?.ready.then(scheduleRelayout);
+    // iframe 寬度變了也愛重排
+    win().addEventListener('resize', scheduleRelayout);
+  }
+
+  // 主站 isNarrowLayout() 用 matchMedia('(max-width: 768px)') 決定播放時愛「逐格（詞 td／句 td）捲」
+  // 抑係「整列置中」。卡片模式个詞、句係上下疊，同手機版共樣，所以淨對這條查詢回 true，
+  // 等主站自家个捲動邏輯照手機版行；主站程式毋使改。
+  const NARROW_QUERY = '(max-width:768px)';
+  function patchNarrowQuery() {
+    const w = win();
+    if (!w || w.__mlabPatched) return;
+    const orig = w.matchMedia.bind(w);
+    w.matchMedia = (q) => {
+      const real = orig(q);
+      if (!w.__mlabCardFollow || String(q).replace(/\s+/g, '') !== NARROW_QUERY) return real;
+      return {
+        matches: true, media: real.media, onchange: null,
+        addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+        dispatchEvent() { return false; },
+      };
+    };
+    w.__mlabPatched = true;
+  }
+
+  async function apply() {
+    const d = doc();
+    if (!d || !tbody()) return;
+    ensureStyle();
+    patchNarrowQuery();
+    win().__mlabCardFollow = mode !== 'table' && $('#follow').checked;
+    stopMasonry();
+    const cl = d.documentElement.classList;
+    cl.remove('mlab-card', 'mlab-multicol', 'mlab-masonry', 'mlab-lanes');
+    cl.toggle('mlab-seq', $('#seq').checked);
+    $('#note').textContent = '';
+    if (mode !== 'table') cl.add('mlab-card', 'mlab-' + mode);
+    if (mode === 'masonry') {
+      try { await startMasonry(); } catch (e) { $('#note').textContent = e.message; }
+    }
+    if (mode === 'lanes') {
+      const w = win();
+      const lanes = w.CSS.supports('display', 'grid-lanes');
+      const rowsMasonry = w.CSS.supports('grid-template-rows', 'masonry');
+      const ok = lanes || rowsMasonry;
+      const syntax = [lanes && 'display: grid-lanes', rowsMasonry && 'grid-template-rows: masonry'].filter(Boolean).join('、');
+      $('#note').textContent = ok
+        ? `此瀏覽器支援原生 CSS masonry（${syntax}）。`
+        : '此瀏覽器不支援原生 CSS masonry；現在看到个係一般 grid（同列對齊），當作對照。';
+    }
+    requestAnimationFrame(() => setTimeout(measure, 150));
+  }
+
+  // 留白量：詞條總面積 ÷ 容器面積；容器高度越矮、填滿率越高，留白越少
+  function measure() {
+    const tb = tbody();
+    if (!tb) { $('#stats').textContent = '（還無主表）'; return; }
+    const box = (mode === 'table' ? doc().getElementById('category-table') : tb).getBoundingClientRect();
+    let area = 0;
+    rows().forEach((r) => { const b = r.getBoundingClientRect(); area += b.width * b.height; });
+    const fill = box.width && box.height ? (area / (box.width * box.height)) * 100 : 0;
+    const cols = win().getComputedStyle(doc().documentElement).getPropertyValue('--mlab-cols').trim();
+    $('#stats').textContent = `${rows().length} 筆｜${mode === 'table' ? 1 : cols} 欄｜容器高 ${Math.round(box.height)} px｜填滿 ${fill.toFixed(1)}%`;
+  }
+
+  // 主站捲到底正會再載 20 筆；這位自動捲到底，載到筆數毋再增加為止
+  async function loadAll() {
+    const w = win();
+    const btn = $('#loadAll');
+    btn.disabled = true;
+    let last = -1, same = 0;
+    // masonry 模式愛等重排煞、容器高度更新，正捲得到新个底；等短了會半路停
+    while (same < 4) {
+      w.scrollTo(0, w.document.documentElement.scrollHeight);
+      await new Promise((r) => setTimeout(r, 700));
+      const n = rows().length;
+      btn.textContent = `載入中… ${n}`;
+      if (n === last) same++; else { same = 0; last = n; }
+    }
+    w.scrollTo(0, 0);
+    btn.textContent = '載入整組';
+    btn.disabled = false;
+    scheduleRelayout();
+  }
+
+  function waitForTable() {
+    let tries = 0;
+    const t = setInterval(() => {
+      if (tbody() && rows().length) { clearInterval(t); apply(); }
+      else if (++tries > 100) { clearInterval(t); $('#stats').textContent = '（等無主表：網址愛係分類頁）'; }
+    }, 200);
+  }
+
+  function open() {
+    stopMasonry();
+    frame.src = $('#src').value.trim() || DEFAULT_SRC;
+  }
+
+  frame.addEventListener('load', waitForTable);
+  document.querySelectorAll('input[name=mode]').forEach((r) =>
+    r.addEventListener('change', () => { mode = r.value; apply(); }));
+  $('#seq').addEventListener('change', apply);
+  $('#follow').addEventListener('change', () => {
+    if (win()) win().__mlabCardFollow = mode !== 'table' && $('#follow').checked;
+  });
+  $('#width').addEventListener('change', (e) => {
+    frame.style.setProperty('--w', e.target.value);
+    setTimeout(() => { scheduleRelayout(); measure(); }, 200);
+  });
+  $('#loadAll').addEventListener('click', loadAll);
+  $('#go').addEventListener('click', open);
+  $('#src').addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  frame.style.setProperty('--w', $('#width').value);
+  open();
+})();
+</script>
+</body>
+</html>
