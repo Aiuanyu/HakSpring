@@ -2770,7 +2770,9 @@ input:checked+.slider:before {
 
 /* 窄螢幕：減少摘要列左右留白，讓摘要文字（含自動縮字）和切換鈕有更多空間，按鈕也更靠邊 */
 @media screen and (max-width: 768px) {
+  /* 窄螢幕 header 已改單行（約 45px），sticky top 跟著上移：10px（#header top）+ 45px ≈ 55px */
   #results-summary {
+    top: 55px;
     padding-left: 6px;
     padding-right: 6px;
     gap: 6px;
