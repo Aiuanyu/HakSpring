@@ -297,6 +297,22 @@ const readJson = async (resp) => JSON.parse(await resp.text());
     const resIp = await server.onRequestOptions({ request: reqIp });
     assert.strictEqual(resIp.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:8080');
 
+    // Caddy 等本機子網域（*.localhost）來源
+    const reqCaddy = new Request('https://hakspring.pages.dev/api/sync', {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://hakspring.localhost' },
+    });
+    const resCaddy = await server.onRequestOptions({ request: reqCaddy });
+    assert.strictEqual(resCaddy.headers.get('Access-Control-Allow-Origin'), 'http://hakspring.localhost');
+
+    // 假冒 localhost 網域（如 localhost.evil.com）拒絕 CORS
+    const reqFakeLocal = new Request('https://hakspring.pages.dev/api/sync', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://localhost.evil.com' },
+    });
+    const resFakeLocal = await server.onRequestOptions({ request: reqFakeLocal });
+    assert.strictEqual(resFakeLocal.headers.get('Access-Control-Allow-Origin'), null);
+
     // 未知惡意來源拒絕 CORS
     const reqEvil = new Request('https://hakspring.pages.dev/api/sync', {
       method: 'OPTIONS',

@@ -310,6 +310,8 @@ function makeDevice(label) {
       return c;
     };
     assert.strictEqual(make('localhost', '8731', '').getSyncApiEndpoint(), 'https://hakspring.pages.dev/api/sync', '本機預設打正式站');
+    assert.strictEqual(make('hakspring.localhost', '', '').getSyncApiEndpoint(), 'https://hakspring.pages.dev/api/sync', 'Caddy *.localhost 預設打正式站');
+    assert.strictEqual(make('hakspring.localhost', '', '?sync-api=feat-garden-poc').getSyncApiEndpoint(), 'https://feat-garden-poc.hakspring.pages.dev/api/sync', 'Caddy *.localhost 支援 ?sync-api=');
     assert.strictEqual(make('127.0.0.1', '8731', '?sync-api=feat-garden-poc').getSyncApiEndpoint(), 'https://feat-garden-poc.hakspring.pages.dev/api/sync', '簡寫');
     assert.strictEqual(make('localhost', '8731', '?sync-api=https%3A%2F%2Ffeat-garden-poc.hakspring.pages.dev%2F').getSyncApiEndpoint(), 'https://feat-garden-poc.hakspring.pages.dev/api/sync', '完整來源');
     // 記在 localStorage，之後免再加參數；off 取消
