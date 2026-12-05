@@ -2179,17 +2179,36 @@
           )
           .join('');
 
+        const applyFeedbackItemToTokens = (eng, item) => {
+          try {
+            const parsed = JSON.parse(item.tokens_json || '[]');
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+          } catch {}
+          if (!eng) return null;
+          const toks = eng.segmentAndConvert(item.han || '');
+          if (item.tier === 1 && item.syllable_idx !== null && item.syllable_idx !== undefined && item.proposed_hpp) {
+            const targetIdx = Number(item.syllable_idx);
+            let curIdx = 0;
+            for (const tok of toks) {
+              if (tok.punct || tok.nonCjk || tok.comment || tok.isComment) continue;
+              const syls = (tok.hpp || '').trim().split(/\s+/).filter(Boolean);
+              if (targetIdx >= curIdx && targetIdx < curIdx + syls.length) {
+                syls[targetIdx - curIdx] = String(item.proposed_hpp).trim();
+                tok.hpp = syls.join(' ');
+                break;
+              }
+              curIdx += syls.length;
+            }
+          }
+          return toks;
+        };
+
         listEl.querySelectorAll('button[data-act]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const it = lastItems[Number(btn.dataset.idx)];
             if (!it) return;
             const act = btn.dataset.act;
             if (act === 'load') {
-              let parsedToks = null;
-              try {
-                const t = JSON.parse(it.tokens_json || '[]');
-                if (Array.isArray(t) && t.length) parsedToks = t;
-              } catch {}
               adminModalEl.hidden = true;
               await loadRow({
                 han: it.han,
@@ -2199,20 +2218,78 @@
                 sourceType: (it.parsedRef && it.parsedRef.sourceType) || '',
                 word: (it.parsedRef && it.parsedRef.word) || '',
               });
-              if (parsedToks && engine) {
-                currentTokens = parsedToks;
+              const updatedToks = applyFeedbackItemToTokens(engine, it);
+              if (updatedToks && engine) {
+                currentTokens = updatedToks;
                 renderTokens();
                 renderOutput();
+              }
+              if (noteEl && it.note) {
+                noteEl.value = it.note;
+              }
+              if (paneEl && typeof paneEl.scrollIntoView === 'function') {
+                paneEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
               }
               return;
             }
             if (act === 'accept' || act === 'resolve' || act === 'reject') {
               const statusMap = { accept: 'accepted', resolve: 'resolved', reject: 'rejected' };
-              await adminFetch(getFeedbackApiUrl(), {
+              const patchResp = await adminFetch(getFeedbackApiUrl(), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ids: it.ids, status: statusMap[act] }),
               });
+              const patchData = await parseJsonResponseSafe(patchResp);
+              if (!patchResp.ok) {
+                statusMsg.textContent = (patchData && patchData.error) || t('admin.loadFail', { status: patchResp.status });
+                return;
+              }
+              if (act === 'accept') {
+                try {
+                  const eng = await ensureEngine(normDialect(it.dialect || 'xiien'));
+                  const acceptedToks = applyFeedbackItemToTokens(eng, it);
+                  if (eng && acceptedToks && acceptedToks.length) {
+                    const cleanTokens = acceptedToks.map((tok) => {
+                      const out = { han: tok.han, hpp: tok.hpp || '' };
+                      if (tok.punct) out.punct = true;
+                      if (tok.nonCjk) out.nonCjk = true;
+                      if (tok.comment || tok.isComment) out.comment = true;
+                      if (tok.noSandhi) out.noSandhi = tok.noSandhi;
+                      if (tok.sylBoundaries) out.sylBoundaries = tok.sylBoundaries;
+                      if (tok.nanHpp) out.nanHpp = tok.nanHpp;
+                      else if (tok.nanHpp === null) out.nanHpp = null;
+                      return out;
+                    });
+                    const saveDialect = normDialect(it.dialect || 'xiien');
+                    const goldItem = {
+                      dialect: saveDialect,
+                      han: it.han,
+                      tokens: cleanTokens,
+                      joined_hpp: eng.formatTokensToHpp(acceptedToks, 'none'),
+                      note: it.note || '',
+                      updated_at: new Date().toISOString(),
+                    };
+                    if (it.parsedRef && (it.parsedRef.id || it.parsedRef.sourceType)) {
+                      goldItem.cert_ref = { ...it.parsedRef, dialect: saveDialect };
+                    }
+                    const list = loadVerifiedList();
+                    const key = buildItemIdentity(goldItem);
+                    const idx = list.findIndex((existing) => buildItemIdentity(existing) === key);
+                    if (idx >= 0) list[idx] = goldItem;
+                    else list.push(goldItem);
+                    saveVerifiedList(list);
+                    if (isPendingListOpen) renderPendingList();
+                    if (goldItem.cert_ref && window.romaineTableOverlay && typeof window.romaineTableOverlay.upsertVerifiedItem === 'function') {
+                      window.romaineTableOverlay.upsertVerifiedItem(goldItem, null);
+                    }
+                    setStatus(t('wb.savedAndUpdated'));
+                  }
+                } catch (err) {
+                  statusMsg.textContent = `已更新後台狀態，但寫入本機黃金語料失敗：${err.message}`;
+                  loadSummary(currentLimit);
+                  return;
+                }
+              }
               loadSummary(currentLimit);
               return;
             }

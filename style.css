@@ -434,59 +434,72 @@ a {
 
 @media screen and (max-width: 768px) {
   #header {
-    flex-wrap: wrap;
-    gap: 6px 8px;
-    padding: 6px 10px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    width: 100%;
     max-width: 100%;
     box-sizing: border-box;
+    overflow: visible;
+  }
+
+  #header #progressDetails {
+    display: none;
   }
 
   #header #progressDropdown {
-    flex: 1 1 130px;
+    flex: 1 1 0;
+    width: 0;
     min-width: 0;
-    max-width: 100%;
-    font-size: 0.95rem;
+    max-width: 44%;
+    font-size: 0.85rem;
+    padding: 4px 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   #header #infoButton,
   #header #showRomanizerBtn {
-    font-size: 1.15rem;
-    padding: 2px 4px;
+    flex: 0 0 auto;
+    font-size: 1.05rem;
+    padding: 2px 3px;
+    line-height: 1;
   }
 
   #header #autoSentenceHppBtn {
+    flex: 0 0 auto;
     margin-left: 0;
-    font-size: 0.82rem;
-    padding: 3px 8px;
-  }
-
-  #header #progressDetails {
-    flex: 1 1 100%;
-    min-width: 0;
-    font-size: 0.85rem;
-    white-space: normal;
-    word-break: break-word;
+    font-size: 0.72rem;
+    padding: 2px 6px;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 
   #header #search-container {
-    flex: 1 1 100%;
-    width: 100%;
+    flex: 1 1 0;
+    min-width: 0;
     margin-left: 0;
-    order: 10;
+    display: flex;
+    align-items: center;
   }
 
   #header #search-input,
   #header #search-input:focus {
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
+    font-size: 16px;
+    padding: 3px 8px;
   }
 
   #header #search-popup {
-    left: 0;
+    left: auto;
     right: 0;
-    width: 100%;
+    width: min(92vw, 320px);
     min-width: 0;
-    max-width: 100%;
+    max-width: 92vw;
     box-sizing: border-box;
   }
 }
