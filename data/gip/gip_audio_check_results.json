@@ -1,0 +1,107 @@
+{
+ "教典四": {
+  "source": "20261020-四.json",
+  "found": 11103,
+  "not_found": 10,
+  "error": 0,
+  "missing": [
+   "gip-50",
+   "gip-2204",
+   "gip-2207",
+   "gip-2328",
+   "gip-2332",
+   "gip-2333",
+   "gip-2334",
+   "gip-2379",
+   "gip-3088",
+   "gip-3570"
+  ],
+  "errors": []
+ },
+ "教典南": {
+  "source": "20261020-南.json",
+  "found": 11380,
+  "not_found": 6,
+  "error": 0,
+  "missing": [
+   "gip-47",
+   "gip-2134",
+   "gip-2137",
+   "gip-2256",
+   "gip-2985",
+   "gip-3453"
+  ],
+  "errors": []
+ },
+ "教典海": {
+  "source": "20261020-海.json",
+  "found": 11123,
+  "not_found": 8,
+  "error": 0,
+  "missing": [
+   "gip-49",
+   "gip-2147",
+   "gip-2150",
+   "gip-2267",
+   "gip-2271",
+   "gip-2316",
+   "gip-2993",
+   "gip-3458"
+  ],
+  "errors": []
+ },
+ "教典大": {
+  "source": "20261020-大.json",
+  "found": 11195,
+  "not_found": 9,
+  "error": 0,
+  "missing": [
+   "gip-48",
+   "gip-2102",
+   "gip-2105",
+   "gip-2219",
+   "gip-2223",
+   "gip-2224",
+   "gip-2267",
+   "gip-2928",
+   "gip-3388"
+  ],
+  "errors": []
+ },
+ "教典平": {
+  "source": "20261020-平.json",
+  "found": 11118,
+  "not_found": 9,
+  "error": 0,
+  "missing": [
+   "gip-49",
+   "gip-2148",
+   "gip-2151",
+   "gip-2271",
+   "gip-2275",
+   "gip-2276",
+   "gip-2277",
+   "gip-3021",
+   "gip-3499"
+  ],
+  "errors": []
+ },
+ "教典安": {
+  "source": "20261020-安.json",
+  "found": 9736,
+  "not_found": 9,
+  "error": 0,
+  "missing": [
+   "gip-44",
+   "gip-2087",
+   "gip-2090",
+   "gip-2210",
+   "gip-2211",
+   "gip-2251",
+   "gip-2916",
+   "gip-3376",
+   "gip-4154"
+  ],
+  "errors": []
+ }
+}

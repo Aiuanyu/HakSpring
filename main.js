@@ -1073,6 +1073,50 @@ let lastAnchorElementForPopup = null; // <-- 修改：儲存 popup 定位的錨�
 let lastRectForPopupPositioning = null; // <-- 新增：儲存 popup 定位的 DOMRect (主要分手機版)
 let preprocessedDataCache = {};
 let indexedDataCache = {}; // <-- 新增此索引快取物件
+
+window.getRomaineCandidateMeaning = function (han, hpp, dialectKey) {
+  if (!han || !indexedDataCache) return '';
+  const list = indexedDataCache[han];
+  if (!Array.isArray(list) || list.length === 0) return '';
+
+  const dialectNameMap = {
+    xiien: '四縣',
+    namxiian: '南四縣',
+    hoiliug: '海陸',
+    taibu: '大埔',
+    ngiaupin: '饒平',
+    zhioon: '詔安',
+  };
+  const dName = dialectNameMap[dialectKey] || dialectKey || '';
+  const scoped = dName
+    ? list.filter((e) => typeof isSourceMatchingDialect === 'function' && isSourceMatchingDialect(e.source, dName))
+    : list;
+  const pool = scoped.length > 0 ? scoped : list;
+
+  const norm = (s) => String(s || '').toLowerCase().replace(/[\s'-]+/g, ' ').trim();
+  const target = norm(hpp);
+
+  const matchReadingStr = (raw) => {
+    if (!raw || !target) return false;
+    const parts = String(raw).split(/[／/、,，或]/);
+    return parts.some((p) => {
+      const cleaned = p.replace(/\([^)]*\)/g, '').trim();
+      return norm(cleaned) === target || norm(p) === target;
+    });
+  };
+
+  for (const e of pool) {
+    if (!e.mandarinMeaning) continue;
+    if (
+      matchReadingStr(e.pronunciation) ||
+      matchReadingStr(e.rawPhonetic) ||
+      (Array.isArray(e.variants) && e.variants.some((v) => matchReadingStr(v.phonetic) || matchReadingStr(v.rawPhonetic)))
+    ) {
+      return String(e.mandarinMeaning).replace(/"/g, '').replace(/\s+/g, ' ').trim();
+    }
+  }
+  return '';
+};
 let crossDialectMap = null; // GIP 跨腔對照表 (from cross_dialect_map.json)
 let mobileLookupButton = null; // <-- 新增：手機版查詞按鈕
 let lastContextualDialectForMobile = null; // <-- 新增：手機版查詞按鈕个腔調脈絡
@@ -1166,9 +1210,9 @@ function applyAudioProxy(url) {
   // 預設的 proxy 路徑，適用於上線環境或 wrangler 開發環境
   let proxyPath = '/audio-proxy?url=';
 
-  // 若在本機 (localhost/127.0.0.1) 且非 wrangler 預設 port (8788)，
-  // 則強制導向正式環境的 Proxy API，解決 local Apache 找不到 Endpoint 的問題。
-  if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '8788') {
+  // 若在本機或區網／Tailscale HTTP 預覽伺服器（非 wrangler 預設 port 8788），
+  // 則強制導向正式環境的 Proxy API，解決本機靜態伺服器找不到 Endpoint 的問題。
+  if ((window.location.protocol === 'http:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '8788') {
     proxyPath = 'https://hakspring.pages.dev/audio-proxy?url=';
   }
 
@@ -1677,7 +1721,9 @@ function constructWordAudioUrl(lineData, fullSourceName) {
   const isCert = fullSourceName.startsWith('cert') || (!isGip && typeof getDialectInfo === 'function'); // Fallback
 
   if (isGip) {
-    const audioFileName = lineData['詞目音檔名'];
+    // 詞目音檔名有時有兩個檔名，用全形空白隔開（例：`hk0000006615-2-3-1　hk0000006615-2-3-2`）；
+    // 黏做一個網址會載毋著，取第一個（20261203）
+    const audioFileName = String(lineData['詞目音檔名'] || '').trim().split(/[\s\u3000]+/)[0];
     if (audioFileName && audioFileName.trim() !== '') {
       const finalName = audioFileName.endsWith('.mp3')
         ? audioFileName
@@ -3080,18 +3126,9 @@ function showPronunciationPopup(
   if (romanizerBtn) {
     romanizerBtn.onclick = (e) => {
       e.stopPropagation();
-      const mainRomanizerBtn = document.getElementById('showRomanizerBtn');
-      const romanizerInput = document.getElementById('romanizer-input');
-      if (mainRomanizerBtn && romanizerInput) {
-        if (contextualDialect) {
-          // The romanizer uses this global variable to set its initial dialect.
-          currentActiveMainDialectName = contextualDialect;
-          console.log(
-            `Setting Romanizer dialect context to: ${contextualDialect}`,
-          );
-        }
-        romanizerInput.value = selectedText;
-        mainRomanizerBtn.click();
+      if (window.romaineWorkbench && typeof window.romaineWorkbench.openWithText === 'function') {
+        const dialectCtx = contextualDialect || currentActiveMainDialectName || '四縣';
+        window.romaineWorkbench.openWithText(selectedText, dialectCtx);
         hidePronunciationPopup(popupEl, backdropEl);
       }
     };
@@ -4279,11 +4316,20 @@ function setupAudioProfilesUI() {
   const list = document.getElementById('audioProfileList');
   if (!accentSel || !levelSel || !speedSel || !repeatSel || !saveBtn || !list) return;
 
+  const levelEntries = [
+    ...Object.keys(LEVEL_INFO).map((k) => [k, LEVEL_INFO[k].級名]),
+    ['外', '外來語'],
+  ];
+  const levelNameMap = {
+    ...Object.fromEntries(levelEntries),
+    外來: '外來語',
+  };
+
   accentSel.innerHTML = Object.keys(ACCENT_INFO)
     .map((k) => `<option value="${k}">${ACCENT_INFO[k].腔名}</option>`)
     .join('');
-  levelSel.innerHTML = Object.keys(LEVEL_INFO)
-    .map((k) => `<option value="${k}">${LEVEL_INFO[k].級名}</option>`)
+  levelSel.innerHTML = levelEntries
+    .map(([k, name]) => `<option value="${k}">${name}</option>`)
     .join('');
   speedSel.innerHTML = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
     .map((v) => `<option value="${v}">${formatSpeedLabel(v)}</option>`)
@@ -4309,8 +4355,9 @@ function setupAudioProfilesUI() {
       const label = document.createElement('span');
       label.className = 'audio-profile-label';
       const accent = ACCENT_INFO[k[0]];
-      const level = LEVEL_INFO[k.substring(1)];
-      label.textContent = `${accent ? accent.腔名 : k[0]}${level ? level.級名 : k.substring(1)}　${formatSpeedLabel(p.speed)}　${p.repeat} 擺`;
+      const rawLvl = k.substring(1);
+      const levelName = levelNameMap[rawLvl] || rawLvl;
+      label.textContent = `${accent ? accent.腔名 : k[0]}${levelName}　${formatSpeedLabel(p.speed)}　${p.repeat} 擺`;
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'audio-profile-btn';
@@ -5227,7 +5274,7 @@ function initializeAppUI() {
 
   function mapTableNameToDataVar(tableName) {
     if (!tableName) return null;
-    let simplified = tableName.replace('級', '');
+    let simplified = tableName.replace(/[級語]/g, '');
     const mapping = {
       四縣基礎: '四基',
       四縣初: '四初',
@@ -5254,6 +5301,11 @@ function initializeAppUI() {
       詔安中: '安中',
       詔安中高: '安中高',
       詔安高: '安高',
+      四縣外來: '四外',
+      海陸外來: '海外',
+      大埔外來: '大外',
+      饒平外來: '平外',
+      詔安外來: '安外',
       四縣教典: '教典四',
       南四縣教典: '教典南',
       海陸教典: '教典海',
@@ -5917,6 +5969,18 @@ function initializeAppUI() {
         sentenceSpan.innerHTML = rawSentence;
         td3.appendChild(sentenceSpan);
 
+        td3.appendChild(document.createElement('br'));
+        const translationText = document.createElement('span');
+        translationText.className = 'sentence-translation';
+        translationText.innerHTML = (
+          highlight.translation
+            ? translationSource.replace(highlightRegex, '<mark>$1</mark>')
+            : translationSource
+        )
+          .replace(/"/g, '')
+          .replace(/\n/g, '<br>');
+        td3.appendChild(translationText);
+
         if (sentenceAudioUrl) {
           td3.appendChild(document.createElement('br'));
           const audio2 = document.createElement('audio');
@@ -5927,17 +5991,6 @@ function initializeAppUI() {
           td3.appendChild(audio2);
           sentenceAudioElem = audio2;
         }
-
-        td3.appendChild(document.createElement('br'));
-        const translationText = document.createElement('span');
-        translationText.innerHTML = (
-          highlight.translation
-            ? translationSource.replace(highlightRegex, '<mark>$1</mark>')
-            : translationSource
-        )
-          .replace(/"/g, '')
-          .replace(/\n/g, '<br>');
-        td3.appendChild(translationText);
       } else {
         td3.classList.add('empty-sentence-cell');
       }
@@ -6911,8 +6964,8 @@ function initializeAppUI() {
       levelCode = '4'; // 高級對應代碼 4
     } else if (tableName.endsWith('教典')) {
       levelCode = 'gip';
-    } else if (tableName.endsWith('外來語')) {
-      levelCode = 'lw';
+    } else if (tableName.endsWith('外來語') || tableName.endsWith('外來')) {
+      levelCode = 'lw'; // 客委會《客語外來語》
     } else {
       console.error('無法從 tableName 解析級別:', tableName);
       return null; // 無法識別級別
@@ -8249,6 +8302,14 @@ function initializeAppUI() {
           ? formatSentenceVariants(rawSentence, line.腔調 || dialectInfo.腔名 || dialectInfo.腔)
           : rawSentence;
         td3.appendChild(sentenceSpan);
+        td3.appendChild(document.createElement('br'));
+        const translationText = document.createElement('span');
+        translationText.className = 'sentence-translation';
+        translationText.innerHTML = line.翻譯
+          .replace(/"/g, '')
+          .replace(/\n/g, '<br>');
+        td3.appendChild(translationText);
+
         if (
           isLoanwords ||
           isGip ||
@@ -8307,12 +8368,6 @@ function initializeAppUI() {
 
           td3.appendChild(audio2);
         }
-        td3.appendChild(document.createElement('br'));
-        const translationText = document.createElement('span');
-        translationText.innerHTML = line.翻譯
-          .replace(/"/g, '')
-          .replace(/\n/g, '<br>');
-        td3.appendChild(translationText);
       } else {
         td3.classList.add('empty-sentence-cell');
         const dummyAudio = document.createElement('audio');
@@ -8477,18 +8532,89 @@ function initializeAppUI() {
   }
 
   /**
-   * Helper function: 窄螢幕捲動。詞摎句兩個音檔都愛放，就捲到該音檔个 td（詞抑係句）；
-   * 淨有一個音檔（比將講高級詞無例句音檔）就捲到整張卡片（tr）中央。
+   * Helper function: 取得列內詞／句格與「詞／句是否需用過渡音訊填充」狀態（適用認證詞、教典、外來語）
    */
+  function getRowAudioStepInfo(row) {
+    if (!row) {
+      return {
+        wordTd: null,
+        sentenceTd: null,
+        useTransitionForWord: false,
+        useTransitionForSentence: false,
+        hasWordPlayable: false,
+        hasSentencePlayable: false,
+        twoStepsPlayable: false,
+      };
+    }
+    const audios = Array.from(row.querySelectorAll('audio.media'));
+    const wordAudio = audios[0];
+    const sentenceAudio = audios[1];
+    const hasWordPlayable = Boolean(wordAudio && wordAudio.dataset.skip !== 'true' && wordAudio.src);
+    const hasSentencePlayable = Boolean(sentenceAudio && sentenceAudio.dataset.skip !== 'true' && sentenceAudio.src);
+    const wordTd = row.querySelector('td[data-label="詞彙"]') || row.querySelector('td:nth-child(2)');
+    const sentenceTd = row.querySelector('td[data-label="例句"]') || row.querySelector('td:nth-child(3)');
+    const sentenceEl = sentenceTd ? sentenceTd.querySelector('.sentence') : null;
+    const hasSentenceText = Boolean(sentenceEl && sentenceEl.textContent.trim());
+    const useTransitionForWord = !hasWordPlayable;
+    const useTransitionForSentence = hasSentenceText && !hasSentencePlayable;
+    const twoStepsPlayable = hasSentencePlayable || useTransitionForSentence;
+    return {
+      wordTd,
+      sentenceTd,
+      useTransitionForWord,
+      useTransitionForSentence,
+      hasWordPlayable,
+      hasSentencePlayable,
+      twoStepsPlayable,
+    };
+  }
+
+  /**
+   * Helper function: 窄螢幕捲動。詞摎句兩段都愛放（含過渡音訊填充），
+   * 就捲到該音檔个 td（td2 詞／td3 句）；無例句就捲到整張卡片（tr）中央。
+   */
+  function rowHasTwoAudioSteps(row) {
+    return getRowAudioStepInfo(row).twoStepsPlayable;
+  }
+
   function scrollTdIntoView(audioElement) {
     if (audioElement && isNarrowLayout()) {
       const row = audioElement.closest('tr');
-      const audios = row ? Array.from(row.querySelectorAll('audio.media')) : [];
-      const bothPlayable =
-        audios.length >= 2 && audios.slice(0, 2).every((a) => a.dataset.skip !== 'true');
-      const target = bothPlayable ? audioElement.closest('td') : row;
+      const target = rowHasTwoAudioSteps(row) ? audioElement.closest('td') : row;
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  const TRANSITION_AUDIO_FILES = [
+    'audio/transition/evening-air.mp3',
+    'audio/transition/evening-air-2.mp3',
+    'audio/transition/evening-air-3.mp3',
+    'audio/transition/ocean-waves.mp3',
+    'audio/transition/ocean-waves-2.mp3',
+    'audio/transition/ocean-waves-3.mp3',
+    'audio/transition/forest-birds.mp3',
+    'audio/transition/forest-birds-2.mp3',
+    'audio/transition/forest-birds-3.mp3',
+    'audio/transition/forest-stream.mp3',
+    'audio/transition/forest-stream-2.mp3',
+    'audio/transition/forest-stream-3.mp3',
+  ];
+
+  function createRandomTransitionAudio() {
+    if (TRANSITION_AUDIO_FILES.length === 0) return null;
+    let idx;
+    if (TRANSITION_AUDIO_FILES.length === 1) {
+      idx = 0;
+    } else {
+      do {
+        idx = Math.floor(Math.random() * TRANSITION_AUDIO_FILES.length);
+      } while (idx === window.__lastTransitionAudioIndex);
+    }
+    window.__lastTransitionAudioIndex = idx;
+    const transitionAudio = new Audio(TRANSITION_AUDIO_FILES[idx]);
+    transitionAudio.dataset.guardenIgnore = 'true';
+    transitionAudio.dataset.keepNormalSpeed = 'true';
+    return transitionAudio;
   }
 
   /**
@@ -8678,13 +8804,17 @@ function initializeAppUI() {
     // 更新 UI 並儲存書籤
     addNowPlaying(targetRow);
 
-    // 窄螢幕（手機版 td 變垂直排列）時，不要整列捲動，改為播個別音檔時捲動 td
-    // 若兩個音檔皆被跳過或沒有音檔，則退回捲動 tr 確保焦點
-    // 詞摎句兩個音檔愛攏有，窄螢幕正逐個 td 捲動；淨有一個（高級詞）抑係兩個都無，就捲整張卡片
-    const bothPlayable = wordAudio && wordAudio.dataset.skip !== 'true' &&
-                         sentenceAudio && sentenceAudio.dataset.skip !== 'true';
+    const {
+      wordTd,
+      sentenceTd,
+      useTransitionForSentence,
+      hasWordPlayable,
+      hasSentencePlayable,
+      twoStepsPlayable,
+    } = getRowAudioStepInfo(targetRow);
 
-    if (!isNarrowLayout() || !bothPlayable) {
+    // 窄螢幕（手機版 td 變垂直排列）時，播詞／句（含過渡音訊填充）逐個 td 捲動；無例句則捲整張卡片
+    if (!isNarrowLayout() || !twoStepsPlayable) {
       targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
@@ -8732,35 +8862,23 @@ function initializeAppUI() {
           once: true,
           signal,
         });
+      } else if (useTransitionForSentence && isPlaying) {
+        playTransitionAudio(next, { repeatLimit: 1, scrollTarget: sentenceTd });
       } else {
         next();
       }
     };
 
-    const TRANSITION_AUDIO_FILES = [
-      'audio/transition/evening-air.mp3',
-      'audio/transition/ocean-waves.mp3',
-      'audio/transition/forest-birds.mp3',
-      'audio/transition/forest-stream.mp3',
-    ];
-
-    const playTransitionAudio = (next = playNextItem) => {
-      if (!isPlaying || signal.aborted || TRANSITION_AUDIO_FILES.length === 0) {
+    const playTransitionAudio = (next = playNextItem, options = {}) => {
+      const transitionAudio = isPlaying && !signal.aborted ? createRandomTransitionAudio() : null;
+      if (!transitionAudio) {
         next();
         return;
       }
-      let idx;
-      if (TRANSITION_AUDIO_FILES.length === 1) {
-        idx = 0;
-      } else {
-        do {
-          idx = Math.floor(Math.random() * TRANSITION_AUDIO_FILES.length);
-        } while (idx === window.__lastTransitionAudioIndex);
+      if (options.scrollTarget && isNarrowLayout()) {
+        options.scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      window.__lastTransitionAudioIndex = idx;
-      const transitionAudio = new Audio(TRANSITION_AUDIO_FILES[idx]);
-      transitionAudio.dataset.guardenIgnore = 'true';
-      transitionAudio.dataset.keepNormalSpeed = 'true';
+      const repeatLimit = Number.isInteger(options.repeatLimit) ? options.repeatLimit : getGlobalRepeatCount();
       currentAudio = transitionAudio;
       applyPlaybackSpeedAndPitch(transitionAudio);
 
@@ -8770,7 +8888,7 @@ function initializeAppUI() {
         if (
           shouldRepeatWord(
             transitionPlayCount,
-            getGlobalRepeatCount(),
+            repeatLimit,
             isPlaying,
             isPaused,
             sessionId,
@@ -8811,17 +8929,34 @@ function initializeAppUI() {
       });
     };
 
-    if (wordAudio && wordAudio.dataset.skip !== 'true' && isPlaying) {
-      scrollTdIntoView(wordAudio);
-      currentAudio = wordAudio;
-      applyPlaybackSpeedAndPitch(currentAudio);
+    const playWordStep = (onStepDone) => {
+      if (!isPlaying || signal.aborted) return;
+      if (hasWordPlayable) {
+        scrollTdIntoView(wordAudio);
+        currentAudio = wordAudio;
+        wordAudio.currentTime = 0;
+        applyPlaybackSpeedAndPitch(wordAudio);
+        wordAudio.addEventListener('ended', onStepDone, { once: true, signal });
+        wordAudio.play().catch((e) => {
+          console.error('播放詞彙音檔失敗', e);
+          wordAudio.removeEventListener('ended', onStepDone);
+          if (noteAudioFailure()) return;
+          onStepDone();
+        });
+      } else {
+        playTransitionAudio(onStepDone, {
+          repeatLimit: 1,
+          scrollTarget: twoStepsPlayable ? wordTd : targetRow,
+        });
+      }
+    };
 
-      let wordPlayCount = 0;
+    let wordPlayCount = 0;
+    const pairMode = twoStepsPlayable;
 
-      // 非高級詞：次數係「詞 → 句」成對重複（詞 → 句 → 詞 → 句）；高級詞維持詞重複 N 擺再接例句
-      const pairMode = !isAdvancedLevel();
-
-      const onWordEnded = () => {
+    const runWordCycle = () => {
+      playWordStep(() => {
+        if (!isPlaying || signal.aborted || sessionId !== playbackSessionId || itemIndex !== currentAudioIndex) return;
         wordPlayCount++;
         if (pairMode) {
           playSentence(() => {
@@ -8837,19 +8972,8 @@ function initializeAppUI() {
                 currentAudioIndex,
               )
             ) {
-              // 窄螢幕：重播詞當時，捲轉去詞个位置（頭前正放完例句）
-              scrollTdIntoView(wordAudio);
-              currentAudio = wordAudio;
-              wordAudio.currentTime = 0;
-              applyPlaybackSpeedAndPitch(wordAudio);
-              wordAudio.play().catch((e) => {
-                console.error('重播詞彙音檔失敗', e);
-                wordAudio.removeEventListener('ended', onWordEnded);
-                if (noteAudioFailure()) return;
-                playNextItem();
-              });
+              runWordCycle();
             } else {
-              wordAudio.removeEventListener('ended', onWordEnded);
               playNextItem();
             }
           });
@@ -8867,34 +8991,15 @@ function initializeAppUI() {
             currentAudioIndex,
           )
         ) {
-          scrollTdIntoView(wordAudio);
-          wordAudio.currentTime = 0;
-          applyPlaybackSpeedAndPitch(wordAudio);
-          wordAudio.play().catch((e) => {
-            console.error('重播詞彙音檔失敗', e);
-            wordAudio.removeEventListener('ended', onWordEnded);
-            if (noteAudioFailure()) return;
-            playSentence();
-          });
+          runWordCycle();
         } else {
-          wordAudio.removeEventListener('ended', onWordEnded);
-          playSentence();
+          playNextItem();
         }
-      };
-
-      wordAudio.addEventListener('ended', onWordEnded, { signal });
-
-      applyPlaybackSpeedAndPitch(wordAudio);
-      wordAudio.play().catch((e) => {
-        console.error('播放詞彙音檔失敗', e);
-        wordAudio.removeEventListener('ended', onWordEnded);
-        if (noteAudioFailure()) return;
-        playSentence();
       });
-    } else if (sentenceAudio && sentenceAudio.dataset.skip !== 'true' && isPlaying) {
-      playSentence();
-    } else if (isPlaying) {
-      playTransitionAudio(playNextItem);
+    };
+
+    if (isPlaying) {
+      runWordCycle();
     }
   }
 
@@ -9185,9 +9290,44 @@ function initializeAppUI() {
     updateReturnButtonVisibility();
     updateRepeatControlState();
 
+    const {
+      wordTd,
+      sentenceTd,
+      useTransitionForSentence,
+      twoStepsPlayable,
+    } = getRowAudioStepInfo(row);
+
+    const playLoopTransition = (scrollTarget, onDone, delayOnFail) => {
+      if (scrollTarget && isNarrowLayout()) {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const transitionAudio = createRandomTransitionAudio();
+      if (!transitionAudio) {
+        setTimeout(onDone, delayOnFail);
+        return;
+      }
+      singleLoopingAudio.transition = transitionAudio;
+      applyPlaybackSpeedAndPitch(transitionAudio);
+      transitionAudio.play().catch((e) => {
+        console.warn('單詞循環播放過渡音訊失敗，改用延遲接續:', e);
+        if (noteAudioFailure()) return;
+        setTimeout(onDone, delayOnFail);
+      });
+      transitionAudio.addEventListener(
+        'ended',
+        () => {
+          if (singleLoopingAudio.transition === transitionAudio) {
+            singleLoopingAudio.transition = null;
+          }
+          setTimeout(onDone, LOOP_DELAY_BETWEEN_AUDIO);
+        },
+        { once: true, signal },
+      );
+    };
+
     const playSentence = () => {
       if (!isSingleWordLooping || signal.aborted) return;
-      if (sentenceAudio && sentenceAudio.src) {
+      if (sentenceAudio && sentenceAudio.src && sentenceAudio.dataset.skip !== 'true') {
         scrollTdIntoView(sentenceAudio);
         sentenceAudio.currentTime = 0;
         applyPlaybackSpeedAndPitch(sentenceAudio);
@@ -9201,6 +9341,8 @@ function initializeAppUI() {
           () => setTimeout(playWord, LOOP_DELAY_BETWEEN_AUDIO),
           { once: true, signal },
         );
+      } else if (useTransitionForSentence) {
+        playLoopTransition(sentenceTd, playWord, LOOP_DELAY_WITHOUT_AUDIO);
       } else {
         setTimeout(playWord, LOOP_DELAY_WITHOUT_AUDIO);
       }
@@ -9208,7 +9350,7 @@ function initializeAppUI() {
 
     const playWord = () => {
       if (!isSingleWordLooping || signal.aborted) return;
-      if (wordAudio && wordAudio.src) {
+      if (wordAudio && wordAudio.src && wordAudio.dataset.skip !== 'true') {
         scrollTdIntoView(wordAudio);
         wordAudio.currentTime = 0;
         applyPlaybackSpeedAndPitch(wordAudio);
@@ -9222,7 +9364,7 @@ function initializeAppUI() {
           signal,
         });
       } else {
-        playSentence();
+        playLoopTransition(twoStepsPlayable ? wordTd : row, playSentence, LOOP_DELAY_BETWEEN_AUDIO);
       }
     };
 
@@ -9244,6 +9386,10 @@ function initializeAppUI() {
     if (singleLoopingAudio.sentence) {
       singleLoopingAudio.sentence.pause();
       singleLoopingAudio.sentence.currentTime = 0;
+    }
+    if (singleLoopingAudio.transition) {
+      singleLoopingAudio.transition.pause();
+      singleLoopingAudio.transition.currentTime = 0;
     }
 
     if (singleLoopingAudio.button) {
@@ -9379,8 +9525,11 @@ function initializeAppUI() {
           if (isSingleWordLooping) {
             const wordAudio = singleLoopingAudio && singleLoopingAudio.word;
             const sentenceAudio = singleLoopingAudio && singleLoopingAudio.sentence;
+            const transitionAudio = singleLoopingAudio && singleLoopingAudio.transition;
             const currentLoopAudio = (wordAudio && !wordAudio.paused) ? wordAudio
-              : (sentenceAudio && !sentenceAudio.paused) ? sentenceAudio : (wordAudio || sentenceAudio);
+              : (sentenceAudio && !sentenceAudio.paused) ? sentenceAudio
+              : (transitionAudio && !transitionAudio.paused) ? transitionAudio
+              : (transitionAudio || wordAudio || sentenceAudio);
 
             if (isPaused) {
               if (currentLoopAudio) {
@@ -9956,34 +10105,185 @@ function initializeAppUI() {
         );
       }
     } else if (romParam) {
-      const romanizerInput = document.getElementById('romanizer-input');
-      const showRomanizerBtn = document.getElementById('showRomanizerBtn');
+      const dialectParam = urlParams.get('kiong');
+      if (dialectParam && DIALECT_CODE_TO_NAME[dialectParam]) {
+        currentActiveMainDialectName = DIALECT_CODE_TO_NAME[dialectParam];
+      } else {
+        const lastUsedDialect = localStorage.getItem('lastSearchDialect');
+        currentActiveMainDialectName =
+          lastUsedDialect && DIALECT_NAME_TO_CODE[lastUsedDialect]
+            ? lastUsedDialect
+            : '四縣';
+      }
 
-      if (romanizerInput && showRomanizerBtn) {
-        const dialectParam = urlParams.get('kiong');
-        if (dialectParam && DIALECT_CODE_TO_NAME[dialectParam]) {
-          currentActiveMainDialectName = DIALECT_CODE_TO_NAME[dialectParam];
-        } else {
-          const lastUsedDialect = localStorage.getItem('lastSearchDialect');
-          currentActiveMainDialectName =
-            lastUsedDialect && DIALECT_NAME_TO_CODE[lastUsedDialect]
-              ? lastUsedDialect
-              : '四縣';
-        }
+      if (window.romaineWorkbench && typeof window.romaineWorkbench.openWithText === 'function') {
+        window.romaineWorkbench.openWithText(decodeURIComponent(romParam), currentActiveMainDialectName);
+      }
 
-        showRomanizerBtn.click();
-        romanizerInput.value = decodeURIComponent(romParam);
-
-        const learningPanel = document.getElementById('learningSelectionPanel');
-        if (learningPanel) {
-          learningPanel.open = false;
-        }
+      const learningPanel = document.getElementById('learningSelectionPanel');
+      if (learningPanel) {
+        learningPanel.open = false;
       }
     }
   }
 
   handleUrlChange();
   window.addEventListener('popstate', handleUrlChange);
+
+  window.resolveGipWordById = function (gipId, dialect, han) {
+    const idStr = String(gipId || '').trim();
+    if (!idStr || !indexedDataCache) return '';
+    const DIALECT_KEY_TO_NAME = {
+      xiien: '四縣',
+      namxiian: '南四縣',
+      hoiliug: '海陸',
+      taibu: '大埔',
+      ngiaupin: '饒平',
+      zhioon: '詔安',
+    };
+    const dialectName = dialect ? (DIALECT_KEY_TO_NAME[dialect] || dialect) : '';
+    const targetSource = dialectName ? `${dialectName}教典` : '';
+    const toCjk = (s) =>
+      String(s || '')
+        .replace(/%%.*?%%/g, '')
+        .replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/gu, '');
+    const targetHanCjk = toCjk(han);
+
+    let firstMatch = '';
+    for (const list of Object.values(indexedDataCache)) {
+      if (!Array.isArray(list)) continue;
+      for (const e of list) {
+        if (
+          !e ||
+          !e.audioDetails ||
+          e.audioDetails.fullSourceName !== 'gip' ||
+          !e.audioDetails.lineData ||
+          String(e.audioDetails.lineData.編號 || '').trim() !== idStr
+        ) {
+          continue;
+        }
+        if (targetSource && e.source !== targetSource) continue;
+        const word = String(e.originalTerm || e.audioDetails.lineData.客家語 || '').trim();
+        if (!word) continue;
+        if (!firstMatch) firstMatch = word;
+        if (targetHanCjk) {
+          const exCjk = toCjk(e.audioDetails.lineData.例句);
+          if (exCjk && (exCjk === targetHanCjk || exCjk.includes(targetHanCjk) || targetHanCjk.includes(exCjk))) {
+            return word;
+          }
+        } else {
+          return word;
+        }
+      }
+    }
+    return firstMatch;
+  };
+
+  window.jumpToHakSpringEntry = function (ref) {
+    if (!ref) return false;
+    const DIALECT_KEY_TO_NAME = {
+      xiien: '四縣',
+      namxiian: '南四縣',
+      hoiliug: '海陸',
+      taibu: '大埔',
+      ngiaupin: '饒平',
+      zhioon: '詔安',
+    };
+    const dialectName = DIALECT_KEY_TO_NAME[ref.dialect] || ref.dialect || '四縣';
+    const isCert = ref.sourceType === 'cert' || ref.sourceType === 'loanwords' || (!ref.sourceType && Boolean(ref.level));
+
+    if (isCert && ref.level) {
+      const certDialect = dialectName === '南四縣' ? '四縣' : dialectName;
+      const targetTableName = certDialect + ref.level;
+      const dataVarName = mapTableNameToDataVar(targetTableName);
+      const dataObject = dataVarName ? window[dataVarName] : null;
+      if (!dataObject || !Array.isArray(dataObject.content)) return false;
+
+      const refId = String(ref.id || '').trim();
+      const shortRefId = refId.includes('-') ? refId.split('-')[1] : refId;
+      const toCjk = (s) =>
+        String(s || '')
+          .replace(/%%.*?%%/g, '')
+          .replace(/[^\u4e00-\u9fff\u3400-\u4dbf\u{20000}-\u{2ebef}]/gu, '');
+      const targetHanCjk = toCjk(ref.han);
+      let found = dataObject.content.find((it) => it.編號 === refId);
+      if (!found && shortRefId) {
+        const sameNum = dataObject.content.filter(
+          (it) => it.編號 && it.編號.split('-')[1] === shortRefId,
+        );
+        if (targetHanCjk) {
+          found = sameNum.find((it) => {
+            const sCjk = toCjk(it.例句);
+            return sCjk && (sCjk === targetHanCjk || sCjk.includes(targetHanCjk) || targetHanCjk.includes(sCjk));
+          });
+        }
+        if (!found && ref.word) {
+          found = sameNum.find((it) => it.客家語 === ref.word);
+        }
+        if (!found && sameNum.length === 1) {
+          found = sameNum[0];
+        }
+      }
+      if (!found && targetHanCjk) {
+        found = dataObject.content.find((it) => {
+          const sCjk = toCjk(it.例句);
+          return sCjk && (sCjk === targetHanCjk || sCjk.includes(targetHanCjk));
+        });
+      }
+      if (!found && ref.word) {
+        found = dataObject.content.find((it) => it.客家語 === ref.word);
+      }
+      if (!found || !found.分類) return false;
+
+      const categoryName = found.分類.replace(/^\d+/, '');
+      const focusRowId = found.編號.includes('-') ? found.編號.split('-')[1] : found.編號;
+
+      if (typeof currentFamiliarityFilter !== 'undefined' && currentFamiliarityFilter !== 'all') {
+        currentFamiliarityFilter = 'all';
+        const filterSelect = document.getElementById('famFilterSelect');
+        if (filterSelect) filterSelect.value = 'all';
+      }
+      document.querySelectorAll('span[data-varname]').forEach((span) => {
+        span.classList.remove('active-dialect-level');
+      });
+      const activeDialectSpan = document.querySelector(`.dialect > span[data-varname="${dataVarName}"]`);
+      if (activeDialectSpan) activeDialectSpan.classList.add('active-dialect-level');
+
+      const codes = extractDialectLevelCodes(targetTableName);
+      if (codes) {
+        const url = getBaseUrlWithoutIndex();
+        ['row', 'musiid', 'ca', 'bidsu', 'iab', 'kiong', 'filter'].forEach((k) =>
+          url.searchParams.delete(k),
+        );
+        url.searchParams.set('dialect', codes.dialect);
+        url.searchParams.set('level', codes.level);
+        url.searchParams.set('category', categoryName);
+        url.searchParams.set('focus', focusRowId);
+        history.pushState({}, '', url);
+      }
+      generate(dataObject, categoryName, null, focusRowId);
+      return true;
+    }
+
+    // GIP 跳轉（不重整頁面，維持工作台開啟）
+    let word = ref.id ? window.resolveGipWordById(ref.id, ref.dialect, ref.han) : '';
+    if (!word) {
+      word = String(ref.word || '').trim();
+    }
+    if (!word) return false;
+
+    const hakRadio = Array.from(
+      document.querySelectorAll('#search-popup input[name="search-mode"]'),
+    ).find((r) => r.value === '客話');
+    if (hakRadio) hakRadio.checked = true;
+    updateSearchDialect(dialectName);
+    if (searchInput) searchInput.value = word;
+    performSearch(1, 50, {
+      focusId: ref.id || undefined,
+      pageExplicit: false,
+    });
+    return true;
+  };
 
   // --- Stats Modal Logic ---
   if (statsModalBtn && statsModal && statsModalCloseBtn) {
@@ -10389,6 +10689,38 @@ function initializeAppUI() {
       }
     }
     window.applyMeinungFillSetting = applyMeinungFillSetting;
+
+    // --- 變調字有色目（預設開；關忒時變調字維持原字色） ---
+    const SANDHI_COLOR_STORAGE_KEY = 'hakspringSandhiColor';
+    function isSandhiColorEnabled() {
+      try {
+        return localStorage.getItem(SANDHI_COLOR_STORAGE_KEY) !== 'false';
+      } catch (e) {
+        return true;
+      }
+    }
+    function applySandhiColorSetting(enabled) {
+      if (document.body) {
+        document.body.classList.toggle('no-sandhi-color', !enabled);
+      }
+      const toggle = document.getElementById('sandhiColorToggle');
+      if (toggle) toggle.checked = !!enabled;
+    }
+    window.applySandhiColorSetting = applySandhiColorSetting;
+
+    applySandhiColorSetting(isSandhiColorEnabled());
+    const sandhiColorToggle = document.getElementById('sandhiColorToggle');
+    if (sandhiColorToggle) {
+      sandhiColorToggle.addEventListener('change', (event) => {
+        const enabled = !!event.target.checked;
+        try {
+          localStorage.setItem(SANDHI_COLOR_STORAGE_KEY, String(enabled));
+        } catch (e) {
+          // 無痕視窗等存毋著，淨這擺有效
+        }
+        applySandhiColorSetting(enabled);
+      });
+    }
 
     window.setHakfaDisplayScript = setHakfaDisplayScript;
     window.applyHakfaDisplayScript = applyHakfaDisplayScript;
@@ -11352,9 +11684,21 @@ function toggleAccordion(event, line, dialectInfo) {
 function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   const item = document.createElement('tr');
   item.className = dialectInfo.腔名; // Add dialect class for styling
+  const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外') || (line && line.sourceType === 'loanwords');
+  if (isGip && line && line.編號) {
+    item.dataset.gipId = String(line.編號).trim();
+    item.dataset.sourceType = 'gip';
+  } else if (!isGip && line && line.編號) {
+    item.dataset.lineNo = String(line.編號).trim();
+    item.dataset.sourceType = isLoanwords ? 'loanwords' : 'cert';
+    if (isLoanwords) {
+      item.dataset.level = '外來';
+    } else if (dialectInfo && (dialectInfo.級名 || dialectInfo.級)) {
+      item.dataset.level = dialectInfo.級名 || dialectInfo.級;
+    }
+  }
 
   // Audio setup using unified helpers
-  const isLoanwords = Boolean(dialectInfo && dialectInfo.級 === '外') || line.sourceType === 'loanwords';
   let fullSourceName = '';
   if (isLoanwords) {
     fullSourceName = 'loanwords';
@@ -11450,7 +11794,19 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
       ? formatSentenceVariants(rawSentence, line.腔調 || dialectInfo.腔名 || dialectInfo.腔)
       : rawSentence;
     td3.appendChild(sentenceSpan);
-    
+
+    // Some GIP entries might not have a translation field. Use empty string if missing.
+    const translationStr = line.翻譯 || '';
+    if (translationStr) {
+      td3.appendChild(document.createElement('br'));
+      const translationText = document.createElement('span');
+      translationText.className = 'sentence-translation';
+      translationText.innerHTML = translationStr
+        .replace(/"/g, '')
+        .replace(/\n/g, '<br>');
+      td3.appendChild(translationText);
+    }
+
     if (sentenceAudioSrc) {
       td3.appendChild(document.createElement('br'));
       const audio2 = document.createElement('audio');
@@ -11460,17 +11816,6 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
       audio2.src = sentenceAudioSrc;
       td3.appendChild(audio2);
       sentenceAudioElem = audio2;
-    }
-    td3.appendChild(document.createElement('br'));
-    
-    // Some GIP entries might not have a translation field. Use empty string if missing.
-    const translationStr = line.翻譯 || '';
-    if (translationStr) {
-      const translationText = document.createElement('span');
-      translationText.innerHTML = translationStr
-        .replace(/"/g, '')
-        .replace(/\n/g, '<br>');
-      td3.appendChild(translationText);
     }
   } else {
     td3.classList.add('empty-sentence-cell');

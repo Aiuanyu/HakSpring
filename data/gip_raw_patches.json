@@ -135,6 +135,24 @@
     "reason": "音節間遺漏空格。"
   },
   {
+    "dialect": "四",
+    "hanji": "畀",
+    "gip_id": "5313",
+    "match_raw": "bi53　合音bun24 gi11 為「分佢」之合音，53為新調值。",
+    "replace_raw": "bi53",
+    "category": "讀音欄混入合音說明",
+    "reason": "教典原始音讀欄混入「合音bun24 gi11 為「分佢」之合音，53為新調值。」等詞源說明文字，導致 Romaine auto 無法正確解析出單音節讀音 bì。"
+  },
+  {
+    "dialect": "大",
+    "hanji": "畀",
+    "gip_id": "5260",
+    "match_raw": "bi113　合音bun33 gi113 為「分佢」之合音",
+    "replace_raw": "bi113",
+    "category": "讀音欄混入合音說明",
+    "reason": "教典原始音讀欄混入「合音bun33 gi113 為「分佢」之合音」等詞源說明文字，導致 Romaine auto 無法正確解析出單音節讀音 bǐ。"
+  },
+  {
     "dialect": "南",
     "hanji": "還生食四兩，當過死後祭豬羊",
     "gip_id": "16338",
