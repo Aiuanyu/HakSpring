@@ -8532,18 +8532,89 @@ function initializeAppUI() {
   }
 
   /**
-   * Helper function: 窄螢幕捲動。詞摎句兩個音檔都愛放，就捲到該音檔个 td（詞抑係句）；
-   * 淨有一個音檔（比將講高級詞無例句音檔）就捲到整張卡片（tr）中央。
+   * Helper function: 取得列內詞／句格與「詞／句是否需用過渡音訊填充」狀態（適用認證詞、教典、外來語）
    */
+  function getRowAudioStepInfo(row) {
+    if (!row) {
+      return {
+        wordTd: null,
+        sentenceTd: null,
+        useTransitionForWord: false,
+        useTransitionForSentence: false,
+        hasWordPlayable: false,
+        hasSentencePlayable: false,
+        twoStepsPlayable: false,
+      };
+    }
+    const audios = Array.from(row.querySelectorAll('audio.media'));
+    const wordAudio = audios[0];
+    const sentenceAudio = audios[1];
+    const hasWordPlayable = Boolean(wordAudio && wordAudio.dataset.skip !== 'true' && wordAudio.src);
+    const hasSentencePlayable = Boolean(sentenceAudio && sentenceAudio.dataset.skip !== 'true' && sentenceAudio.src);
+    const wordTd = row.querySelector('td[data-label="詞彙"]') || row.querySelector('td:nth-child(2)');
+    const sentenceTd = row.querySelector('td[data-label="例句"]') || row.querySelector('td:nth-child(3)');
+    const sentenceEl = sentenceTd ? sentenceTd.querySelector('.sentence') : null;
+    const hasSentenceText = Boolean(sentenceEl && sentenceEl.textContent.trim());
+    const useTransitionForWord = !hasWordPlayable;
+    const useTransitionForSentence = hasSentenceText && !hasSentencePlayable;
+    const twoStepsPlayable = hasSentencePlayable || useTransitionForSentence;
+    return {
+      wordTd,
+      sentenceTd,
+      useTransitionForWord,
+      useTransitionForSentence,
+      hasWordPlayable,
+      hasSentencePlayable,
+      twoStepsPlayable,
+    };
+  }
+
+  /**
+   * Helper function: 窄螢幕捲動。詞摎句兩段都愛放（含過渡音訊填充），
+   * 就捲到該音檔个 td（td2 詞／td3 句）；無例句就捲到整張卡片（tr）中央。
+   */
+  function rowHasTwoAudioSteps(row) {
+    return getRowAudioStepInfo(row).twoStepsPlayable;
+  }
+
   function scrollTdIntoView(audioElement) {
     if (audioElement && isNarrowLayout()) {
       const row = audioElement.closest('tr');
-      const audios = row ? Array.from(row.querySelectorAll('audio.media')) : [];
-      const bothPlayable =
-        audios.length >= 2 && audios.slice(0, 2).every((a) => a.dataset.skip !== 'true');
-      const target = bothPlayable ? audioElement.closest('td') : row;
+      const target = rowHasTwoAudioSteps(row) ? audioElement.closest('td') : row;
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  const TRANSITION_AUDIO_FILES = [
+    'audio/transition/evening-air.mp3',
+    'audio/transition/evening-air-2.mp3',
+    'audio/transition/evening-air-3.mp3',
+    'audio/transition/ocean-waves.mp3',
+    'audio/transition/ocean-waves-2.mp3',
+    'audio/transition/ocean-waves-3.mp3',
+    'audio/transition/forest-birds.mp3',
+    'audio/transition/forest-birds-2.mp3',
+    'audio/transition/forest-birds-3.mp3',
+    'audio/transition/forest-stream.mp3',
+    'audio/transition/forest-stream-2.mp3',
+    'audio/transition/forest-stream-3.mp3',
+  ];
+
+  function createRandomTransitionAudio() {
+    if (TRANSITION_AUDIO_FILES.length === 0) return null;
+    let idx;
+    if (TRANSITION_AUDIO_FILES.length === 1) {
+      idx = 0;
+    } else {
+      do {
+        idx = Math.floor(Math.random() * TRANSITION_AUDIO_FILES.length);
+      } while (idx === window.__lastTransitionAudioIndex);
+    }
+    window.__lastTransitionAudioIndex = idx;
+    const transitionAudio = new Audio(TRANSITION_AUDIO_FILES[idx]);
+    transitionAudio.dataset.guardenIgnore = 'true';
+    transitionAudio.dataset.keepNormalSpeed = 'true';
+    return transitionAudio;
   }
 
   /**
@@ -8733,13 +8804,17 @@ function initializeAppUI() {
     // 更新 UI 並儲存書籤
     addNowPlaying(targetRow);
 
-    // 窄螢幕（手機版 td 變垂直排列）時，不要整列捲動，改為播個別音檔時捲動 td
-    // 若兩個音檔皆被跳過或沒有音檔，則退回捲動 tr 確保焦點
-    // 詞摎句兩個音檔愛攏有，窄螢幕正逐個 td 捲動；淨有一個（高級詞）抑係兩個都無，就捲整張卡片
-    const bothPlayable = wordAudio && wordAudio.dataset.skip !== 'true' &&
-                         sentenceAudio && sentenceAudio.dataset.skip !== 'true';
+    const {
+      wordTd,
+      sentenceTd,
+      useTransitionForSentence,
+      hasWordPlayable,
+      hasSentencePlayable,
+      twoStepsPlayable,
+    } = getRowAudioStepInfo(targetRow);
 
-    if (!isNarrowLayout() || !bothPlayable) {
+    // 窄螢幕（手機版 td 變垂直排列）時，播詞／句（含過渡音訊填充）逐個 td 捲動；無例句則捲整張卡片
+    if (!isNarrowLayout() || !twoStepsPlayable) {
       targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
@@ -8787,35 +8862,23 @@ function initializeAppUI() {
           once: true,
           signal,
         });
+      } else if (useTransitionForSentence && isPlaying) {
+        playTransitionAudio(next, { repeatLimit: 1, scrollTarget: sentenceTd });
       } else {
         next();
       }
     };
 
-    const TRANSITION_AUDIO_FILES = [
-      'audio/transition/evening-air.mp3',
-      'audio/transition/ocean-waves.mp3',
-      'audio/transition/forest-birds.mp3',
-      'audio/transition/forest-stream.mp3',
-    ];
-
-    const playTransitionAudio = (next = playNextItem) => {
-      if (!isPlaying || signal.aborted || TRANSITION_AUDIO_FILES.length === 0) {
+    const playTransitionAudio = (next = playNextItem, options = {}) => {
+      const transitionAudio = isPlaying && !signal.aborted ? createRandomTransitionAudio() : null;
+      if (!transitionAudio) {
         next();
         return;
       }
-      let idx;
-      if (TRANSITION_AUDIO_FILES.length === 1) {
-        idx = 0;
-      } else {
-        do {
-          idx = Math.floor(Math.random() * TRANSITION_AUDIO_FILES.length);
-        } while (idx === window.__lastTransitionAudioIndex);
+      if (options.scrollTarget && isNarrowLayout()) {
+        options.scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      window.__lastTransitionAudioIndex = idx;
-      const transitionAudio = new Audio(TRANSITION_AUDIO_FILES[idx]);
-      transitionAudio.dataset.guardenIgnore = 'true';
-      transitionAudio.dataset.keepNormalSpeed = 'true';
+      const repeatLimit = Number.isInteger(options.repeatLimit) ? options.repeatLimit : getGlobalRepeatCount();
       currentAudio = transitionAudio;
       applyPlaybackSpeedAndPitch(transitionAudio);
 
@@ -8825,7 +8888,7 @@ function initializeAppUI() {
         if (
           shouldRepeatWord(
             transitionPlayCount,
-            getGlobalRepeatCount(),
+            repeatLimit,
             isPlaying,
             isPaused,
             sessionId,
@@ -8866,17 +8929,34 @@ function initializeAppUI() {
       });
     };
 
-    if (wordAudio && wordAudio.dataset.skip !== 'true' && isPlaying) {
-      scrollTdIntoView(wordAudio);
-      currentAudio = wordAudio;
-      applyPlaybackSpeedAndPitch(currentAudio);
+    const playWordStep = (onStepDone) => {
+      if (!isPlaying || signal.aborted) return;
+      if (hasWordPlayable) {
+        scrollTdIntoView(wordAudio);
+        currentAudio = wordAudio;
+        wordAudio.currentTime = 0;
+        applyPlaybackSpeedAndPitch(wordAudio);
+        wordAudio.addEventListener('ended', onStepDone, { once: true, signal });
+        wordAudio.play().catch((e) => {
+          console.error('播放詞彙音檔失敗', e);
+          wordAudio.removeEventListener('ended', onStepDone);
+          if (noteAudioFailure()) return;
+          onStepDone();
+        });
+      } else {
+        playTransitionAudio(onStepDone, {
+          repeatLimit: 1,
+          scrollTarget: twoStepsPlayable ? wordTd : targetRow,
+        });
+      }
+    };
 
-      let wordPlayCount = 0;
+    let wordPlayCount = 0;
+    const pairMode = twoStepsPlayable;
 
-      // 非高級詞：次數係「詞 → 句」成對重複（詞 → 句 → 詞 → 句）；高級詞維持詞重複 N 擺再接例句
-      const pairMode = !isAdvancedLevel();
-
-      const onWordEnded = () => {
+    const runWordCycle = () => {
+      playWordStep(() => {
+        if (!isPlaying || signal.aborted || sessionId !== playbackSessionId || itemIndex !== currentAudioIndex) return;
         wordPlayCount++;
         if (pairMode) {
           playSentence(() => {
@@ -8892,19 +8972,8 @@ function initializeAppUI() {
                 currentAudioIndex,
               )
             ) {
-              // 窄螢幕：重播詞當時，捲轉去詞个位置（頭前正放完例句）
-              scrollTdIntoView(wordAudio);
-              currentAudio = wordAudio;
-              wordAudio.currentTime = 0;
-              applyPlaybackSpeedAndPitch(wordAudio);
-              wordAudio.play().catch((e) => {
-                console.error('重播詞彙音檔失敗', e);
-                wordAudio.removeEventListener('ended', onWordEnded);
-                if (noteAudioFailure()) return;
-                playNextItem();
-              });
+              runWordCycle();
             } else {
-              wordAudio.removeEventListener('ended', onWordEnded);
               playNextItem();
             }
           });
@@ -8922,34 +8991,15 @@ function initializeAppUI() {
             currentAudioIndex,
           )
         ) {
-          scrollTdIntoView(wordAudio);
-          wordAudio.currentTime = 0;
-          applyPlaybackSpeedAndPitch(wordAudio);
-          wordAudio.play().catch((e) => {
-            console.error('重播詞彙音檔失敗', e);
-            wordAudio.removeEventListener('ended', onWordEnded);
-            if (noteAudioFailure()) return;
-            playSentence();
-          });
+          runWordCycle();
         } else {
-          wordAudio.removeEventListener('ended', onWordEnded);
-          playSentence();
+          playNextItem();
         }
-      };
-
-      wordAudio.addEventListener('ended', onWordEnded, { signal });
-
-      applyPlaybackSpeedAndPitch(wordAudio);
-      wordAudio.play().catch((e) => {
-        console.error('播放詞彙音檔失敗', e);
-        wordAudio.removeEventListener('ended', onWordEnded);
-        if (noteAudioFailure()) return;
-        playSentence();
       });
-    } else if (sentenceAudio && sentenceAudio.dataset.skip !== 'true' && isPlaying) {
-      playSentence();
-    } else if (isPlaying) {
-      playTransitionAudio(playNextItem);
+    };
+
+    if (isPlaying) {
+      runWordCycle();
     }
   }
 
@@ -9240,9 +9290,44 @@ function initializeAppUI() {
     updateReturnButtonVisibility();
     updateRepeatControlState();
 
+    const {
+      wordTd,
+      sentenceTd,
+      useTransitionForSentence,
+      twoStepsPlayable,
+    } = getRowAudioStepInfo(row);
+
+    const playLoopTransition = (scrollTarget, onDone, delayOnFail) => {
+      if (scrollTarget && isNarrowLayout()) {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const transitionAudio = createRandomTransitionAudio();
+      if (!transitionAudio) {
+        setTimeout(onDone, delayOnFail);
+        return;
+      }
+      singleLoopingAudio.transition = transitionAudio;
+      applyPlaybackSpeedAndPitch(transitionAudio);
+      transitionAudio.play().catch((e) => {
+        console.warn('單詞循環播放過渡音訊失敗，改用延遲接續:', e);
+        if (noteAudioFailure()) return;
+        setTimeout(onDone, delayOnFail);
+      });
+      transitionAudio.addEventListener(
+        'ended',
+        () => {
+          if (singleLoopingAudio.transition === transitionAudio) {
+            singleLoopingAudio.transition = null;
+          }
+          setTimeout(onDone, LOOP_DELAY_BETWEEN_AUDIO);
+        },
+        { once: true, signal },
+      );
+    };
+
     const playSentence = () => {
       if (!isSingleWordLooping || signal.aborted) return;
-      if (sentenceAudio && sentenceAudio.src) {
+      if (sentenceAudio && sentenceAudio.src && sentenceAudio.dataset.skip !== 'true') {
         scrollTdIntoView(sentenceAudio);
         sentenceAudio.currentTime = 0;
         applyPlaybackSpeedAndPitch(sentenceAudio);
@@ -9256,6 +9341,8 @@ function initializeAppUI() {
           () => setTimeout(playWord, LOOP_DELAY_BETWEEN_AUDIO),
           { once: true, signal },
         );
+      } else if (useTransitionForSentence) {
+        playLoopTransition(sentenceTd, playWord, LOOP_DELAY_WITHOUT_AUDIO);
       } else {
         setTimeout(playWord, LOOP_DELAY_WITHOUT_AUDIO);
       }
@@ -9263,7 +9350,7 @@ function initializeAppUI() {
 
     const playWord = () => {
       if (!isSingleWordLooping || signal.aborted) return;
-      if (wordAudio && wordAudio.src) {
+      if (wordAudio && wordAudio.src && wordAudio.dataset.skip !== 'true') {
         scrollTdIntoView(wordAudio);
         wordAudio.currentTime = 0;
         applyPlaybackSpeedAndPitch(wordAudio);
@@ -9277,7 +9364,7 @@ function initializeAppUI() {
           signal,
         });
       } else {
-        playSentence();
+        playLoopTransition(twoStepsPlayable ? wordTd : row, playSentence, LOOP_DELAY_BETWEEN_AUDIO);
       }
     };
 
@@ -9299,6 +9386,10 @@ function initializeAppUI() {
     if (singleLoopingAudio.sentence) {
       singleLoopingAudio.sentence.pause();
       singleLoopingAudio.sentence.currentTime = 0;
+    }
+    if (singleLoopingAudio.transition) {
+      singleLoopingAudio.transition.pause();
+      singleLoopingAudio.transition.currentTime = 0;
     }
 
     if (singleLoopingAudio.button) {
@@ -9434,8 +9525,11 @@ function initializeAppUI() {
           if (isSingleWordLooping) {
             const wordAudio = singleLoopingAudio && singleLoopingAudio.word;
             const sentenceAudio = singleLoopingAudio && singleLoopingAudio.sentence;
+            const transitionAudio = singleLoopingAudio && singleLoopingAudio.transition;
             const currentLoopAudio = (wordAudio && !wordAudio.paused) ? wordAudio
-              : (sentenceAudio && !sentenceAudio.paused) ? sentenceAudio : (wordAudio || sentenceAudio);
+              : (sentenceAudio && !sentenceAudio.paused) ? sentenceAudio
+              : (transitionAudio && !transitionAudio.paused) ? transitionAudio
+              : (transitionAudio || wordAudio || sentenceAudio);
 
             if (isPaused) {
               if (currentLoopAudio) {
