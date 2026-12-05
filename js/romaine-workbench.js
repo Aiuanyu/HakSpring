@@ -1843,6 +1843,12 @@
     };
 
     fbTurnstileToken = '';
+    if (fbTurnstileWidgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+      try {
+        window.turnstile.remove(fbTurnstileWidgetId);
+      } catch {}
+    }
+    fbTurnstileWidgetId = null;
     turnstileWrap.innerHTML = '';
     siteBtn.disabled = true;
     siteStatus.classList.remove('is-error');
@@ -1901,6 +1907,9 @@
         const mergedNote = extraNoteEl.value.trim();
         if (!hasSubstantialFeedbackChange({ origHpp: payload.orig_hpp, proposedHpp: payload.proposed_hpp, note: mergedNote })) {
           warnEl.hidden = false;
+          siteStatus.classList.add('is-error');
+          siteStatus.textContent = t('fb.guide');
+          warnEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
         if (!fbTurnstileToken) {
