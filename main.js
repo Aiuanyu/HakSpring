@@ -8598,7 +8598,225 @@ function initializeAppUI() {
     'audio/transition/forest-stream.mp3',
     'audio/transition/forest-stream-2.mp3',
     'audio/transition/forest-stream-3.mp3',
+    'audio/transition/nanren-cicadas.mp3',
+    'audio/transition/nanren-cicadas-2.mp3',
+    'audio/transition/nanren-cicadas-3.mp3',
+    'audio/transition/taiwan-cicadas.mp3',
+    'audio/transition/taiwan-cicadas-2.mp3',
+    'audio/transition/taiwan-cicadas-3.mp3',
+    'audio/transition/tree-frogs.mp3',
+    'audio/transition/tree-frogs-2.mp3',
+    'audio/transition/tree-frogs-3.mp3',
+    'audio/transition/rain-thunder.mp3',
+    'audio/transition/rain-thunder-2.mp3',
+    'audio/transition/rain-thunder-3.mp3',
   ];
+
+  function countTransitionWordSyllables(romanText) {
+    if (!romanText) return 0;
+    const cleaned = String(romanText)
+      .replace(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]+/g, ' ')
+      .replace(/[【】()（）/／,，.。、!！?？;；:：「」『』…—\-~～[\]{}]+/g, ' ');
+    return cleaned
+      .trim()
+      .split(/\s+/)
+      .filter((t) => /[A-Za-zÀ-ÖØ-öø-ÿ\u0100-\u024f\u1e00-\u1eff]/.test(t)).length;
+  }
+
+  function countTransitionSentenceHanzi(sentenceText) {
+    if (!sentenceText) return 0;
+    const cleaned = String(sentenceText)
+      .replace(/<br\s*\/?>/gi, '')
+      .replace(/<[^>]+>/g, '');
+    const matches = cleaned.match(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff\u{20000}-\u{2ebe0}]/gu);
+    return matches ? matches.length : 0;
+  }
+
+  function computeTransitionTargetSeconds(kind, itemData, row) {
+    if (kind === 'word') {
+      let roman = (itemData && itemData['客語標音_顯示']) || '';
+      if (!roman && row) {
+        const wordTd = row.querySelector('td[data-label="詞彙"]') || row.querySelector('td:nth-child(2)');
+        if (wordTd) {
+          roman = Array.from(wordTd.querySelectorAll('rt'))
+            .map((rt) => rt.textContent)
+            .join(' ');
+        }
+      }
+      const syllables = countTransitionWordSyllables(roman);
+      return syllables > 0 ? Math.max(1.2, 0.75 + 0.55 * syllables) : 2.4;
+    }
+    let sentence = (itemData && itemData['例句']) || '';
+    if (!sentence && row) {
+      const sentenceEl = row.querySelector('td[data-label="例句"] .sentence') || row.querySelector('td:nth-child(3) .sentence');
+      if (sentenceEl) sentence = sentenceEl.textContent || '';
+    }
+    const chars = countTransitionSentenceHanzi(sentence);
+    return chars > 0 ? Math.max(1.5, 1.0 + 0.48 * chars) : 5.0;
+  }
+
+  // [DEBUG 暫時測試用，20261206 已測完註解]
+  // const SHOW_TRANSITION_DURATION_DEBUG = true;
+  // function showTransitionDurationDebugBadge(targetEl, seconds) {
+  //   if (!SHOW_TRANSITION_DURATION_DEBUG || !targetEl) return () => {};
+  //   ...
+  //   badge.textContent = `${seconds.toFixed(2)}s`;
+  //   ...
+  // }
+
+  function ensureTransitionShellStyle() {
+    if (document.getElementById('transition-shell-anim-style')) return;
+    const style = document.createElement('style');
+    style.id = 'transition-shell-anim-style';
+    style.textContent = `
+      @keyframes hakspring-shell-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .transition-playing-shell-icon {
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        z-index: 50;
+        width: 28px;
+        height: 28px;
+        pointer-events: none;
+        opacity: 0.88;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+        animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function showTransitionPlayingShellIcon(targetEl) {
+    if (!targetEl) return () => {};
+    ensureTransitionShellStyle();
+    const prevPos = targetEl.style.position;
+    if (!prevPos && getComputedStyle(targetEl).position === 'static') {
+      targetEl.style.position = 'relative';
+    }
+    const wrapper = document.createElement('div');
+    wrapper.className = 'transition-playing-shell-icon';
+    wrapper.setAttribute('aria-hidden', 'true');
+    wrapper.innerHTML = `
+      <svg viewBox="0 0 64 64" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+        <path d="M33.2,32.0 L33.4,32.3 L33.5,32.6 L33.6,33.0 L33.6,33.4 L33.5,33.8 L33.2,34.3 L32.9,34.7 L32.4,35.0 L31.8,35.2 L31.2,35.4 L30.5,35.4 L29.8,35.3 L29.1,35.0 L28.4,34.6 L27.8,34.0 L27.3,33.3 L27.0,32.4 L26.7,31.5 L26.7,30.5 L26.8,29.5 L27.2,28.4 L27.8,27.5 L28.5,26.6 L29.4,25.9 L30.5,25.3 L31.8,24.9 L33.1,24.7 L34.4,24.8 L35.8,25.2 L37.1,25.8 L38.3,26.7 L39.3,27.7 L40.2,29.1 L40.8,30.5 L41.2,32.1 L41.2,33.8 L40.9,35.5 L40.4,37.2 L39.5,38.7 L38.3,40.1 L36.8,41.3 L35.1,42.3 L33.3,42.9 L31.3,43.2 L29.3,43.1 L27.2,42.6 L25.3,41.8 L23.5,40.6 L21.9,39.1 L20.6,37.2 L19.6,35.1 L19.0,32.9 L18.8,30.5 L19.1,28.1 L19.8,25.8 L20.9,23.6 L22.5,21.5 L24.4,19.8 L26.6,18.4 L29.1,17.5 L31.7,16.9 L34.4,16.9 L37.2,17.4 L39.8,18.3 L42.3,19.8 L44.5,21.7 L46.3,24.0 L47.7,26.6 L48.7,29.5 L49.1,32.5 L49.0,35.6 L48.3,38.7 L47.0,41.6 L45.2,44.3 L42.9,46.6 L40.2,48.5 L37.2,50.0 L33.9,50.8 L30.5,51.1 L27.1,50.7 L23.7,49.8 L20.5,48.2 L17.7,46.0 L15.2,43.4 L13.2,40.3 L11.8,36.8 L11.1,33.1 L11.0,29.3 L11.6,25.6 L12.8,21.9 L14.8,18.5 L17.3,15.5 L20.4,12.9 L23.9,10.9 L27.8,9.6 L31.9,9.0 L36.0,9.1 L40.1,10.0 L44.1,11.6 L47.7,13.9 L50.8,16.9 L53.4,20.4 L55.4,24.3 L56.6,28.6 L57.0,33.1 L56.7,37.6 L55.5,42.0 L53.5,46.2 L50.8,49.9 L47.4,53.2 Q43.5,56.0 39.0,55.5 Q37.5,52.5 39.2,49.0"
+              fill="none" stroke="#d4882a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `;
+    targetEl.appendChild(wrapper);
+    return () => {
+      wrapper.remove();
+      if (!prevPos && targetEl.style.position === 'relative') {
+        targetEl.style.position = '';
+      }
+    };
+  }
+
+  function playTransitionSegmentSequence({
+    targetDurationSec,
+    signal,
+    debugTargetEl,
+    onAudioStart,
+    onComplete,
+    onError,
+  }) {
+    if (signal && signal.aborted) return;
+    const fadeSec = 0.5;
+    let playedBefore = 0;
+    let activeAudio = null;
+    let tickTimer = null;
+    let finished = false;
+    const removePlayingIcon = showTransitionPlayingShellIcon(debugTargetEl);
+
+    const cleanup = () => {
+      removePlayingIcon();
+      if (tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio.volume = 1;
+        activeAudio = null;
+      }
+    };
+
+    const finishSuccess = () => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      if (!signal || !signal.aborted) onComplete();
+    };
+
+    if (signal) {
+      signal.addEventListener(
+        'abort',
+        () => {
+          finished = true;
+          cleanup();
+        },
+        { once: true },
+      );
+    }
+
+    const startNextClip = () => {
+      if (finished || (signal && signal.aborted)) return;
+      const clip = createRandomTransitionAudio();
+      if (!clip) {
+        finished = true;
+        cleanup();
+        if (onError) onError(new Error('無可用過渡音檔'));
+        return;
+      }
+      activeAudio = clip;
+      clip.volume = 1;
+      if (onAudioStart) onAudioStart(clip);
+      applyPlaybackSpeedAndPitch(clip);
+
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(() => {
+        if (finished || (signal && signal.aborted) || !activeAudio) return;
+        const elapsed = playedBefore + (activeAudio.currentTime || 0);
+        const remaining = targetDurationSec - elapsed;
+        if (remaining <= 0) {
+          finishSuccess();
+        } else if (remaining <= fadeSec) {
+          activeAudio.volume = Math.max(0, Math.min(1, remaining / fadeSec));
+        }
+      }, 50);
+
+      clip.addEventListener(
+        'ended',
+        () => {
+          if (finished || (signal && signal.aborted)) return;
+          if (tickTimer) {
+            clearInterval(tickTimer);
+            tickTimer = null;
+          }
+          const clipDur = Number.isFinite(clip.duration) && clip.duration > 0 ? clip.duration : 30;
+          playedBefore += clipDur;
+          if (playedBefore >= targetDurationSec - 0.05) {
+            finishSuccess();
+          } else {
+            startNextClip();
+          }
+        },
+        { once: true, signal },
+      );
+
+      clip.play().catch((err) => {
+        if (finished || (signal && signal.aborted)) return;
+        finished = true;
+        cleanup();
+        if (onError) onError(err);
+      });
+    };
+
+    startNextClip();
+  }
 
   function createRandomTransitionAudio() {
     if (TRANSITION_AUDIO_FILES.length === 0) return null;
@@ -8863,70 +9081,67 @@ function initializeAppUI() {
           signal,
         });
       } else if (useTransitionForSentence && isPlaying) {
-        playTransitionAudio(next, { repeatLimit: 1, scrollTarget: sentenceTd });
+        playTransitionAudio(next, { repeatLimit: 1, scrollTarget: sentenceTd, kind: 'sentence' });
       } else {
         next();
       }
     };
 
     const playTransitionAudio = (next = playNextItem, options = {}) => {
-      const transitionAudio = isPlaying && !signal.aborted ? createRandomTransitionAudio() : null;
-      if (!transitionAudio) {
-        next();
-        return;
-      }
+      if (!isPlaying || signal.aborted) return;
       if (options.scrollTarget && isNarrowLayout()) {
         options.scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      const targetDurationSec = computeTransitionTargetSeconds(
+        options.kind === 'sentence' ? 'sentence' : 'word',
+        currentItemData,
+        targetRow,
+      );
       const repeatLimit = Number.isInteger(options.repeatLimit) ? options.repeatLimit : getGlobalRepeatCount();
-      currentAudio = transitionAudio;
-      applyPlaybackSpeedAndPitch(transitionAudio);
-
       let transitionPlayCount = 0;
-      const onTransitionEnded = () => {
-        transitionPlayCount++;
-        if (
-          shouldRepeatWord(
-            transitionPlayCount,
-            repeatLimit,
-            isPlaying,
-            isPaused,
-            sessionId,
-            playbackSessionId,
-            itemIndex,
-            currentAudioIndex,
-          )
-        ) {
-          transitionAudio.currentTime = 0;
-          applyPlaybackSpeedAndPitch(transitionAudio);
-          transitionAudio.play().catch((e) => {
-            console.warn('重播 5 秒過渡音訊失敗，改用計時等待後接續:', e);
-            transitionAudio.removeEventListener('ended', onTransitionEnded);
-            if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+
+      const runTransitionOnce = () => {
+        playTransitionSegmentSequence({
+          targetDurationSec,
+          signal,
+          debugTargetEl: options.kind === 'sentence' ? sentenceTd : wordTd,
+          onAudioStart: (clip) => {
+            currentAudio = clip;
+          },
+          onComplete: () => {
+            transitionPlayCount++;
+            if (
+              shouldRepeatWord(
+                transitionPlayCount,
+                repeatLimit,
+                isPlaying,
+                isPaused,
+                sessionId,
+                playbackSessionId,
+                itemIndex,
+                currentAudioIndex,
+              )
+            ) {
+              runTransitionOnce();
+            } else if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
               next();
             }
-          });
-        } else {
-          transitionAudio.removeEventListener('ended', onTransitionEnded);
-          if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
-            next();
-          }
-        }
+          },
+          onError: (e) => {
+            console.warn('播放過渡音訊失敗，改用計時等待後接續:', e);
+            if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+              const fallbackTimer = setTimeout(() => {
+                if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+                  next();
+                }
+              }, Math.round(targetDurationSec * 1000));
+              signal.addEventListener('abort', () => clearTimeout(fallbackTimer), { once: true });
+            }
+          },
+        });
       };
 
-      transitionAudio.addEventListener('ended', onTransitionEnded, { signal });
-      transitionAudio.play().catch((e) => {
-        console.warn('播放 5 秒過渡音訊失敗，改用計時等待後接續:', e);
-        transitionAudio.removeEventListener('ended', onTransitionEnded);
-        if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
-          const fallbackTimer = setTimeout(() => {
-            if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
-              next();
-            }
-          }, 5000);
-          signal.addEventListener('abort', () => clearTimeout(fallbackTimer), { once: true });
-        }
-      });
+      runTransitionOnce();
     };
 
     const playWordStep = (onStepDone) => {
@@ -8947,6 +9162,7 @@ function initializeAppUI() {
         playTransitionAudio(onStepDone, {
           repeatLimit: 1,
           scrollTarget: twoStepsPlayable ? wordTd : targetRow,
+          kind: 'word',
         });
       }
     };
@@ -9297,32 +9513,29 @@ function initializeAppUI() {
       twoStepsPlayable,
     } = getRowAudioStepInfo(row);
 
-    const playLoopTransition = (scrollTarget, onDone, delayOnFail) => {
+    const playLoopTransition = (kind, scrollTarget, onDone, delayOnFail) => {
       if (scrollTarget && isNarrowLayout()) {
         scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      const transitionAudio = createRandomTransitionAudio();
-      if (!transitionAudio) {
-        setTimeout(onDone, delayOnFail);
-        return;
-      }
-      singleLoopingAudio.transition = transitionAudio;
-      applyPlaybackSpeedAndPitch(transitionAudio);
-      transitionAudio.play().catch((e) => {
-        console.warn('單詞循環播放過渡音訊失敗，改用延遲接續:', e);
-        if (noteAudioFailure()) return;
-        setTimeout(onDone, delayOnFail);
-      });
-      transitionAudio.addEventListener(
-        'ended',
-        () => {
-          if (singleLoopingAudio.transition === transitionAudio) {
-            singleLoopingAudio.transition = null;
-          }
+      const targetDurationSec = computeTransitionTargetSeconds(kind, trackData, row);
+      playTransitionSegmentSequence({
+        targetDurationSec,
+        signal,
+        debugTargetEl: kind === 'sentence' ? sentenceTd : wordTd,
+        onAudioStart: (clip) => {
+          singleLoopingAudio.transition = clip;
+        },
+        onComplete: () => {
+          singleLoopingAudio.transition = null;
           setTimeout(onDone, LOOP_DELAY_BETWEEN_AUDIO);
         },
-        { once: true, signal },
-      );
+        onError: (e) => {
+          console.warn('單詞循環播放過渡音訊失敗，改用延遲接續:', e);
+          singleLoopingAudio.transition = null;
+          if (noteAudioFailure()) return;
+          setTimeout(onDone, delayOnFail);
+        },
+      });
     };
 
     const playSentence = () => {
@@ -9342,7 +9555,7 @@ function initializeAppUI() {
           { once: true, signal },
         );
       } else if (useTransitionForSentence) {
-        playLoopTransition(sentenceTd, playWord, LOOP_DELAY_WITHOUT_AUDIO);
+        playLoopTransition('sentence', sentenceTd, playWord, LOOP_DELAY_WITHOUT_AUDIO);
       } else {
         setTimeout(playWord, LOOP_DELAY_WITHOUT_AUDIO);
       }
@@ -9364,7 +9577,7 @@ function initializeAppUI() {
           signal,
         });
       } else {
-        playLoopTransition(twoStepsPlayable ? wordTd : row, playSentence, LOOP_DELAY_BETWEEN_AUDIO);
+        playLoopTransition('word', twoStepsPlayable ? wordTd : row, playSentence, LOOP_DELAY_BETWEEN_AUDIO);
       }
     };
 
