@@ -1254,14 +1254,72 @@ function appendSentenceUI(feedback, question) {
       };
     }
 
-    sentenceText.innerHTML = `<strong>例句：</strong> ${hakkaText} `;
+    const headLine = document.createElement('div');
+    headLine.innerHTML = `<strong>例句：</strong>`;
     if (sentenceAudioBtn) {
-      sentenceText.appendChild(sentenceAudioBtn);
+      headLine.appendChild(sentenceAudioBtn);
     }
-    
+    sentenceText.appendChild(headLine);
+
+    const romaineSlot = document.createElement('div');
+    romaineSlot.className = 'game-sentence-romaine-slot';
+    romaineSlot.innerHTML = hakkaText;
+    sentenceText.appendChild(romaineSlot);
+
     const translationTextValue = question.targetWord.翻譯 ? question.targetWord.翻譯.trim() : '';
+    let transSlot = null;
     if (translationTextValue && translationTextValue !== '-') {
-      sentenceText.insertAdjacentHTML('beforeend', `<br><strong>翻譯：</strong> ${formatTranslation(question.targetWord.翻譯)}`);
+      transSlot = document.createElement('div');
+      transSlot.className = 'game-sentence-trans-slot';
+      transSlot.innerHTML = `<strong>翻譯：</strong> ${formatTranslation(question.targetWord.翻譯)}`;
+      sentenceText.appendChild(transSlot);
+    }
+
+    if (window.romaineTableOverlay && typeof window.romaineTableOverlay.renderSentenceOverlay === 'function') {
+      const rawLines = sentenceTextValue
+        .replace(/"/g, '')
+        .replace(/\r/g, '')
+        .split(/<br\s*\/?>|\n/i)
+        .map((s) => s.replace(/^(例|例如)\s*[：:]\s*/, '').trim())
+        .filter(Boolean);
+      const plainTmp = document.createElement('div');
+      const hanLines = rawLines.map((s) => formatHakkaSentence(s));
+      const sentText = hanLines
+        .map((h) => {
+          plainTmp.innerHTML = h;
+          return (plainTmp.textContent || '').trim();
+        })
+        .join('\n')
+        .trim();
+      const transLines = translationTextValue && translationTextValue !== '-'
+        ? translationTextValue.replace(/"/g, '').replace(/\r/g, '').split(/<br\s*\/?>|\n/i).map((s) => s.trim()).filter(Boolean)
+        : [];
+      const qFull = typeof getFullLevelName === 'function' ? getFullLevelName(dialectName) : dialectName;
+      const lvlMatch = qFull.match(/(基礎級|初級|中級|中高級|高級|外來)/);
+      const qDataVar = question.targetWord.dataVarName || getQuestionDataVarName(question) || '';
+      const qSourceType = (question.targetWord.source === 'gip' || qDataVar.startsWith('教典'))
+        ? 'gip'
+        : ((lvlMatch && lvlMatch[1] === '外來') ? 'loanwords' : 'cert');
+      window.romaineTableOverlay
+        .renderSentenceOverlay({
+          han: sentText,
+          hanLines,
+          transLines,
+          dialect: qFull,
+          level: lvlMatch ? lvlMatch[1] : '',
+          rowId: question.targetWord.編號 || question.targetWord.序號 || '',
+          sourceType: qSourceType,
+          word: question.targetWord.客家語 || '',
+          includeEditBtn: false,
+        })
+        .then((res) => {
+          if (!res || !res.container) return;
+          romaineSlot.innerHTML = '';
+          romaineSlot.appendChild(res.container);
+          if (res.interleaveTrans && transSlot) {
+            transSlot.style.display = 'none';
+          }
+        });
     }
     
     sentenceDisplay.appendChild(sentenceText);

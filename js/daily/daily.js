@@ -594,6 +594,38 @@ const DailyWord = (function () {
     }
     
 
+    const applyDailySentenceRomaine = async (blockEl, parts, rowObj, dialectHint, levelName, sourceTypeHint) => {
+      if (!blockEl || !parts || !parts.length) return;
+      if (!window.romaineTableOverlay || typeof window.romaineTableOverlay.renderSentenceOverlay !== 'function') return;
+      const cleanLines = parts.map((s) => s.replace(/^(例|例如)\s*[：:]\s*/, '').trim()).filter(Boolean);
+      if (!cleanLines.length) return;
+      const resolvedSourceType = sourceTypeHint || (levelName === '外來' ? 'loanwords' : (levelName ? 'cert' : 'gip'));
+      const res = await window.romaineTableOverlay.renderSentenceOverlay({
+        han: cleanLines.join('\n'),
+        hanLines: cleanLines,
+        dialect: dialectHint,
+        level: levelName || '',
+        rowId: (rowObj && (rowObj['編號'] || rowObj['序號'])) || '',
+        sourceType: resolvedSourceType,
+        word: (rowObj && (rowObj['客家語'] || rowObj['詞彙'])) || '',
+        includeEditBtn: false,
+      });
+      if (!res || !res.pairItems || !res.pairItems.length) return;
+      const items = blockEl.querySelectorAll('.daily-sentence-item');
+      items.forEach((itemEl, idx) => {
+        const pairInfo = res.pairItems[idx];
+        const bodyEl = itemEl.querySelector('.daily-sentence-body');
+        const textEl = itemEl.querySelector('.daily-sentence-text');
+        if (!pairInfo || !bodyEl || !textEl || bodyEl.querySelector('.romaine-pair')) return;
+        const pairWrap = document.createElement('div');
+        pairWrap.className = 'romaine-pair ' + (res.isVerified ? 'is-verified' : 'is-auto');
+        pairInfo.hppDivs.forEach((d) => pairWrap.appendChild(d));
+        pairWrap.appendChild(textEl);
+        if (pairInfo.noteEl) pairWrap.appendChild(pairInfo.noteEl);
+        bodyEl.appendChild(pairWrap);
+      });
+    };
+
     const crossDialectResults = typeof findCrossDialectRows === 'function' ? findCrossDialectRows(row, originalDialectInfo, isGip) : [];
 
     let meaning = row['華語詞義'] || '';
@@ -643,7 +675,9 @@ const DailyWord = (function () {
         return `
         <div class="daily-sentence-item">
           <span class="daily-sentence-badge">例</span>
-          <span class="daily-sentence-text">${cleanSentence}</span>
+          <div class="daily-sentence-body">
+            <span class="daily-sentence-text">${cleanSentence}</span>
+          </div>
         </div>`;
       }).join('');
 
@@ -755,6 +789,17 @@ const DailyWord = (function () {
         </div>
       </div>
     `;
+
+    if (sentenceParts.length > 0) {
+      applyDailySentenceRomaine(
+        dailyModalBody.querySelector('.daily-sentence-block'),
+        sentenceParts,
+        row,
+        originalDialectInfo.腔名 || dialect,
+        originalDialectInfo.級名 || level,
+        isGip ? 'gip' : (level === '外來' ? 'loanwords' : 'cert')
+      );
+    }
 
     // Bind events
     const btnToday = dailyModalBody.querySelector('#dailyBtnToday');
@@ -911,7 +956,7 @@ const DailyWord = (function () {
                        if (typeof formatSentenceVariants === 'function') {
                          cleanS = formatSentenceVariants(cleanS, itemDialectInfo.腔名 || itemDialectInfo.腔);
                        }
-                       return `<div class="daily-sentence-item" style="gap: 6px;"><span class="daily-sentence-badge" style="transform: scale(0.85); margin-right: 2px; padding-top: 2px;">例</span><span class="daily-sentence-text" style="font-size: 1rem;">${cleanS}</span></div>`;
+                       return `<div class="daily-sentence-item" style="gap: 6px;"><span class="daily-sentence-badge" style="transform: scale(0.85); margin-right: 2px; padding-top: 2px;">例</span><div class="daily-sentence-body"><span class="daily-sentence-text" style="font-size: 1rem;">${cleanS}</span></div></div>`;
                      }).join('');
                      sentenceHTML = `<div class="daily-sentence-block" style="margin-top: 6px; font-size: 0.95em; padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,0.02); border-left: none;"><div class="daily-sentence-list" style="gap: 4px;">${sentenceItems}</div>${sentenceAudioUrl ? `<button class="playBtn" data-src="${sentenceAudioUrl}" style="background:none; border:none; color:#888; margin-left:8px; cursor:pointer; align-self: center; padding: 2px;" title="播放例句"><i class="fas fa-volume-up"></i></button>` : ''}</div>`;
                    }
@@ -952,6 +997,16 @@ const DailyWord = (function () {
                  const playBtn = crossItem.querySelector('.crossWordPlayBtn');
                  const subBtn = crossItem.querySelector('.crossSubBtn');
                  const bodyDiv = crossItem.querySelector('.daily-cross-item-body');
+                 if (sentenceHTML) {
+                   applyDailySentenceRomaine(
+                     crossItem.querySelector('.daily-sentence-block'),
+                     sentenceRaw.split('<br>').map(s => s.trim()).filter(s => s !== ''),
+                     foundItem,
+                     itemDialectInfo.腔名 || itemDialectInfo.腔,
+                     itemDialectInfo.級名 || '',
+                     isGip ? 'gip' : (itemDialectInfo.級名 === '外來' ? 'loanwords' : 'cert')
+                   );
+                 }
                  
                  const expandSubAccordion = () => {
                    if (bodyDiv && bodyDiv.style.display === 'none') {
