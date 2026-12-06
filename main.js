@@ -8657,11 +8657,56 @@ function initializeAppUI() {
 
   // [DEBUG 暫時測試用，20261206 已測完註解]
   // const SHOW_TRANSITION_DURATION_DEBUG = true;
-  // function showTransitionDurationDebugBadge(targetEl, seconds) {
-  //   if (!SHOW_TRANSITION_DURATION_DEBUG || !targetEl) return () => {};
-  //   ...
-  //   badge.textContent = `${seconds.toFixed(2)}s`;
-  //   ...
+  // function showTransitionDurationDebugBadge(targetEl, baseSeconds) {
+  //   if (!SHOW_TRANSITION_DURATION_DEBUG || !targetEl) {
+  //     return { update: () => {}, remove: () => {} };
+  //   }
+  //   const prevPos = targetEl.style.position;
+  //   if (!prevPos && getComputedStyle(targetEl).position === 'static') {
+  //     targetEl.style.position = 'relative';
+  //   }
+  //   const badge = document.createElement('span');
+  //   badge.className = 'transition-duration-debug-badge';
+  //   badge.setAttribute('aria-hidden', 'true');
+  //   badge.style.cssText = [
+  //     'position:absolute',
+  //     'top:10px',
+  //     'right:40px',
+  //     'z-index:51',
+  //     'padding:1px 5px',
+  //     'border-radius:999px',
+  //     'background:rgba(0,0,0,0.68)',
+  //     'color:#fff',
+  //     'font-size:11px',
+  //     'line-height:1.25',
+  //     'font-variant-numeric:tabular-nums',
+  //     'white-space:nowrap',
+  //     'pointer-events:none',
+  //   ].join(';');
+  //   targetEl.appendChild(badge);
+  //
+  //   let lastText = '';
+  //   const update = (speed, remainingSec) => {
+  //     const spdLabel = Number.isInteger(speed) ? speed.toFixed(1) : String(speed);
+  //     const secInt = Math.max(0, Math.ceil(remainingSec));
+  //     const text = `${baseSeconds.toFixed(2)} ÷ ${spdLabel} = ${secInt}`;
+  //     if (text !== lastText) {
+  //       badge.textContent = text;
+  //       lastText = text;
+  //     }
+  //   };
+  //   const initSpeed = Number.isFinite(g_playbackSpeed) && g_playbackSpeed > 0 ? g_playbackSpeed : 1.0;
+  //   update(initSpeed, baseSeconds / initSpeed);
+  //
+  //   return {
+  //     update,
+  //     remove: () => {
+  //       badge.remove();
+  //       if (!prevPos && targetEl.style.position === 'relative' && !targetEl.querySelector('.transition-playing-shell-icon')) {
+  //         targetEl.style.position = '';
+  //       }
+  //     },
+  //   };
   // }
 
   function ensureTransitionShellStyle() {
@@ -8714,6 +8759,11 @@ function initializeAppUI() {
     };
   }
 
+  function getEffectiveTransitionDurationSec(baseDurationSec) {
+    const speed = Number.isFinite(g_playbackSpeed) && g_playbackSpeed > 0 ? g_playbackSpeed : 1.0;
+    return baseDurationSec / speed;
+  }
+
   function playTransitionSegmentSequence({
     targetDurationSec,
     signal,
@@ -8729,9 +8779,11 @@ function initializeAppUI() {
     let tickTimer = null;
     let finished = false;
     const removePlayingIcon = showTransitionPlayingShellIcon(debugTargetEl);
+    // const debugBadge = showTransitionDurationDebugBadge(debugTargetEl, targetDurationSec);
 
     const cleanup = () => {
       removePlayingIcon();
+      // debugBadge.remove();
       if (tickTimer) {
         clearInterval(tickTimer);
         tickTimer = null;
@@ -8779,12 +8831,18 @@ function initializeAppUI() {
       if (tickTimer) clearInterval(tickTimer);
       tickTimer = setInterval(() => {
         if (finished || (signal && signal.aborted) || !activeAudio) return;
+        const speed = Number.isFinite(g_playbackSpeed) && g_playbackSpeed > 0 ? g_playbackSpeed : 1.0;
+        const effectiveTargetSec = targetDurationSec / speed;
+        const effectiveFadeSec = Math.min(fadeSec, effectiveTargetSec * 0.5);
         const elapsed = playedBefore + (activeAudio.currentTime || 0);
-        const remaining = targetDurationSec - elapsed;
+        const remaining = effectiveTargetSec - elapsed;
+        // debugBadge.update(speed, remaining);
         if (remaining <= 0) {
           finishSuccess();
-        } else if (remaining <= fadeSec) {
-          activeAudio.volume = Math.max(0, Math.min(1, remaining / fadeSec));
+        } else if (remaining <= effectiveFadeSec) {
+          activeAudio.volume = Math.max(0, Math.min(1, remaining / effectiveFadeSec));
+        } else {
+          activeAudio.volume = 1;
         }
       }, 50);
 
@@ -8798,7 +8856,8 @@ function initializeAppUI() {
           }
           const clipDur = Number.isFinite(clip.duration) && clip.duration > 0 ? clip.duration : 30;
           playedBefore += clipDur;
-          if (playedBefore >= targetDurationSec - 0.05) {
+          const effectiveTargetSec = getEffectiveTransitionDurationSec(targetDurationSec);
+          if (playedBefore >= effectiveTargetSec - 0.05) {
             finishSuccess();
           } else {
             startNextClip();
@@ -9130,11 +9189,12 @@ function initializeAppUI() {
           onError: (e) => {
             console.warn('播放過渡音訊失敗，改用計時等待後接續:', e);
             if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
+              const fallbackMs = Math.round(getEffectiveTransitionDurationSec(targetDurationSec) * 1000);
               const fallbackTimer = setTimeout(() => {
                 if (sessionId === playbackSessionId && isPlaying && !signal.aborted) {
                   next();
                 }
-              }, Math.round(targetDurationSec * 1000));
+              }, fallbackMs);
               signal.addEventListener('abort', () => clearTimeout(fallbackTimer), { once: true });
             }
           },
