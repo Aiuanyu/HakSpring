@@ -356,7 +356,7 @@
   function nudgeOutOfWater(g, seed) {
     var T = window.hakfaGarden3D;
     if (!T) return;
-    function wet(px, py) { var w = T.plotToWorld(px, py); return T.isWater(seed, w.x, w.y) || T.streamD(seed, w.x, w.y) < 26; }
+    function wet(px, py) { var w = T.plotToWorld(px, py); return T.isWater(seed, w.x, w.y) || (T.waterDist ? T.waterDist(seed, w.x, w.y) < 11 : T.streamD(seed, w.x, w.y) < 26); }
     Object.keys(g.plots).forEach(function (id) {
       var q = g.plots[id];
       if (q.x === undefined || q.y === undefined || !wet(q.x, q.y)) return;

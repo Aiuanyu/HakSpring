@@ -113,11 +113,42 @@ console.log('  ✅ 旋轉換邊（被擋著个樹轉得出來）PASS');
     types[d.type] = (types[d.type] || 0) + 1;
     if (G3.isWater(S, d.x, d.y)) overWater++;
     assert.deepStrictEqual(d, G3.decorAt(S, i, j, 60), '確定性');
-    if (d.type === 'reed') { const sd = G3.streamD(S, d.x, d.y); assert.ok(sd > 13 && sd < 42, '水草在溪邊'); }
+    if (d.type === 'reed') { const wd = G3.waterDist(S, d.x, d.y); assert.ok(wd > 0 && wd < 27, '水草在水邊'); }
   }
   assert.strictEqual(overWater, 0, '水裡毋會有裝飾');
   ['rock', 'tuft', 'flower', 'reed'].forEach((k) => assert.ok(types[k] > 3, k + ' 有出現（' + types[k] + '）'));
   console.log('  ✅ 茶園梯田摎地面裝飾（確定性、毋在水裡、水草在溪邊、各種類都有）PASS');
+}
+
+// 11. 重生地圖多樣性：80 個種子涵蓋所有 8 種外圍輪廓（含無山平原／海灣／單側山／走廊／馬蹄谷）、4 種水系、5 種起伏，且全部符合約束
+{
+  const seenV = new Set(), seenW = new Set(), seenB = new Set();
+  const waterCentroids = [], masks = [];
+  for (let i = 1; i <= 80; i++) {
+    const sd = i * 977 + 13;
+    const meta = G3.terrainMeta(sd);
+    seenV.add(meta.vType); seenW.add(meta.wType); seenB.add(meta.bType);
+    let maxIn = 0, waterN = 0, wxSum = 0, wySum = 0;
+    for (let x = -300; x <= 300; x += 30) for (let y = -300; y <= 300; y += 30) maxIn = Math.max(maxIn, Math.abs(G3.heightAt(sd, x, y)));
+    assert.ok(maxIn < 40, `seed ${sd} (${meta.vType}/${meta.wType}/${meta.bType}) 山谷中央和緩（${maxIn.toFixed(1)}）`);
+    let maxOut = 0; for (let a = 0; a < 6.28; a += 0.25) maxOut = Math.max(maxOut, G3.heightAt(sd, Math.cos(a) * 1400, Math.sin(a) * 1400));
+    assert.ok(maxOut > 100, `seed ${sd} (${meta.vType}) 外圍有山或遠丘（${maxOut.toFixed(1)}）`);
+    for (let y = -450; y <= 450; y += 15) for (let x = -450; x <= 450; x += 15) if (G3.isWater(sd, x, y)) { waterN++; wxSum += x; wySum += y; }
+    assert.ok(waterN > 20, `seed ${sd} (${meta.wType}) 山谷內有水域（${waterN}）`);
+    waterCentroids.push([wxSum / waterN, wySum / waterN]);
+    masks.push(G3.valleyMask(700, 0, sd) - G3.valleyMask(0, 700, sd));
+    if (meta.vType === 'plains') assert.strictEqual(G3.ridgeFactor(sd, 0), 0, '平原無遠山剪影');
+    if (['oneside', 'seaside', 'cove', 'corridor'].includes(meta.vType)) {
+      let minRf = 1; for (let b = 0; b < 6.28; b += 0.2) minRf = Math.min(minRf, G3.ridgeFactor(sd, b));
+      assert.ok(minRf < 0.2, `${meta.vType} 至少有一個開闊方向無遠山（minRf=${minRf.toFixed(2)}）`);
+    }
+  }
+  assert.strictEqual(seenV.size, 8, '涵蓋全部 8 種盆地輪廓原型：' + [...seenV].join(','));
+  assert.strictEqual(seenW.size, 4, '涵蓋全部 4 種水系原型：' + [...seenW].join(','));
+  assert.strictEqual(seenB.size, 5, '涵蓋全部 5 種盆內起伏模式：' + [...seenB].join(','));
+  assert.ok(waterCentroids.some((c) => Math.abs(c[1]) > 30), '小溪重心非永遠貼在南北對稱軸上');
+  assert.ok(Math.max(...masks) - Math.min(...masks) > 0.15, '盆地輪廓隨種子改變方向');
+  console.log('  ✅ 重生地圖多樣性（8 種輪廓 × 4 種水系 × 5 種起伏，80 種子全過）PASS');
 }
 
 // 10. 樹个影子：倒向光線反方向、日頭低拉長、夜裡較淡、種子無投影、階段愈大腳下影愈大

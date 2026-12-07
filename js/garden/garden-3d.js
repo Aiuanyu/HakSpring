@@ -29,6 +29,7 @@
     h = h ^ (h >>> 16);
     return ((h >>> 0) % 100000) / 100000;
   }
+  function sr(seed, salt) { return hash2(salt, 17, seed | 0); }
   function smooth(t) { return t * t * (3 - 2 * t); }
   function vnoise(x, y, seed) {
     var ix = Math.floor(x), iy = Math.floor(y), fx = smooth(x - ix), fy = smooth(y - iy);
@@ -39,23 +40,233 @@
     return (vnoise(x, y, seed) * 0.55 + vnoise(x * 2.03, y * 2.03, seed + 7) * 0.28 + vnoise(x * 4.1, y * 4.1, seed + 13) * 0.17);
   }
   function sstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function smin(a, b, k) { var h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
 
-  // 小溪：穿過山谷个一條曲線，到山區就消失
-  function streamD(seed, wx, wy) {
-    var ph = (seed % 628) / 100, cx = 70 * Math.sin(wy / 190 + ph) + 30 * Math.sin(wy / 77 + ph * 2) + ((seed >> 3) % 120) - 60;
-    return Math.abs(wx - cx);
+  // 水系原型：single（單溪曲流）、meander（大曲流沙洲）、confluence（雙溪匯流）、pond（溪畔客莊陂塘）
+  var _scSeed = null, _scP = null;
+  function streamParams(seed) {
+    var s = seed | 0;
+    if (_scSeed === s && _scP) return _scP;
+    var wTypes = ['single', 'meander', 'confluence', 'pond'];
+    var wType = wTypes[Math.floor(sr(s, 100) * wTypes.length)];
+    var ang = sr(s, 101) * Math.PI * 2;
+    var isMeander = wType === 'meander';
+    var tSide = sr(s, 122) < 0.5 ? -1 : 1;
+    var tSlope = tSide * (0.45 + sr(s, 123) * 0.65);
+    var pondA = ang + (sr(s, 131) < 0.5 ? 1.45 : -1.45) + (sr(s, 132) - 0.5) * 0.6;
+    var pondDist = 115 + sr(s, 133) * 145;
+    _scSeed = s;
+    _scP = {
+      wType: wType,
+      ca: Math.cos(ang), sa: Math.sin(ang),
+      off: (sr(s, 102) - 0.5) * 230,
+      wl1: isMeander ? 190 + sr(s, 103) * 130 : 150 + sr(s, 103) * 180,
+      amp1: isMeander ? 90 + sr(s, 104) * 65 : 35 + sr(s, 104) * 90,
+      ph1: sr(s, 105) * Math.PI * 2,
+      wl2: 55 + sr(s, 106) * 65,
+      amp2: 10 + sr(s, 107) * 36,
+      ph2: sr(s, 108) * Math.PI * 2,
+      bend: (sr(s, 109) - 0.5) * (isMeander ? 0.001 : 0.0008),
+      halfW: (isMeander ? 15 : 13) + sr(s, 110) * 6,
+      vJoin: (sr(s, 121) - 0.5) * 240,
+      tSlope: tSlope,
+      px: Math.cos(pondA) * pondDist, py: Math.sin(pondA) * pondDist,
+      pondR: 58 + sr(s, 134) * 38,
+      pondAsp: 0.78 + sr(s, 135) * 0.44,
+      pondPh1: sr(s, 136) * 6.28, pondPh2: sr(s, 137) * 6.28
+    };
+    return _scP;
   }
-  function valleyMask(wx, wy) { return sstep(430, 950, Math.sqrt(wx * wx + wy * wy)); } // 0＝山谷中央，1＝外圍山區
+  function streamD(seed, wx, wy) {
+    var p = streamParams(seed);
+    var u = wx * p.ca + wy * p.sa, v = -wx * p.sa + wy * p.ca;
+    var v2 = v * v, bendDen = 1 + v2 / 250000;
+    var bendU = p.bend * v2 / bendDen, dBend = p.bend * (2 * v) / (bendDen * bendDen);
+    var k1 = v / p.wl1 + p.ph1, k2 = v / p.wl2 + p.ph2;
+    var cu = p.off + bendU + p.amp1 * Math.sin(k1) + p.amp2 * Math.sin(k2);
+    var slope = dBend + (p.amp1 / p.wl1) * Math.cos(k1) + (p.amp2 / p.wl2) * Math.cos(k2);
+    var d1 = Math.abs(u - cu) / Math.sqrt(1 + slope * slope);
+    if (p.wType !== 'confluence') return d1;
+    var dv = p.vJoin - v;
+    if (dv <= 0) return d1;
+    var cu2 = cu + dv * p.tSlope + 22 * Math.sin(v / 95 + p.ph2);
+    var slope2 = slope - p.tSlope + (22 / 95) * Math.cos(v / 95 + p.ph2);
+    var d2 = Math.abs(u - cu2) / Math.sqrt(1 + slope2 * slope2);
+    return Math.min(d1, d2);
+  }
+  function pondEdgeDist(p, wx, wy) {
+    var dx = wx - p.px, dy = wy - p.py;
+    var rx = dx * p.pondAsp, ry = dy / p.pondAsp;
+    var r = Math.sqrt(rx * rx + ry * ry);
+    var a = Math.atan2(dy, dx);
+    var wobble = 1 + 0.16 * Math.sin(3 * a + p.pondPh1) + 0.09 * Math.cos(5 * a + p.pondPh2);
+    return r - p.pondR * wobble; // <= 0 在陂塘水裡，> 0 離塘岸幾步
+  }
+  function waterDist(seed, wx, wy) {
+    var p = streamParams(seed), vp = valleyParams(seed);
+    var d = streamD(seed, wx, wy) - p.halfW;
+    if (p.wType === 'pond') d = Math.min(d, pondEdgeDist(p, wx, wy));
+    if (vp.vType === 'seaside') d = Math.min(d, vp.shoreDist(wx, wy));
+    return d;
+  }
+
+  // 中心盆地輪廓原型：cove（馬蹄山灣）、corridor（雙山夾谷走廊）、oneside（單側依山三面開闊）、seaside（依山面海）、plains（開闊大平原）、lobed（雙瓣盆地）、foothill（偏心山麓）、ellipse（有機橢圓）
+  var _vmSeed = null, _vmP = null;
+  function valleyParams(seed) {
+    var s = seed | 0;
+    if (_vmSeed === s && _vmP) return _vmP;
+    var vTypes = ['cove', 'corridor', 'oneside', 'seaside', 'plains', 'lobed', 'foothill', 'ellipse'];
+    var vType = vTypes[Math.floor(sr(s, 200) * vTypes.length)];
+    var ang = sr(s, 201) * Math.PI, aspect = 0.72 + sr(s, 202) * 0.56;
+    var ox = (sr(s, 203) - 0.5) * 110, oy = (sr(s, 204) - 0.5) * 110;
+    if (vType === 'foothill') {
+      var fa = sr(s, 207) * Math.PI * 2;
+      ox = Math.cos(fa) * 105; oy = Math.sin(fa) * 105;
+    }
+    var la = sr(s, 208) * Math.PI * 2, openA = sr(s, 209) * Math.PI * 2;
+    var seaCa = Math.sin(openA), seaSa = Math.cos(openA); // (sin(openA), cos(openA)) 對應鏡頭 bearing=openA 前方
+    var shoreU = 290 + sr(s, 212) * 85, shorePh = sr(s, 213) * 6.28;
+    _vmSeed = s;
+    _vmP = {
+      vType: vType,
+      ca: Math.cos(ang), sa: Math.sin(ang),
+      sx: vType === 'corridor' ? 0.95 : aspect,
+      sy: vType === 'corridor' ? 2.1 : 1 / aspect,
+      ox: ox, oy: oy,
+      lobeX: Math.cos(la) * 165, lobeY: Math.sin(la) * 165,
+      openA: openA, openX: seaCa, openY: seaSa,
+      shoreU: shoreU, shorePh: shorePh,
+      shoreDist: function (wx, wy) {
+        var u = wx * seaCa + wy * seaSa, v = -wx * seaSa + wy * seaCa;
+        var curve = 45 * Math.sin(v / 260 + shorePh) + 20 * Math.cos(v / 110 + shorePh * 2);
+        return (shoreU + curve) - u; // <= 0 在海面，> 0 離岸幾步
+      },
+      inner: (vType === 'plains' ? 920 : (vType === 'corridor' ? 375 : 390)) + sr(s, 205) * 85,
+      span: (vType === 'plains' ? 420 : 470) + sr(s, 206) * 110
+    };
+    return _vmP;
+  }
+  function valleyMask(wx, wy, seed) {
+    if (seed === undefined) return sstep(430, 950, Math.sqrt(wx * wx + wy * wy));
+    var p = valleyParams(seed), dx = wx - p.ox, dy = wy - p.oy, r;
+    if (p.vType === 'lobed') {
+      var r1 = Math.hypot(wx - p.lobeX, wy - p.lobeY);
+      var r2 = Math.hypot(wx + p.lobeX * 0.85, wy + p.lobeY * 0.85) * 1.05;
+      r = smin(r1, r2, 160);
+    } else {
+      var rx = (dx * p.ca + dy * p.sa) / p.sx, ry = (-dx * p.sa + dy * p.ca) / p.sy;
+      r = Math.sqrt(rx * rx + ry * ry);
+      if (r > 1) {
+        var dl = Math.hypot(dx, dy) || 1;
+        var dot = (dx * p.openX + dy * p.openY) / dl;
+        if (p.vType === 'cove' && dot > -0.1) r *= (1 - 0.85 * sstep(-0.1, 0.7, dot));
+        else if (p.vType === 'oneside' && dot > -0.35) r *= (1 - 0.9 * sstep(-0.35, 0.45, dot));
+        else if (p.vType === 'seaside' && dot > -0.2) r *= (1 - 0.92 * sstep(-0.2, 0.5, dot));
+      }
+    }
+    var edgeNoise = (fbm(wx / 360 + 3.1, wy / 360 + 7.4, (seed | 0) + 211) - 0.5) * 135;
+    return sstep(p.inner, p.inner + p.span, r + edgeNoise);
+  }
+  function ridgeFactor(seed, bearing) {
+    var p = valleyParams(seed);
+    if (p.vType === 'plains') return 0;
+    var bx = Math.sin(bearing), by = Math.cos(bearing);
+    if (p.vType === 'corridor') {
+      // p.ca, p.sa 為走廊橫軸方向；走廊主軸為 (-p.sa, p.ca)
+      var along = Math.abs(-bx * p.sa + by * p.ca);
+      return 1 - 0.92 * sstep(0.5, 0.92, along);
+    }
+    var dot = bx * p.openX + by * p.openY;
+    if (p.vType === 'cove') return 1 - 0.95 * sstep(0.05, 0.72, dot);
+    if (p.vType === 'oneside') return 1 - sstep(-0.3, 0.4, dot);
+    if (p.vType === 'seaside') return 1 - sstep(-0.15, 0.45, dot);
+    return 1;
+  }
+
+  // 盆內高低起伏模式：knolls（多變小丘）、terraces（河階台地）、saddle（雙丘夾鞍部）、dome_or_hollow（龜背高台／淺窪）、fan（沖積扇斜坡）
+  var _hpSeed = null, _hpP = null;
+  function basinParams(seed) {
+    var s = seed | 0;
+    if (_hpSeed === s && _hpP) return _hpP;
+    var bTypes = ['knolls', 'terraces', 'saddle', 'dome_or_hollow', 'fan'];
+    var bType = bTypes[Math.floor(sr(s, 300) * bTypes.length)];
+    var tAng = sr(s, 303) * Math.PI * 2, tSlope = (sr(s, 304) - 0.5) * 0.022;
+    var hills = [];
+    if (bType === 'knolls') {
+      var nHills = 1 + Math.floor(sr(s, 305) * 3);
+      for (var i = 0; i < nHills; i++) {
+        var ha = sr(s, 310 + i * 5) * Math.PI * 2, hr = 100 + sr(s, 311 + i * 5) * 210, rad = 75 + sr(s, 312 + i * 5) * 60;
+        hills.push({ x: Math.cos(ha) * hr, y: Math.sin(ha) * hr, ca: 1, sa: 0, sx: 1, sy: 1, invR2: 1 / (rad * rad), amp: (sr(s, 313 + i * 5) < 0.25 ? -1 : 1) * (8 + sr(s, 314 + i * 5) * 11) });
+      }
+    } else if (bType === 'saddle') {
+      var sa0 = sr(s, 310) * Math.PI, sep = 195 + sr(s, 311) * 55, radS = 135 + sr(s, 312) * 40;
+      var cxS = Math.cos(sa0), cyS = Math.sin(sa0);
+      hills.push({ x: cxS * sep, y: cyS * sep, ca: cxS, sa: cyS, sx: 0.9, sy: 1.35, invR2: 1 / (radS * radS), amp: 13 + sr(s, 313) * 6 });
+      hills.push({ x: -cxS * sep, y: -cyS * sep, ca: cxS, sa: cyS, sx: 0.9, sy: 1.35, invR2: 1 / (radS * radS), amp: 12 + sr(s, 314) * 6 });
+    } else if (bType === 'dome_or_hollow') {
+      var isDome = sr(s, 315) > 0.45, radD = 220 + sr(s, 316) * 60;
+      hills.push({ x: (sr(s, 317) - 0.5) * 80, y: (sr(s, 318) - 0.5) * 80, ca: 1, sa: 0, sx: 1, sy: 1, invR2: 1 / (radD * radD), amp: isDome ? (14 + sr(s, 319) * 7) : -(10 + sr(s, 319) * 5) });
+    }
+    _hpSeed = s;
+    _hpP = {
+      bType: bType,
+      gScale: 140 + sr(s, 301) * 140,
+      gAmp: (bType === 'terraces' ? 9 : 15) + sr(s, 302) * 16,
+      tAng: tAng, caT: Math.cos(tAng), saT: Math.sin(tAng),
+      tx: Math.cos(tAng) * tSlope, ty: Math.sin(tAng) * tSlope,
+      hills: hills,
+      bedDepth: 7.5 + sr(s, 306) * 3.5,
+      teaBias: (sr(s, 401) - 0.5) * 0.12,
+      rockH: 125 + sr(s, 402) * 60
+    };
+    return _hpP;
+  }
   function heightAt(seed, wx, wy) {
-    var m = valleyMask(wx, wy);
-    var gentle = (fbm(wx / 210, wy / 210, seed) - 0.5) * 26;                    // 山谷內：和緩起伏
-    var mount = fbm(wx / 330 + 20, wy / 330 + 20, seed + 91) * 260 + 60;        // 外圍：山
-    var h = gentle * (0.35 + 0.65 * (1 - m)) + m * m * mount * 0.9;
-    var d = streamD(seed, wx, wy);
-    if (d < 34) h -= 11 * (1 - m) * Math.exp(-Math.pow(d / 17, 2));              // 溪床
+    var vp = valleyParams(seed), m = valleyMask(wx, wy, seed), bp = basinParams(seed);
+    var gentle = (fbm(wx / bp.gScale, wy / bp.gScale, seed) - 0.5) * bp.gAmp;
+    var extra = 0;
+    if (bp.bType === 'terraces') {
+      var proj = wx * bp.caT + wy * bp.saT + gentle * 3.5;
+      var t = (proj + 420) / 230;
+      var fl = Math.floor(t) + sstep(0.28, 0.72, t - Math.floor(t));
+      extra = (fl - 1.8) * 8.5;
+    } else if (bp.bType === 'fan') {
+      var fProj = wx * bp.caT + wy * bp.saT, fCross = -wx * bp.saT + wy * bp.caT;
+      extra = Math.max(-14, Math.min(18, fProj * 0.038)) + Math.sin(fCross / 65) * 3.5;
+    } else {
+      extra = wx * bp.tx + wy * bp.ty;
+    }
+    var hillZ = 0;
+    if (m < 0.98 && bp.hills.length) {
+      for (var i = 0; i < bp.hills.length; i++) {
+        var hl = bp.hills[i], dx = wx - hl.x, dy = wy - hl.y;
+        var hx = (dx * hl.ca + dy * hl.sa) / hl.sx, hy = (-dx * hl.sa + dy * hl.ca) / hl.sy;
+        var r2 = (hx * hx + hy * hy) * hl.invR2;
+        if (r2 < 6) hillZ += hl.amp * Math.exp(-r2);
+      }
+    }
+    var mountScale = vp.vType === 'plains' ? 0.45 : 0.9;
+    var mount = fbm(wx / 330 + 20, wy / 330 + 20, seed + 91) * 260 + 60;
+    var h = (gentle + hillZ + extra) * (0.3 + 0.7 * (1 - m)) + m * m * mount * mountScale;
+    var wd = waterDist(seed, wx, wy), uBed = Math.max(0, wd + streamParams(seed).halfW);
+    if (uBed < 34) h -= bp.bedDepth * (1 - m) * Math.exp(-Math.pow(uBed / 17, 2));
+    if (vp.vType === 'seaside') {
+      var sdShore = vp.shoreDist(wx, wy);
+      if (sdShore < 25) {
+        var seaBlend = sstep(25, -10, sdShore);
+        h = h * (1 - seaBlend) - 8 * seaBlend;
+      }
+    }
     return h;
   }
-  function isWater(seed, wx, wy) { return valleyMask(wx, wy) < 0.7 && streamD(seed, wx, wy) < 15; }
+  function isWater(seed, wx, wy) {
+    var vp = valleyParams(seed);
+    if (vp.vType === 'seaside' && vp.shoreDist(wx, wy) <= 0) return true;
+    return valleyMask(wx, wy, seed) < 0.72 && waterDist(seed, wx, wy) <= 0;
+  }
+  function terrainMeta(seed) {
+    return { vType: valleyParams(seed).vType, wType: streamParams(seed).wType, bType: basinParams(seed).bType };
+  }
 
 
   // ---------- 時間光影：太陽（或月亮）位置、光色、天色，隨一天个時間變化 ----------
@@ -94,7 +305,7 @@
 
   // 茶園梯田：丘陵坡地上一塊一塊个茶園，等高線方向一排一排
   function teaPatch(seed, cx, cy, m) { // 0~1：這一格係茶園个程度
-    var p = fbm(cx / 240 + 5, cy / 240 + 5, seed + 17);
+    var p = fbm(cx / 240 + 5, cy / 240 + 5, seed + 17) + basinParams(seed).teaBias;
     var a = Math.max(0, Math.min(1, (p - 0.5) / 0.1)); a = a * a * (3 - 2 * a);
     return a * sstep(0.18, 0.34, m) * (1 - sstep(0.8, 0.95, m));
   }
@@ -103,13 +314,13 @@
     return sstep(0, 0.18, f) * (1 - sstep(0.5, 0.68, f));
   }
 
-  // 地面裝飾：石頭、草叢、野花、小溪邊个水草。用固定个世界格線（間距 L）確定性擺放，旋轉縮放毋會閃爍。
+  // 地面裝飾：石頭、草叢、野花、小溪／陂塘邊个水草。用固定个世界格線（間距 L）確定性擺放，旋轉縮放毋會閃爍。
   // 回傳 null 或 { type:'rock'|'tuft'|'flower'|'reed', x, y, size, v（0~1 變化） }
   function decorAt(seed, i, j, L) {
     var r = hash2(i, j, seed + 500), x = (i + 0.5 + (hash2(i, j, seed + 501) - 0.5) * 0.9) * L, y = (j + 0.5 + (hash2(i, j, seed + 502) - 0.5) * 0.9) * L;
     if (isWater(seed, x, y)) return null;
-    var m = valleyMask(x, y), sd = streamD(seed, x, y), v = hash2(i, j, seed + 503);
-    if (m < 0.75 && sd > 13 && sd < 42 && r < 0.6) return { type: 'reed', x: x, y: y, size: 14 + v * 10, v: v };
+    var m = valleyMask(x, y, seed), wd = waterDist(seed, x, y), v = hash2(i, j, seed + 503);
+    if (m < 0.75 && wd > 0 && wd < 27 && r < 0.6) return { type: 'reed', x: x, y: y, size: 14 + v * 10, v: v };
     if (r < 0.05 + 0.2 * m) return { type: 'rock', x: x, y: y, size: 5 + v * 13 * (0.6 + m), v: v };
     if (m < 0.55 && r < 0.2) return { type: 'flower', x: x, y: y, size: 6 + v * 4, v: v };
     if (r < 0.5) return { type: 'tuft', x: x, y: y, size: 8 + v * 7, v: v };
@@ -296,15 +507,17 @@
     }
     var SKY_GOLD = { top: [140, 160, 205], bot: [255, 190, 135] };
     function nowHours() { var d = opts.now ? opts.now() : new Date(); return d.getHours() + d.getMinutes() / 60; }
-    // 遠山剪影：好幾層越遠越淡，填補地平線，讓大地看起來真个無邊
+    // 遠山剪影：好幾層越遠越淡，依該方位个地形開口動態壓低或留白（平原／海灣／單側山）
     function farRidges(cam, th, seed, fogMix, coarse) {
       var step = coarse ? 14 : 6, horizon = H / 2 - cam.fpx * Math.tan(cam3.pitch);
+      if (valleyParams(seed).vType === 'plains') return horizon;
       var layers = [{ D: 4200, amp: 1500, c: 0.5 }, { D: 6800, amp: 2200, c: 0.68 }, { D: 10500, amp: 3200, c: 0.82 }];
       layers.forEach(function (ly, li) {
         ctx.beginPath(); ctx.moveTo(-10, H + 10);
         for (var x = -10; x <= W + 10; x += step) {
-          var bearing = cam3.yaw + Math.atan((x - W / 2) / cam.fpx), n = fbm(bearing * 1.6 + li * 9.3, li * 3.1, seed + 41);
-          var e = Math.atan((120 + n * ly.amp) / ly.D), y = H / 2 - cam.fpx * Math.tan(cam3.pitch + e);
+          var bearing = cam3.yaw + Math.atan((x - W / 2) / cam.fpx), rf = ridgeFactor(seed, bearing);
+          var n = fbm(bearing * 1.6 + li * 9.3, li * 3.1, seed + 41);
+          var e = Math.atan(((120 + n * ly.amp) * rf) / ly.D), y = H / 2 - cam.fpx * Math.tan(cam3.pitch + e);
           ctx.lineTo(x, y);
         }
         ctx.lineTo(W + 10, H + 10); ctx.closePath();
@@ -400,7 +613,7 @@
         if (p && p.x > -120 && p.x < W + 120 && p.y > -60 && p.y < H + 260) drawables.push({ z: p.zc - cs * 1.4, t: 3, d: d, w: w, p: p });
       });
       drawables.sort(function (u, v) { return v.z - u.z; });
-      var sprites = {}, pending = false, teaCol = th.tea || mix(th.hill, [70, 120, 60], 0.4), soilCol = th.soil || [188, 160, 110];
+      var sprites = {}, pending = false, teaCol = th.tea || mix(th.hill, [70, 120, 60], 0.4), soilCol = th.soil || [188, 160, 110], rockH = basinParams(seed).rockH;
       var waterCol = mix(th.water, fogC, 0.18);
       drawables.forEach(function (dr) {
         if (dr.t === 0) {
@@ -408,7 +621,7 @@
           // 柔和明暗：四個頂點法向量平均
           var nx = (nxv[a2] + nxv[b2] + nxv[c2] + nxv[d2]) / 4, ny = (nyv[a2] + nyv[b2] + nyv[c2] + nyv[d2]) / 4, nl = Math.sqrt(nx * nx + ny * ny + 1);
           var ndl = (nx * L[0] + ny * L[1] + L[2]) / nl, lam = Math.max(0.45, Math.min(1.12, ss.light * 0.95 * (1 + 0.8 * (ndl - L[2])))), hm = (hs[a2] + hs[b2] + hs[c2] + hs[d2]) / 4;
-          var cx = gr.ox + (i2 + 0.5) * cs, cyy = gr.oy + (j2 + 0.5) * cs, m = valleyMask(cx, cyy), col;
+          var cx = gr.ox + (i2 + 0.5) * cs, cyy = gr.oy + (j2 + 0.5) * cs, m = valleyMask(cx, cyy, seed), col;
           if (isWater(seed, cx, cyy)) {
             col = mix(waterCol, [255, 255, 255], 0.05 * Math.sin(cx * 0.05 + cyy * 0.04) + 0.05);
           } else {
@@ -419,7 +632,7 @@
               var slope = Math.sqrt(nx * nx + ny * ny), band = slope > 0.03 ? terraceBand(hm) : 1;
               col = mix(col, mix(soilCol, teaCol, 0.35 + 0.65 * band), tp * 0.6);
             }
-            if (hm > 150) col = mix(col, th.rock, Math.min(1, (hm - 150) / 120));
+            if (hm > rockH) col = mix(col, th.rock, Math.min(1, (hm - rockH) / 120));
             col = mix(col, [col[0] + 6 * (hash2(i2, j2, seed) - 0.5) * 2, col[1] + 6 * (hash2(i2, j2, seed + 1) - 0.5) * 2, col[2]], 0.6); // 一點點手繪色塊个變化
           }
           col = [col[0] * lam * lightTint[0], col[1] * lam * lightTint[1], col[2] * lam * lightTint[2]];
@@ -592,7 +805,7 @@
       var hit = groundHit(cam, hf, clientX - r.left, clientY - r.top, Math.max(2500, cam3.dist * 5));
       if (!hit) return null;
       var pp = worldToPlot(hit.x, hit.y);
-      return { wx: hit.x, wy: hit.y, px: Math.round(pp.x), py: Math.round(pp.y), water: isWater(opts.seed(), hit.x, hit.y) || streamD(opts.seed(), hit.x, hit.y) < 24 };
+      return { wx: hit.x, wy: hit.y, px: Math.round(pp.x), py: Math.round(pp.y), water: isWater(opts.seed(), hit.x, hit.y) || waterDist(opts.seed(), hit.x, hit.y) < 9 };
     }
     // 點選：挑「樹冠中心離點擊最近」个樹（疊著个會全部回傳，由近到遠排）
     function pick(clientX, clientY) {
@@ -697,7 +910,7 @@
 
   return {
     VALLEY: VALLEY, TREE_H: TREE_H, FOV: FOV,
-    heightAt: heightAt, heightWithPads: heightWithPads, isWater: isWater, sunState: sunState, shadowParams: shadowParams, teaPatch: teaPatch, terraceBand: terraceBand, decorAt: decorAt, streamD: streamD, valleyMask: valleyMask,
+    heightAt: heightAt, heightWithPads: heightWithPads, isWater: isWater, waterDist: waterDist, ridgeFactor: ridgeFactor, terrainMeta: terrainMeta, sunState: sunState, shadowParams: shadowParams, teaPatch: teaPatch, terraceBand: terraceBand, decorAt: decorAt, streamD: streamD, valleyMask: valleyMask,
     plotToWorld: plotToWorld, worldToPlot: worldToPlot,
     camera: camera, project: project, dragYaw: dragYaw, DRAG_YAW_PER_PX: DRAG_YAW_PER_PX, groundHit: groundHit, create: create
   };
