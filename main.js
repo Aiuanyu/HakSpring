@@ -12093,9 +12093,9 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     td1.appendChild(loopOneBtn);
   }
 
-  // 「看上下文」：跨腔行个資料變數名由腔別＋級別組出（外來語無對應變數，自然無按鈕）
+  // 「看上下文」：跨腔行个資料變數名由腔別＋級別組出（外來語為「腔別＋外」，如「海外」，同樣適用）
   const comparisonDataVarName = isGip ? '教典' + dialectInfo.腔 : dialectInfo.腔 + dialectInfo.級;
-  const comparisonContextBtn = createContextJumpButton(line, comparisonDataVarName, fullSourceName);
+  const comparisonContextBtn = createContextJumpButton(line, comparisonDataVarName, dialectInfo.fullLvlName || fullSourceName);
   if (comparisonContextBtn) {
     td1.appendChild(document.createElement('br'));
     td1.appendChild(comparisonContextBtn);
