@@ -1060,21 +1060,45 @@ tr.paused-playback .cell-transition-btn.playing .cell-audio-icon,
 .cell-transition-btn.transition-paused .cell-audio-icon {
   animation-play-state: paused;
 }
-/* 詞格：按鈕（左上）摎詞目（ruby）並排，整組置中；詞義毋入 flex，免得詞義傷闊拉遠按鈕 */
+/* 詞格：容器縮到詞目（ruby）寬度並置中；按鈕絕對定位掛在詞目左外側，毋占寬度、毋影響置中。
+   max-width 左右各預留按鈕摎間隙，長詞目寧可早折行，也毋會讓按鈕跑出 td 去壓著隔壁格。 */
 td[data-label='詞彙'] > .cell-flex {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 0.5em;
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 2 * (34px + 0.5em));
+  margin: 0 auto;
 }
 td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
+  position: absolute;
+  top: 0;
+  right: 100%;
   float: none;
-  flex: none;
-  margin: 0;
+  margin: 0 0.5em 0 0;
 }
 td[data-label='詞彙'] > .cell-flex > .cell-text {
   min-width: 0;
   text-align: center;
+}
+/* 窄螢幕（卡片式，td 內容靠左、左邊有「詞彙」標籤）：掛在左外側會壓著標籤，改回正常流程，按鈕在詞目左邊並排 */
+@media (max-width: 768px) {
+  td[data-label='詞彙'] > .cell-flex {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5em;
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+  td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
+    position: relative; /* 漣漪偽元素以按鈕自己為定位基準，毋可用 static */
+    top: auto;
+    right: auto;
+    flex: none;
+    margin: 0;
+  }
+  td[data-label='詞彙'] > .cell-flex > .cell-text {
+    text-align: left;
+  }
 }
 /* flex 是區塊，後背原本分隔詞目摎詞義个 <br> 毋使再斷一行（<br> 留著，供其他模組切詞目用） */
 td[data-label='詞彙'] > .cell-flex + br {
