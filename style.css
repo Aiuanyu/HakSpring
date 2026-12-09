@@ -6901,6 +6901,33 @@ mark {
   transition: all 0.3s ease;
 }
 
+/* 上緣進度條：長度＝控制列毋含圓角个平直段（--bar-inset 由 main.js 照實際圓角半徑設定），
+   顏色同播放中个 icon 色（--audio-panel-btn-ongoing-fg）；::before 係底軌，::after 係進度（transform 縮放，compositor 處理） */
+#newAudioControlsPanel::before,
+#newAudioControlsPanel::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: var(--bar-inset, 29px);
+  right: var(--bar-inset, 29px);
+  height: 4px;
+  background: var(--audio-panel-btn-ongoing-fg);
+  pointer-events: none;
+}
+#newAudioControlsPanel::before {
+  opacity: 0.2;
+}
+#newAudioControlsPanel::after {
+  transform: scaleX(var(--audio-progress, 0));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #newAudioControlsPanel::after {
+    transition: none;
+  }
+}
+
 #newAudioControlsPanel .controls-container {
   display: flex;
   align-items: center;

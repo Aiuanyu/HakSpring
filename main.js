@@ -4548,6 +4548,26 @@ function setupRepeatControls() {
   }
 }
 
+/**
+ * 浮動控制列上緣个進度條（CSS 在 style.css `#newAudioControlsPanel::after`，用 transform 縮放，毋傷 GPU）。
+ * ratio：0～1。
+ */
+function setAudioProgress(ratio) {
+  const panel = document.getElementById('newAudioControlsPanel');
+  if (!panel) return;
+  const r = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 0;
+  panel.style.setProperty('--audio-progress', r.toFixed(4));
+}
+
+/** 進度條長度＝控制列「毋含圓角」个平直段：左右各縮進實際圓角半徑（min(50px, 高度/2)）。 */
+function updateAudioProgressInset() {
+  const panel = document.getElementById('newAudioControlsPanel');
+  if (!panel || panel.style.display === 'none') return;
+  const radius = Math.min(50, panel.offsetHeight / 2);
+  panel.style.setProperty('--bar-inset', `${radius}px`);
+}
+window.addEventListener('resize', updateAudioProgressInset);
+
 function updateNewAudioControlsVisibility() {
   // 蝸牛殼紋鈕淨在自動放送排程中顯示（暫停時繼續顯示，停止時才隱藏）；樣式見 style.css
   document.body.classList.toggle(
@@ -4563,6 +4583,7 @@ function updateNewAudioControlsVisibility() {
       }
       panel.style.display = 'flex';
       document.body.classList.add('audio-panel-visible');
+      updateAudioProgressInset();
       // 切換級別後，速度愛換成該級別个記憶值
       loadPlaybackSpeedForCurrentLevel();
       applyGlobalSpeedToAudioElements();
@@ -4572,6 +4593,7 @@ function updateNewAudioControlsVisibility() {
     } else {
       panel.style.display = 'none';
       document.body.classList.remove('audio-panel-visible');
+      setAudioProgress(0);
     }
   }
 }
@@ -8975,6 +8997,7 @@ function initializeAppUI() {
         const effectiveFadeSec = Math.min(fadeSec, effectiveTargetSec * 0.5);
         const elapsed = playedBefore + (activeAudio.currentTime || 0);
         const remaining = effectiveTargetSec - elapsed;
+        setAudioProgress(elapsed / effectiveTargetSec); // 過渡音：照換算後个時長走進度
         // debugBadge.update(speed, remaining);
         if (remaining <= 0) {
           finishSuccess();
@@ -9051,6 +9074,24 @@ function initializeAppUI() {
     'playing',
     (event) => {
       if (event.target instanceof HTMLAudioElement) audioFailureBreaker.succeed();
+    },
+    true,
+  );
+
+  // 控制列上緣進度條：任何音檔（詞、句、單獨點放）个播放進度。過渡音另在 playTransitionSegmentSequence 內推進。
+  document.addEventListener(
+    'timeupdate',
+    (event) => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !(audio.duration > 0)) return;
+      setAudioProgress(audio.currentTime / audio.duration);
+    },
+    true,
+  );
+  document.addEventListener(
+    'ended',
+    (event) => {
+      if (event.target instanceof HTMLAudioElement) setAudioProgress(0);
     },
     true,
   );
