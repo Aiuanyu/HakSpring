@@ -4549,6 +4549,11 @@ function setupRepeatControls() {
 }
 
 function updateNewAudioControlsVisibility() {
+  // 蝸牛殼紋鈕淨在自動放送排程中顯示（暫停時繼續顯示，停止時才隱藏）；樣式見 style.css
+  document.body.classList.toggle(
+    'autoplay-session',
+    Boolean(isPlaying || isPaused || isSingleWordLooping),
+  );
   const panel = document.getElementById('newAudioControlsPanel');
   if (panel) {
     if (isPlaying || isPaused || isSingleWordLooping) {
@@ -8269,7 +8274,7 @@ function initializeAppUI() {
         dummyAudio.style.display = 'none';
         td2.appendChild(dummyAudio);
         // 無詞音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
-        attachCellTransitionButton(td2);
+        attachCellTransitionButton(td2, item, line, 'word');
       } else {
         const audio1 = document.createElement('audio');
         audio1.className = 'media';
@@ -8369,7 +8374,7 @@ function initializeAppUI() {
           dummyAudio.style.display = 'none';
           td3.appendChild(dummyAudio);
           // 無句音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
-          attachCellTransitionButton(td3);
+          attachCellTransitionButton(td3, item, line, 'sentence');
         } else {
           const audio2 = document.createElement('audio');
           audio2.className = 'media';
@@ -8761,7 +8766,7 @@ function initializeAppUI() {
 
   // --- 主表詞／句格个音檔按鈕（喇叭）摎過渡音檔按鈕（蝸牛殼紋）---
   // 每格詞句開頭一粒按鈕（詞格置中、句格靠左）：有音檔个用喇叭（放摎停同一粒），播放中長線短線雙相動畫；
-  // 無音檔（自動放送會用過渡音檔填充）个用蝸牛殼紋標記（毋可點，淨隨自動放送亮起），播放中填實心＋向外漣漪（兩種共用）。樣式在 style.css `.cell-audio-btn`。
+  // 無音檔（自動放送會用過渡音檔填充）个用蝸牛殼紋鈕（可點放過渡音檔，自動放送乜會亮起），播放中填實心＋向外漣漪（兩種共用）。樣式在 style.css `.cell-audio-btn`。
   const CELL_SPEAKER_SVG = `
     <svg class="cell-audio-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
       <path d="M3 9.5v5h3.8L12 18.8V5.2L6.8 9.5H3z" fill="currentColor"/>
@@ -8774,10 +8779,21 @@ function initializeAppUI() {
             fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
 
-  /** 停掉主表所有播放：自動放送、單詞循環，摎各格个音檔。 */
+  let manualTransitionAbort = null; // 手動點蝸牛鈕放个過渡音檔
+
+  /** 停掉手動點出來个過渡音檔。 */
+  function stopManualTransition() {
+    if (manualTransitionAbort) {
+      manualTransitionAbort.abort();
+      manualTransitionAbort = null;
+    }
+  }
+
+  /** 停掉主表所有播放：自動放送、單詞循環、手動點个過渡音檔，摎各格个音檔。 */
   function stopAllCellPlayback() {
     if (isSingleWordLooping) stopSingleWordLoop();
     if (isPlaying) stopPlayback();
+    stopManualTransition();
     document.querySelectorAll('#category-table audio.media').forEach((a) => {
       if (!a.paused) {
         a.pause();
@@ -8826,14 +8842,38 @@ function initializeAppUI() {
     return btn;
   }
 
-  /** 無音檔个格：蝸牛殼紋標記。毋接受點擊，淨由自動放送／單詞循環用過渡音檔填空時夾帶亮起（見 showTransitionPlayingShellIcon）。 */
-  function attachCellTransitionButton(td) {
-    const mark = document.createElement('span');
-    mark.className = 'cell-audio-btn cell-transition-btn';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.innerHTML = CELL_SNAIL_SVG;
-    td.insertBefore(mark, td.firstChild);
-    return mark;
+  /** 無音檔个格：蝸牛殼紋鈕。點一下放一段過渡音檔、再點停；自動放送／單詞循環用過渡音檔時乜會亮起（見 showTransitionPlayingShellIcon）。 */
+  function attachCellTransitionButton(td, row, itemData, kind) {
+    const btn = makeCellAudioButton(
+      'cell-transition-btn',
+      CELL_SNAIL_SVG,
+      kind === 'sentence' ? '放例句過渡音檔' : '放詞彙過渡音檔',
+    );
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const wasPlaying = btn.classList.contains('playing');
+      stopAllCellPlayback();
+      if (wasPlaying) return;
+      const ctrl = new AbortController();
+      manualTransitionAbort = ctrl;
+      const targetDurationSec = computeTransitionTargetSeconds(kind, itemData, row);
+      const done = () => {
+        if (manualTransitionAbort === ctrl) manualTransitionAbort = null;
+      };
+      playTransitionSegmentSequence({
+        targetDurationSec,
+        signal: ctrl.signal,
+        debugTargetEl: td,
+        onComplete: done,
+        onError: (err) => {
+          console.warn('播放過渡音訊失敗:', err);
+          done();
+        },
+      });
+    });
+    td.insertBefore(btn, td.firstChild);
+    return btn;
   }
 
   /**
@@ -8860,9 +8900,11 @@ function initializeAppUI() {
     const btn = targetEl && targetEl.querySelector('.cell-transition-btn');
     if (!btn) return () => {};
     btn.classList.add('playing');
+    btn.setAttribute('aria-pressed', 'true');
     targetEl.classList.add('cell-playing-transition');
     return () => {
       btn.classList.remove('playing');
+      btn.setAttribute('aria-pressed', 'false');
       targetEl.classList.remove('cell-playing-transition');
     };
   }
@@ -9606,6 +9648,7 @@ function initializeAppUI() {
     // --- End of BUG FIX ---
 
     stopSingleWordLoop();
+    stopManualTransition(); // 手動點出來个過渡音檔摎循環毋好同時放
 
     // --- Auto Bookmark Mode: Save bookmark when starting single word loop ---
     const autoBookmarkEnabled =
