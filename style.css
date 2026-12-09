@@ -1065,7 +1065,7 @@ tr.paused-playback .cell-transition-btn.playing .cell-audio-icon,
 td[data-label='詞彙'] > .cell-flex {
   position: relative;
   width: fit-content;
-  max-width: calc(100% - 2 * (34px + 0.5em));
+  max-width: calc(100% - 2 * (34px + 1em));
   margin: 0 auto;
 }
 td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
@@ -1073,7 +1073,7 @@ td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
   top: 0;
   right: 100%;
   float: none;
-  margin: 0 0.5em 0 0;
+  margin: 0 1em 0 0;
 }
 td[data-label='詞彙'] > .cell-flex > .cell-text {
   min-width: 0;

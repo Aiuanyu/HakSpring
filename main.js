@@ -731,6 +731,24 @@ function adjustRubyFontSize(targetElement) {
     availableWidth = tdElement.clientWidth - buffer;
   }
 
+  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：寬螢幕掛在詞目左外側，CSS 左右各預留「鈕寬＋間隙」，
+  // 窄螢幕則在詞目左邊並排佔一份。實際可用寬度愛扣掉這兜，毋才會判斷著 ruby 超出（Firefox 尤其會溢出 td）。
+  const cellFlexBox = rubyElement.closest('.cell-flex');
+  if (cellFlexBox) {
+    const mark = cellFlexBox.querySelector(':scope > .cell-audio-btn');
+    if (mark) {
+      const markStyle = window.getComputedStyle(mark);
+      const hanging = markStyle.position === 'absolute';
+      if (hanging || markStyle.display !== 'none') {
+        const markWidth = parseFloat(markStyle.width) || 0;
+        const markGap = hanging
+          ? parseFloat(markStyle.marginRight) || 0
+          : parseFloat(window.getComputedStyle(cellFlexBox).columnGap) || 0;
+        availableWidth -= (markWidth + markGap) * (hanging ? 2 : 1);
+      }
+    }
+  }
+
   // 地區變體（.variant）：ruby 左爿有 badge 標籤摎 gap，愛先扣掉
   const variantBlock = rubyElement.closest('.variant');
   if (variantBlock) {
@@ -8827,25 +8845,14 @@ function initializeAppUI() {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      // 自動放送／單詞循環正在等个音檔：點喇叭＝暫停／繼續該放送（毋會留下等無 ended 个死局）
-      const ownedByPlayback =
-        (isPlaying && audio === currentAudio) ||
-        (isSingleWordLooping &&
-          singleLoopingAudio &&
-          (audio === singleLoopingAudio.word || audio === singleLoopingAudio.sentence));
-      if (ownedByPlayback) {
-        const pauseResumeButton = document.getElementById('pauseResumeBtn');
-        if (pauseResumeButton) pauseResumeButton.click();
-        return;
-      }
-      // 其他任何喇叭：像原生 <audio> 一樣單獨放（抑係停）該音檔，毋會動著自動放送
-      //（放送暫停時，使用者特地好奇去聽別隻音檔）
+      // 完全等同原生 <audio> 个播放／暫停：直接 audio.play()／pause()，
+      // 毋動著自動放送狀態（isPlaying／isPaused）、毋動著 mediaSession、毋重設播放位置。
+      // 手機瀏覽器上，放送暫停後再按音檔个繼續，做得摎別个 App（如 Spotify）同時放，
+      // 這就靠『音檔自家直接 play()』，毋可經過放送个暫停／繼續鈕（會設 mediaSession 做 playing，搶走音訊焦點）。
       if (!audio.paused) {
         audio.pause();
-        audio.currentTime = 0;
         return;
       }
-      audio.currentTime = 0;
       applyPlaybackSpeedAndPitch(audio);
       audio.play().catch((err) => {
         console.error('播放音檔失敗', err);
