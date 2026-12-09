@@ -5908,35 +5908,9 @@ function initializeAppUI() {
         }
       }
 
-      if ((line.sourceType === 'cert' || line.sourceType === 'loanwords' || isGip) && line.編號 && line.分類) {
-        const dataObject = window[line.sourceName];
-        const primaryCat = line.分類.split('｜')[0].trim();
-        const categoryName = primaryCat.replace(/^\d+/, '');
-        const rowId = line.編號.includes('-') ? line.編號.split('-')[1] : line.編號;
-        if (dataObject && categoryName && rowId) {
-          const contextBtn = document.createElement('button');
-          contextBtn.type = 'button';
-          contextBtn.className = 'cert-context-btn';
-          contextBtn.textContent = '看上下文';
-          contextBtn.title = `跳轉至 ${fullSourceName}「${categoryName}」第 ${line.編號} 筆`;
-          contextBtn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (typeof currentFamiliarityFilter !== 'undefined' && currentFamiliarityFilter !== 'all') {
-              currentFamiliarityFilter = 'all';
-              const filterSelect = document.getElementById('famFilterSelect');
-              if (filterSelect) filterSelect.value = 'all';
-            }
-            document.querySelectorAll('span[data-varname]').forEach((span) => {
-              span.classList.remove('active-dialect-level');
-            });
-            const activeDialectSpan = document.querySelector(
-              `.dialect > span[data-varname="${line.sourceName}"]`,
-            );
-            if (activeDialectSpan) {
-              activeDialectSpan.classList.add('active-dialect-level');
-            }
-            generate(dataObject, categoryName, null, rowId);
-          });
+      if (line.sourceType === 'cert' || line.sourceType === 'loanwords' || isGip) {
+        const contextBtn = createContextJumpButton(line, line.sourceName, fullSourceName);
+        if (contextBtn) {
           if (!hasGipCatTags) {
             td1.appendChild(document.createElement('br'));
           }
@@ -12006,6 +11980,48 @@ function toggleAccordion(event, line, dialectInfo) {
   }
 }
 
+/**
+ * 「看上下文」按鈕：跳轉去該詞所在个分類，並定位到該筆。
+ * 搜尋結果列同跨腔對照（accordion）列共用。
+ * @param {Object} line 詞條（需有 編號、分類）
+ * @param {string} dataVarName window 上个資料變數名（如「四初」「教典海」）
+ * @param {string} fullSourceName 顯示用全名（tooltip）
+ * @returns {HTMLButtonElement|null} 資料毋齊就回傳 null
+ */
+function createContextJumpButton(line, dataVarName, fullSourceName) {
+  if (!line || !line.編號 || !line.分類) return null;
+  const dataObject = dataVarName ? window[dataVarName] : null;
+  const primaryCat = line.分類.split('｜')[0].trim();
+  const categoryName = primaryCat.replace(/^\d+/, '');
+  const rowId = String(line.編號).includes('-') ? String(line.編號).split('-')[1] : String(line.編號);
+  if (!dataObject || !categoryName || !rowId) return null;
+
+  const contextBtn = document.createElement('button');
+  contextBtn.type = 'button';
+  contextBtn.className = 'cert-context-btn';
+  contextBtn.textContent = '看上下文';
+  contextBtn.title = `跳轉至 ${fullSourceName}「${categoryName}」第 ${line.編號} 筆`;
+  contextBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (typeof currentFamiliarityFilter !== 'undefined' && currentFamiliarityFilter !== 'all') {
+      currentFamiliarityFilter = 'all';
+      const filterSelect = document.getElementById('famFilterSelect');
+      if (filterSelect) filterSelect.value = 'all';
+    }
+    document.querySelectorAll('span[data-varname]').forEach((span) => {
+      span.classList.remove('active-dialect-level');
+    });
+    const activeDialectSpan = document.querySelector(
+      `.dialect > span[data-varname="${dataVarName}"]`,
+    );
+    if (activeDialectSpan) {
+      activeDialectSpan.classList.add('active-dialect-level');
+    }
+    generate(dataObject, categoryName, null, rowId);
+  });
+  return contextBtn;
+}
+
 function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   const item = document.createElement('tr');
   item.className = dialectInfo.腔名; // Add dialect class for styling
@@ -12075,6 +12091,14 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
       }
     });
     td1.appendChild(loopOneBtn);
+  }
+
+  // 「看上下文」：跨腔行个資料變數名由腔別＋級別組出（外來語無對應變數，自然無按鈕）
+  const comparisonDataVarName = isGip ? '教典' + dialectInfo.腔 : dialectInfo.腔 + dialectInfo.級;
+  const comparisonContextBtn = createContextJumpButton(line, comparisonDataVarName, fullSourceName);
+  if (comparisonContextBtn) {
+    td1.appendChild(document.createElement('br'));
+    td1.appendChild(comparisonContextBtn);
   }
 
   item.appendChild(td1);
