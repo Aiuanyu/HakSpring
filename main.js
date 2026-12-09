@@ -8779,18 +8779,6 @@ function initializeAppUI() {
             fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
 
-  /** 停掉主表所有播放：自動放送、單詞循環，摎各格个音檔。 */
-  function stopAllCellPlayback() {
-    if (isSingleWordLooping) stopSingleWordLoop();
-    if (isPlaying) stopPlayback();
-    document.querySelectorAll('#category-table audio.media').forEach((a) => {
-      if (!a.paused) {
-        a.pause();
-        a.currentTime = 0;
-      }
-    });
-  }
-
   function makeCellAudioButton(extraClass, svg, label) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -8817,9 +8805,24 @@ function initializeAppUI() {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const wasPlaying = !audio.paused;
-      stopAllCellPlayback();
-      if (wasPlaying) return;
+      // 自動放送／單詞循環正在等个音檔：點喇叭＝暫停／繼續該放送（毋會留下等無 ended 个死局）
+      const ownedByPlayback =
+        (isPlaying && audio === currentAudio) ||
+        (isSingleWordLooping &&
+          singleLoopingAudio &&
+          (audio === singleLoopingAudio.word || audio === singleLoopingAudio.sentence));
+      if (ownedByPlayback) {
+        const pauseResumeButton = document.getElementById('pauseResumeBtn');
+        if (pauseResumeButton) pauseResumeButton.click();
+        return;
+      }
+      // 其他任何喇叭：像原生 <audio> 一樣單獨放（抑係停）該音檔，毋會動著自動放送
+      //（放送暫停時，使用者特地好奇去聽別隻音檔）
+      if (!audio.paused) {
+        audio.pause();
+        audio.currentTime = 0;
+        return;
+      }
       audio.currentTime = 0;
       applyPlaybackSpeedAndPitch(audio);
       audio.play().catch((err) => {
@@ -8833,16 +8836,30 @@ function initializeAppUI() {
 
   /**
    * 無音檔个格：蝸牛殼紋鈕。平常隱藏，淨在自動放送排程中顯示（見 style.css `body.autoplay-session`）；
-   * 點一下＝暫停／繼續整個放送（等於浮動面板个暫停鈕），毋會停止放送。
-   * 自動放送用過渡音檔填空時乜會亮起（見 showTransitionPlayingShellIcon）。
+   * 放著過渡音檔个該格，點一下＝暫停／繼續「這段過渡音」（放送本身毋會停止）。
+   * 整個放送暫停中（isPaused），抑係該格無在放過渡音，點著無動作。
    */
   function attachCellTransitionButton(td) {
-    const btn = makeCellAudioButton('cell-transition-btn', CELL_SNAIL_SVG, '暫停／繼續自動放送');
+    const btn = makeCellAudioButton('cell-transition-btn', CELL_SNAIL_SVG, '暫停／繼續這段過渡音');
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const pauseResumeButton = document.getElementById('pauseResumeBtn');
-      if (pauseResumeButton) pauseResumeButton.click();
+      if (isPaused || !btn.classList.contains('playing')) return;
+      const clip = isPlaying
+        ? currentAudio
+        : isSingleWordLooping && singleLoopingAudio
+          ? singleLoopingAudio.transition
+          : null;
+      if (!clip || clip.dataset.keepNormalSpeed !== 'true') return;
+      if (clip.paused) {
+        clip.play().catch((err) => console.error('繼續過渡音失敗', err));
+        btn.classList.remove('transition-paused');
+      } else {
+        clip.pause();
+        btn.classList.add('transition-paused');
+        // 若之後由整個放送个繼續鈕接手放，亦愛還原外觀
+        clip.addEventListener('play', () => btn.classList.remove('transition-paused'), { once: true });
+      }
     });
     td.insertBefore(btn, td.firstChild);
     return btn;
@@ -8875,7 +8892,7 @@ function initializeAppUI() {
     btn.setAttribute('aria-pressed', 'true');
     targetEl.classList.add('cell-playing-transition');
     return () => {
-      btn.classList.remove('playing');
+      btn.classList.remove('playing', 'transition-paused');
       btn.setAttribute('aria-pressed', 'false');
       targetEl.classList.remove('cell-playing-transition');
     };

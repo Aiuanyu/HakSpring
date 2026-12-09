@@ -1048,6 +1048,18 @@ body.autoplay-session .cell-audio-btn.cell-transition-btn {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+/* 暫停中（整個放送暫停 tr.paused-playback，抑係蝸牛鈕暫停該段過渡音）：漣漪停掉、旋轉凍結 */
+tr.paused-playback .cell-audio-btn.playing::before,
+tr.paused-playback .cell-audio-btn.playing::after,
+.cell-audio-btn.transition-paused::before,
+.cell-audio-btn.transition-paused::after {
+  animation: none;
+  opacity: 0;
+}
+tr.paused-playback .cell-transition-btn.playing .cell-audio-icon,
+.cell-transition-btn.transition-paused .cell-audio-icon {
+  animation-play-state: paused;
+}
 /* 詞格：按鈕（左上）摎詞目（ruby）並排，整組置中；詞義毋入 flex，免得詞義傷闊拉遠按鈕 */
 td[data-label='詞彙'] > .cell-flex {
   display: flex;
