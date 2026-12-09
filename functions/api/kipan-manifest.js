@@ -4,12 +4,12 @@
 
 const MANIFESTS = {
   macos: {
-    version: '0.0.6',
+    version: '0.7.0',
     downloadPageURL: 'https://hakspring.pages.dev/kipan/',
     // macOS 封測版目前為免簽章 .zip，省略 packageURL 讓使用者點通知後前往官網下載頁面
   },
   windows: {
-    version: '0.0.6',
+    version: '0.7.0',
     downloadPageURL: 'https://hakspring.pages.dev/kipan/',
   },
 };
@@ -46,8 +46,9 @@ export async function onRequestGet(context) {
   const clientVersion = sanitizeToken(url.searchParams.get('v') || '', 32);
   const dialect = sanitizeToken(url.searchParams.get('dialect') || '', 24);
 
-  // 非阻塞寫入匿名檢查更新計數（不存 IP、不存識別碼）
-  if (env && env.DB) {
+  // 非阻塞寫入匿名檢查更新計數（不存 IP、不存識別碼；排除本機開發版 dev- 偽查詢）
+  const isDevBuild = /dev-/i.test(clientVersion);
+  if (env && env.DB && !isDevBuild) {
     const writePromise = (async () => {
       try {
         await ensureTelemetryTable(env.DB);

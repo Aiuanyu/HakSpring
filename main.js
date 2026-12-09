@@ -6748,11 +6748,14 @@ function initializeAppUI() {
   // --- 新增：更新網頁標題函式 ---
   const BASE_TITLE = '客源翠 HakSpring';
   function updatePageTitle(titleParts = []) {
-    if (titleParts.length === 0) {
-      document.title = BASE_TITLE;
+    const rawTitle =
+      titleParts.length === 0
+        ? BASE_TITLE
+        : [...titleParts, BASE_TITLE].join(' - ');
+    if (typeof window.applyEnvTitle === 'function') {
+      window.applyEnvTitle(rawTitle);
     } else {
-      // 將各部分用分隔符號串接，並在最後加上專案名稱
-      document.title = [...titleParts, '客源翠 HakSpring'].join(' - ');
+      document.title = rawTitle;
     }
   }
 
@@ -10695,7 +10698,12 @@ function initializeAppUI() {
       if (dailyWordModal) {
         dailyWordModal.style.display = 'flex';
         originalDocTitle = document.title;
-        document.title = '日日一詞 - 客源翠 HakSpring';
+        const dailyTitle = '日日一詞 - 客源翠 HakSpring';
+        if (typeof window.applyEnvTitle === 'function') {
+          window.applyEnvTitle(dailyTitle);
+        } else {
+          document.title = dailyTitle;
+        }
         if (location.hash !== '#daily') {
           history.pushState(null, '', location.pathname + location.search + '#daily');
         }
@@ -10721,7 +10729,11 @@ function initializeAppUI() {
     const closeDailyModal = () => {
       if (dailyWordModal) {
         dailyWordModal.style.display = 'none';
-        document.title = originalDocTitle;
+        if (typeof window.applyEnvTitle === 'function') {
+          window.applyEnvTitle(originalDocTitle);
+        } else {
+          document.title = originalDocTitle;
+        }
         if (location.hash === '#daily') {
           history.pushState(null, '', location.pathname + location.search);
         }

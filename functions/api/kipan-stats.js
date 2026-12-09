@@ -295,23 +295,25 @@ export async function onRequestGet(context) {
     await ensureTables(env.DB);
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
+    const excludeDevUpdateChecks = "NOT (event_type = 'update_check' AND LOWER(version) LIKE '%dev-%')";
+
     const [byType, dlByPlatform, updByVer, dialects, daily, feedback] = await Promise.all([
       env.DB.prepare(
-        `SELECT event_type, COUNT(*) AS cnt FROM kipan_events GROUP BY event_type`
+        `SELECT event_type, COUNT(*) AS cnt FROM kipan_events WHERE ${excludeDevUpdateChecks} GROUP BY event_type`
       ).all(),
       env.DB.prepare(
         `SELECT platform, COUNT(*) AS cnt FROM kipan_events WHERE event_type = 'download_click' GROUP BY platform`
       ).all(),
       env.DB.prepare(
-        `SELECT platform, version, COUNT(*) AS cnt FROM kipan_events WHERE event_type = 'update_check' GROUP BY platform, version ORDER BY cnt DESC LIMIT 20`
+        `SELECT platform, version, COUNT(*) AS cnt FROM kipan_events WHERE event_type = 'update_check' AND LOWER(version) NOT LIKE '%dev-%' GROUP BY platform, version ORDER BY cnt DESC LIMIT 20`
       ).all(),
       env.DB.prepare(
-        `SELECT dialect, event_type, COUNT(*) AS cnt FROM kipan_events WHERE dialect != '' GROUP BY dialect, event_type`
+        `SELECT dialect, event_type, COUNT(*) AS cnt FROM kipan_events WHERE dialect != '' AND ${excludeDevUpdateChecks} GROUP BY dialect, event_type`
       ).all(),
       env.DB.prepare(
         `SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', '+8 hours') AS day, event_type, COUNT(*) AS cnt
          FROM kipan_events
-         WHERE created_at >= ?
+         WHERE created_at >= ? AND ${excludeDevUpdateChecks}
          GROUP BY day, event_type
          ORDER BY day ASC`
       )

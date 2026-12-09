@@ -53,7 +53,7 @@ function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '';
   if (!origin) return {};
   const isAllowed =
-    /^https?:\/\/localhost(:[0-9]+)?$/.test(origin) ||
+    /^https?:\/\/([a-z0-9-]+\.)*localhost(:[0-9]+)?$/.test(origin) ||
     /^https?:\/\/127\.0\.0\.1(:[0-9]+)?$/.test(origin) ||
     origin === 'https://aiuanyu.github.io' ||
     /^https:\/\/([a-z0-9-]+\.)?hakspring\.pages\.dev$/.test(origin);
