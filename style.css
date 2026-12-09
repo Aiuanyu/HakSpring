@@ -5923,10 +5923,11 @@ mark {
   margin-bottom: 6px;
 }
 
-/* 窄螢幕：#results-summary 已上移到 top: 55px（單行約 38px 高），過濾 dropdown 跟著上移，減少兩者中間个空隙 */
+/* 窄螢幕：#results-summary 已上移到 top: 55px（單行高度隨字體大細變），過濾 dropdown 緊貼摘要列下沿 */
 @media screen and (max-width: 768px) {
   .fam-filter-floating-panel {
-    top: 96px;
+    /* --fam-panel-top 由 main.js 量 #results-summary 實際高度寫入；96px 係尚未量著時个預設 */
+    top: var(--fam-panel-top, 96px);
   }
 }
 
