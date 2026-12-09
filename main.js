@@ -7203,6 +7203,8 @@ function initializeAppUI() {
   }
 
   // --- generate() 函式從這裡開始 ---
+  // 頂層个 createContextJumpButton() 要用，函式宣告會提升，在這位掛出去就好
+  window.generate = generate;
   function generate(content, initialCategory = null, targetRowId = null, focusRowId = null) {
     console.log('Generate called for:', content.name);
     lastCenteredRow = null; // Reset centered row on new data generation to prevent stale scrolling
@@ -12017,7 +12019,7 @@ function createContextJumpButton(line, dataVarName, fullSourceName) {
     if (activeDialectSpan) {
       activeDialectSpan.classList.add('active-dialect-level');
     }
-    generate(dataObject, categoryName, null, rowId);
+    window.generate(dataObject, categoryName, null, rowId);
   });
   return contextBtn;
 }
