@@ -8268,6 +8268,8 @@ function initializeAppUI() {
         dummyAudio.dataset.skip = 'true';
         dummyAudio.style.display = 'none';
         td2.appendChild(dummyAudio);
+        // 無詞音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
+        attachCellTransitionButton(td2, item, line, 'word');
       } else {
         const audio1 = document.createElement('audio');
         audio1.className = 'media';
@@ -8317,8 +8319,9 @@ function initializeAppUI() {
         audioPlayHandlers.set(audio1, wordPlayHandler);
         // --- End of Auto Bookmark Mode ---
 
+        audio1.controls = false; // 原生播放列改用格頭个喇叭鈕
         td2.appendChild(audio1);
-        td2.appendChild(document.createElement('br'));
+        attachCellSpeakerButton(td2, audio1, '放詞彙音檔');
       }
       const meaningSpan = document.createElement('span');
       meaningSpan.innerHTML = line.華語詞義
@@ -8364,12 +8367,14 @@ function initializeAppUI() {
           dummyAudio.dataset.skip = 'true';
           dummyAudio.style.display = 'none';
           td3.appendChild(dummyAudio);
+          // 無句音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
+          attachCellTransitionButton(td3, item, line, 'sentence');
         } else {
-          td3.appendChild(document.createElement('br'));
           const audio2 = document.createElement('audio');
           audio2.className = 'media';
           audio2.controls = true;
           audio2.preload = 'none';
+          audio2.controls = false; // 原生播放列改用格頭个喇叭鈕
           audio2.src = applyAudioProxy(`https://elearning.hakka.gov.tw/hakka/files/cert/vocabulary/${mediaYr}/${句目錄}-${no[0]}-${mediaNo}s.mp3`);
 
           // --- Auto Bookmark Mode: Add play event listener with proper cleanup ---
@@ -8410,6 +8415,7 @@ function initializeAppUI() {
           // --- End of Auto Bookmark Mode ---
 
           td3.appendChild(audio2);
+          attachCellSpeakerButton(td3, audio2, '放例句音檔');
         }
       } else {
         td3.classList.add('empty-sentence-cell');
@@ -8752,53 +8758,126 @@ function initializeAppUI() {
   //   };
   // }
 
-  function ensureTransitionShellStyle() {
-    if (document.getElementById('transition-shell-anim-style')) return;
-    const style = document.createElement('style');
-    style.id = 'transition-shell-anim-style';
-    style.textContent = `
-      @keyframes hakspring-shell-spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-      }
-      .transition-playing-shell-icon {
-        position: absolute;
-        top: 6px;
-        right: 8px;
-        z-index: 50;
-        width: 28px;
-        height: 28px;
-        pointer-events: none;
-        opacity: 0.88;
-        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
-        animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
-      }
-    `;
-    document.head.appendChild(style);
+  // --- 主表詞／句格个音檔按鈕（喇叭）摎過渡音檔按鈕（蝸牛殼紋）---
+  // 每格詞句開頭浮左上一粒按鈕：有音檔个用喇叭（放摎停同一粒），播放中長線短線雙相動畫；
+  // 無音檔（自動放送會用過渡音檔填充）个用蝸牛殼紋，播放中 7 相旋轉。樣式在 style.css `.cell-audio-btn`。
+  const CELL_SPEAKER_SVG = `
+    <svg class="cell-audio-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M3 9.5v5h3.8L12 18.8V5.2L6.8 9.5H3z" fill="currentColor"/>
+      <path class="spk-wave spk-wave-short" d="M15.2 9.3a3.7 3.7 0 0 1 0 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path class="spk-wave spk-wave-long" d="M17.9 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  const CELL_SNAIL_SVG = `
+    <svg class="cell-audio-icon" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M33.2,32.0 L33.4,32.3 L33.5,32.6 L33.6,33.0 L33.6,33.4 L33.5,33.8 L33.2,34.3 L32.9,34.7 L32.4,35.0 L31.8,35.2 L31.2,35.4 L30.5,35.4 L29.8,35.3 L29.1,35.0 L28.4,34.6 L27.8,34.0 L27.3,33.3 L27.0,32.4 L26.7,31.5 L26.7,30.5 L26.8,29.5 L27.2,28.4 L27.8,27.5 L28.5,26.6 L29.4,25.9 L30.5,25.3 L31.8,24.9 L33.1,24.7 L34.4,24.8 L35.8,25.2 L37.1,25.8 L38.3,26.7 L39.3,27.7 L40.2,29.1 L40.8,30.5 L41.2,32.1 L41.2,33.8 L40.9,35.5 L40.4,37.2 L39.5,38.7 L38.3,40.1 L36.8,41.3 L35.1,42.3 L33.3,42.9 L31.3,43.2 L29.3,43.1 L27.2,42.6 L25.3,41.8 L23.5,40.6 L21.9,39.1 L20.6,37.2 L19.6,35.1 L19.0,32.9 L18.8,30.5 L19.1,28.1 L19.8,25.8 L20.9,23.6 L22.5,21.5 L24.4,19.8 L26.6,18.4 L29.1,17.5 L31.7,16.9 L34.4,16.9 L37.2,17.4 L39.8,18.3 L42.3,19.8 L44.5,21.7 L46.3,24.0 L47.7,26.6 L48.7,29.5 L49.1,32.5 L49.0,35.6 L48.3,38.7 L47.0,41.6 L45.2,44.3 L42.9,46.6 L40.2,48.5 L37.2,50.0 L33.9,50.8 L30.5,51.1 L27.1,50.7 L23.7,49.8 L20.5,48.2 L17.7,46.0 L15.2,43.4 L13.2,40.3 L11.8,36.8 L11.1,33.1 L11.0,29.3 L11.6,25.6 L12.8,21.9 L14.8,18.5 L17.3,15.5 L20.4,12.9 L23.9,10.9 L27.8,9.6 L31.9,9.0 L36.0,9.1 L40.1,10.0 L44.1,11.6 L47.7,13.9 L50.8,16.9 L53.4,20.4 L55.4,24.3 L56.6,28.6 L57.0,33.1 L56.7,37.6 L55.5,42.0 L53.5,46.2 L50.8,49.9 L47.4,53.2 Q43.5,56.0 39.0,55.5 Q37.5,52.5 39.2,49.0"
+            fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+  let manualTransitionAbort = null; // 手動點蝸牛鈕放个過渡音檔
+
+  /** 停掉手動點出來个過渡音檔。 */
+  function stopManualTransition() {
+    if (manualTransitionAbort) {
+      manualTransitionAbort.abort();
+      manualTransitionAbort = null;
+    }
   }
 
-  function showTransitionPlayingShellIcon(targetEl) {
-    if (!targetEl) return () => {};
-    ensureTransitionShellStyle();
-    const prevPos = targetEl.style.position;
-    if (!prevPos && getComputedStyle(targetEl).position === 'static') {
-      targetEl.style.position = 'relative';
-    }
-    const wrapper = document.createElement('div');
-    wrapper.className = 'transition-playing-shell-icon';
-    wrapper.setAttribute('aria-hidden', 'true');
-    wrapper.innerHTML = `
-      <svg viewBox="0 0 64 64" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.2,32.0 L33.4,32.3 L33.5,32.6 L33.6,33.0 L33.6,33.4 L33.5,33.8 L33.2,34.3 L32.9,34.7 L32.4,35.0 L31.8,35.2 L31.2,35.4 L30.5,35.4 L29.8,35.3 L29.1,35.0 L28.4,34.6 L27.8,34.0 L27.3,33.3 L27.0,32.4 L26.7,31.5 L26.7,30.5 L26.8,29.5 L27.2,28.4 L27.8,27.5 L28.5,26.6 L29.4,25.9 L30.5,25.3 L31.8,24.9 L33.1,24.7 L34.4,24.8 L35.8,25.2 L37.1,25.8 L38.3,26.7 L39.3,27.7 L40.2,29.1 L40.8,30.5 L41.2,32.1 L41.2,33.8 L40.9,35.5 L40.4,37.2 L39.5,38.7 L38.3,40.1 L36.8,41.3 L35.1,42.3 L33.3,42.9 L31.3,43.2 L29.3,43.1 L27.2,42.6 L25.3,41.8 L23.5,40.6 L21.9,39.1 L20.6,37.2 L19.6,35.1 L19.0,32.9 L18.8,30.5 L19.1,28.1 L19.8,25.8 L20.9,23.6 L22.5,21.5 L24.4,19.8 L26.6,18.4 L29.1,17.5 L31.7,16.9 L34.4,16.9 L37.2,17.4 L39.8,18.3 L42.3,19.8 L44.5,21.7 L46.3,24.0 L47.7,26.6 L48.7,29.5 L49.1,32.5 L49.0,35.6 L48.3,38.7 L47.0,41.6 L45.2,44.3 L42.9,46.6 L40.2,48.5 L37.2,50.0 L33.9,50.8 L30.5,51.1 L27.1,50.7 L23.7,49.8 L20.5,48.2 L17.7,46.0 L15.2,43.4 L13.2,40.3 L11.8,36.8 L11.1,33.1 L11.0,29.3 L11.6,25.6 L12.8,21.9 L14.8,18.5 L17.3,15.5 L20.4,12.9 L23.9,10.9 L27.8,9.6 L31.9,9.0 L36.0,9.1 L40.1,10.0 L44.1,11.6 L47.7,13.9 L50.8,16.9 L53.4,20.4 L55.4,24.3 L56.6,28.6 L57.0,33.1 L56.7,37.6 L55.5,42.0 L53.5,46.2 L50.8,49.9 L47.4,53.2 Q43.5,56.0 39.0,55.5 Q37.5,52.5 39.2,49.0"
-              fill="none" stroke="#d4882a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    `;
-    targetEl.appendChild(wrapper);
-    return () => {
-      wrapper.remove();
-      if (!prevPos && targetEl.style.position === 'relative') {
-        targetEl.style.position = '';
+  /** 停掉主表所有播放：自動放送、單詞循環、手動點个過渡音檔，摎各格个音檔。 */
+  function stopAllCellPlayback() {
+    if (isSingleWordLooping) stopSingleWordLoop();
+    if (isPlaying) stopPlayback();
+    stopManualTransition();
+    document.querySelectorAll('#category-table audio.media').forEach((a) => {
+      if (!a.paused) {
+        a.pause();
+        a.currentTime = 0;
       }
+    });
+  }
+
+  function makeCellAudioButton(extraClass, svg, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `cell-audio-btn ${extraClass}`;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = svg;
+    return btn;
+  }
+
+  /** 有音檔个格：喇叭鈕，點一下放、再點一下停；按鈕狀態跟音檔事件走（自動放送放著乜會動）。 */
+  function attachCellSpeakerButton(td, audio, label) {
+    const btn = makeCellAudioButton('cell-speaker-btn', CELL_SPEAKER_SVG, label);
+    const sync = () => {
+      const on = !audio.paused && !audio.ended;
+      btn.classList.toggle('playing', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    ['play', 'playing', 'pause', 'ended', 'emptied', 'error', 'abort'].forEach((ev) =>
+      audio.addEventListener(ev, sync),
+    );
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const wasPlaying = !audio.paused;
+      stopAllCellPlayback();
+      if (wasPlaying) return;
+      audio.currentTime = 0;
+      applyPlaybackSpeedAndPitch(audio);
+      audio.play().catch((err) => {
+        console.error('播放音檔失敗', err);
+        noteAudioFailure();
+      });
+    });
+    td.insertBefore(btn, td.firstChild);
+    return btn;
+  }
+
+  /** 無音檔个格：蝸牛殼紋鈕。點一下放一段過渡音檔、再點停；自動放送用過渡音檔時乜會旋轉。 */
+  function attachCellTransitionButton(td, row, itemData, kind) {
+    const btn = makeCellAudioButton(
+      'cell-transition-btn',
+      CELL_SNAIL_SVG,
+      kind === 'sentence' ? '放例句過渡音檔' : '放詞彙過渡音檔',
+    );
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const wasPlaying = btn.classList.contains('playing');
+      stopAllCellPlayback();
+      if (wasPlaying) return;
+      const ctrl = new AbortController();
+      manualTransitionAbort = ctrl;
+      const targetDurationSec = computeTransitionTargetSeconds(kind, itemData, row);
+      const done = () => {
+        if (manualTransitionAbort === ctrl) manualTransitionAbort = null;
+      };
+      playTransitionSegmentSequence({
+        targetDurationSec,
+        signal: ctrl.signal,
+        debugTargetEl: td,
+        onComplete: done,
+        onError: (err) => {
+          console.warn('播放過渡音訊失敗:', err);
+          done();
+        },
+      });
+    });
+    td.insertBefore(btn, td.firstChild);
+    return btn;
+  }
+
+  /** 過渡音檔播放中：讓該格个蝸牛鈕旋轉；結束抑係中止就停。回傳還原函式。 */
+  function showTransitionPlayingShellIcon(targetEl) {
+    const btn = targetEl && targetEl.querySelector('.cell-transition-btn');
+    if (!btn) return () => {};
+    btn.classList.add('playing');
+    btn.setAttribute('aria-pressed', 'true');
+    return () => {
+      btn.classList.remove('playing');
+      btn.setAttribute('aria-pressed', 'false');
     };
   }
 
@@ -9541,6 +9620,7 @@ function initializeAppUI() {
     // --- End of BUG FIX ---
 
     stopSingleWordLoop();
+    stopManualTransition(); // 手動點出來个過渡音檔摎循環毋好同時放
 
     // --- Auto Bookmark Mode: Save bookmark when starting single word loop ---
     const autoBookmarkEnabled =

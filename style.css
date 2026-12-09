@@ -952,6 +952,74 @@ audio[data-skip='true'] {
   display: none;
 }
 
+/* --- 主表詞／句格个音檔按鈕：喇叭（有音檔）摎蝸牛殼紋（無音檔、過渡音檔）---
+   浮在各格詞句開頭左上。顏色：淺色 #245d48／#7a4608 對 白底、奇偶列綠底（#b7c4a5）≥ 4.19:1；
+   暗色 #e0e0e0／#e8a85a 對 #1c1d1f、#232426 ≥ 7.5:1。 */
+.cell-audio-btn {
+  float: left;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 0.5em 0.2em 0;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell-speaker-btn {
+  color: var(--main-text-color);
+}
+.cell-transition-btn {
+  color: #7a4608;
+}
+.cell-audio-btn:hover,
+.cell-audio-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.45);
+}
+.cell-audio-btn.playing {
+  background: rgba(255, 255, 255, 0.45);
+}
+.cell-audio-btn .cell-audio-icon {
+  display: block;
+  pointer-events: none;
+}
+/* 喇叭播放中：長線短線雙相——第 1 相淨短線，第 2 相短線＋長線 */
+.cell-speaker-btn.playing .spk-wave-long {
+  animation: cell-speaker-long 0.9s steps(1, end) infinite;
+}
+@keyframes cell-speaker-long {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
+/* 蝸牛播放中：沿用 7 相旋轉 */
+.cell-transition-btn.playing .cell-audio-icon {
+  animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
+}
+@keyframes hakspring-shell-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-speaker-btn.playing .spk-wave-long,
+  .cell-transition-btn.playing .cell-audio-icon {
+    animation-duration: 3s;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .cell-transition-btn {
+    color: #e8a85a;
+  }
+  .cell-audio-btn:hover,
+  .cell-audio-btn:focus-visible,
+  .cell-audio-btn.playing {
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
 .notes {
   font-size: 0.8em;
   font-family: 'Linux Libertine', 'Huiwen-Fangsong', serif;

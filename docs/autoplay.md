@@ -70,4 +70,4 @@
 - **平滑淡出**：最後 `effectiveFadeSec = Math.min(0.5, effectiveTargetSec * 0.5)` 秒線性降低 `volume` 至 `0` 後結束，兼顧高倍速短秒數的起始音量。
 - **跨段接續**：若 `effectiveTargetSec` 超過單支 30 秒（如 `0.5x` 下的長例句），於 `ended` 事件累加 `clipDur` 後自動呼叫 `startNextClip()` 抽下一支隨機音檔補滿時長。
 - **失敗備援**：`playTransitionAudio` 的 `onError` 改用 `Math.round(getEffectiveTransitionDurationSec(targetDurationSec) * 1000)` 毫秒計時等待後接續下一段，不誤觸 `audioFailureBreaker`。
-- **蝸牛殼紋圖示（`showTransitionPlayingShellIcon`）**：播放過渡音檔期間，於對應 `td2`／`td3` 右上角顯示 7 幀旋轉的等距螺旋蝸牛殼紋 SVG（`transition-playing-shell-icon`），結束或中止時自動移除。
+- **蝸牛殼紋按鈕（`attachCellTransitionButton`、`showTransitionPlayingShellIcon`）**：主表無音檔的詞／句格（有例句文字者）在格頭左上放蝸牛殼紋按鈕；點一下手動放一段過渡音檔、再點停止；自動放送／單詞循環用過渡音檔時，同一顆按鈕以 7 相旋轉（`hakspring-shell-spin`）。有音檔的格改以喇叭按鈕（`attachCellSpeakerButton`）取代原生播放列，一顆按鈕管放與停，播放中長線短線雙相動畫（`cell-audio-btn`，樣式在 `style.css`）。
