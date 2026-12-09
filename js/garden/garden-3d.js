@@ -17,7 +17,7 @@
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
 
-  var VALLEY = 1000;       // 家鄉山谷邊長
+  var VALLEY = 1600;       // 家鄉山谷邊長（0~10000 對應 [-800, +800] 步，涵蓋谷地、山腳茶園摎開闊平地）
   var TREE_H = 95;         // 一欉樹个世界高度（貼圖 207 個單位高）
   var FOV = 46 * Math.PI / 180;
   var NEAR = 20;
@@ -563,7 +563,7 @@
       }
       farRidges(cam, th, seed, fogC, coarse);
 
-      var N = coarse ? 40 : 90, E = Math.max(480, Math.min(2200, cam3.dist * 1.55));
+      var N = coarse ? 40 : 90, E = Math.max(480, Math.min(2600, cam3.dist * 1.55));
       var gr = grid(N, E, seed), cs = gr.cs, N1 = N + 1, hs = gr.hs;
       // 頂點投影
       var vx = new Float32Array(N1 * N1), vy = new Float32Array(N1 * N1), vz = new Float32Array(N1 * N1);
@@ -872,7 +872,7 @@
       resize: function () { resize(); schedule(false); },
       render: function (coarse) { schedule(!!coarse); },
       rotate: function (dyaw, dpitch) { stopTween(); cam3.yaw += dyaw; cam3.pitch = Math.max(0.22, Math.min(1.38, cam3.pitch + dpitch)); schedule(true); },
-      zoom: function (f) { stopTween(); cam3.dist = Math.max(220, Math.min(1700, cam3.dist * f)); schedule(true); },
+      zoom: function (f) { stopTween(); cam3.dist = Math.max(220, Math.min(2000, cam3.dist * f)); schedule(true); },
       reset: function () { stopTween(); cam3.yaw = HOME.yaw; cam3.pitch = HOME.pitch; cam3.dist = HOME.dist; cam3.tx = 0; cam3.ty = 0; schedule(false); },
       focus: function (wx, wy) { cam3.tx = wx; cam3.ty = wy; schedule(false); },
       setGhost: function (gh) { ghost = gh; overlay(); },

@@ -53,7 +53,7 @@
   var SCHEMA = 6;
   var MAX_HARV = 1000; // 每塊地收成輪次上限
   var STARTER = 'p0';
-  var MAX_PLOTS = 30;
+  var MAX_PLOTS = 50;
   var MAX_KEYS = 600; // 防壞資料：任何一層 key 个上限
   var ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -640,8 +640,8 @@
     s.buys[kind][dev] = [cur[0] + 1, cur[1] + price];
     return true;
   }
-  // 兩塊地至少愛隔這麼遠：橢圓形範圍（橫向約一欉樹个寬度，縱向較短）。毋准疊在一起，免得樹擋著、毋好點選
-  var TOO_CLOSE = { dx: 560, dy: 1100 };
+  // 兩塊地至少愛隔這麼遠：橢圓形範圍（VALLEY=1600 下橫向約 56 步、縱向約 109 步）。毋准疊在一起，免得樹擋著、毋好點選
+  var TOO_CLOSE = { dx: 350, dy: 680 };
   function canPlaceAt(s, x, y) {
     x = Number(x); y = Number(y);
     if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x > 10000 || y > 10000) return false;

@@ -352,7 +352,7 @@
     G = GD.newEpoch(G, Date.now(), fn);
     persist(true);
   }
-  // 新地圖个小溪若壓著某欉樹，就把樹沿螺旋往外挪到最近个旱地（地塊座標 0~10000，保持在 300~9700 內）
+  // 新地圖个小溪若壓著某欉樹，就把樹沿螺旋往外挪到最近个旱地（地塊座標 0~10000，保持在 200~9800 內）
   function nudgeOutOfWater(g, seed) {
     var T = window.hakfaGarden3D;
     if (!T) return;
@@ -364,7 +364,7 @@
       for (var r = 24; r <= 480; r += 24) {
         for (var a = 0; a < 12; a++) {
           var ang = a / 12 * 6.2832, pp = T.worldToPlot(w.x + Math.cos(ang) * r, w.y + Math.sin(ang) * r), nx = Math.round(pp.x), ny = Math.round(pp.y);
-          if (nx < 300 || nx > 9700 || ny < 300 || ny > 9700 || wet(nx, ny)) continue;
+          if (nx < 200 || nx > 9800 || ny < 200 || ny > 9800 || wet(nx, ny)) continue;
           q.x = nx; q.y = ny; return;
         }
       }
@@ -1480,7 +1480,7 @@
       var g = v3 && v3.groundAt(ev.clientX, ev.clientY);
       if (!g) return { ok: false, why: '這位看無地面' };
       if (g.water) return { ok: false, why: '這位係小溪，毋好種' };
-      if (g.px < 300 || g.px > 9700 || g.py < 300 || g.py > 9700) return { ok: false, why: '忒遠矣，先種佇家鄉山谷裡肚' };
+      if (g.px < 200 || g.px > 9800 || g.py < 200 || g.py > 9800) return { ok: false, why: '忒遠矣，先種佇家鄉山谷裡肚' };
       if (!canPlaceAt(g.px, g.py)) return { ok: false, why: '忒近別欉樹矣，挑較遠个位' };
       return { ok: true, x: g.px, y: g.py, g: g };
     }
