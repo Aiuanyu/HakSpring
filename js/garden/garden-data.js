@@ -9,8 +9,8 @@
 //      而且愛經使用者同意（見 MIGRATIONS 个 consent）。
 //   5. 比本機認得个版本更新（v 較大）个資料，毋讀、毋改、毋推，等使用者更新網站。
 //
-// 帳本欄位（v5；v2 起有，v3 加 seed／位置，v4 加 t／harv／unl／unlD，v5 加 rid／sv／uns）：
-//   v      版本號（目前 5）
+// 帳本欄位（v6；v2 起有，v3 加 seed／位置，v4 加 t／harv／unl／unlD，v5 加 rid／sv／uns，v6 加 cut／deco／dlx）：
+//   v      版本號（目前 6）
 //   seed   地圖種子（整數）：地形（遠山、坡地）由它算出，毋佔儲存；合併：sv 較大者勝出，sv 一樣取較小者，所有裝置會收斂到同一座山
 //   sv     v5。地圖種子版本號（重生地圖加一）；合併取較大。重生地圖毋使開新紀元，別台未同步个進度毋會被蓋掉
 //   rid    v5。帳本代號（建立時隨機一次，之後永遠毋變，重生地圖毋會換）；解鎖抽籤用它，毋用地圖種子；合併取字典序較小者。v4 升上來个，等於當時个 seed 字串（現有玩家个抽籤結果毋變）
@@ -26,8 +26,14 @@
 //   unl    { 觸發id: 樹種id }                           v4。解鎖紀錄（plant4／plant8…／ripe1／harv10／harv50／harv100）；合併：聯集，同一觸發兩邊無共樣取字母序較小者
 //   unlD   { 觸發id: YYYY-MM-DD }                       v4。解鎖日期；合併：取較早个
 //   uns    { 樹種id: YYYY-MM-DD }                       v5。已解鎖个樹種摎首次日期，只增不減；合併：聯集，同一樹種取較早日期。兩台對同一觸發抽著無共樣，兩種都留（unl 个觸發紀錄淨用來記「這個觸發抽過矣」）
+//   cut    { 地塊id: { 輪次: [切開時間（毫秒）, 樹種k] } }   v6。「大粒」切開開獎（舊格式係單一數字，仍讀得）。只有大粒（hash(rid, 地塊, 輪次) < BIG.p）个輪次切得；k＝切開當下抽中个樹仁樹種（非 seed 獎品為 ''），之後毋變。合併：聯集，同格 t 較早个整筆勝出（同 t 取 k 較小者）
+//   deco   { 放置id: { k: 物品, x, y, t: 放下時間, off: 收回時間（0＝還在） } }   v6。庭院放置个物品；id＝裝置id＋流水號。合併：聯集；同一個 id 个 off 取較大（收回矣就係收回），k、x、y、t 以 t 較早个一方為準（同 t 取字典序較小）
+//   dlx    { 日期: { 腔碼: { 裝置: 次數 } } }          v6。按腔个學習次數（音檔完整播完＋答題）；合併：同格取大。腔碼 si na ha da rh zh（見 CAT.LOCAL）
 //   adj    { 裝置: [加, 減] }                      開發／補償用調整，合併：逐項取大
 //   base   { 日期: [復習基準, 新詞基準] }          重設當日入帳時記下，合併：逐項取大
+//
+// v6 推算：大粒＝hash(rid, 地塊, 輪次) < BIG.p，獎品也由同一組 hash 抽；倉庫＝收成物品（含柴）＋開獎＋加工／合成產出（等待期滿正算）＋名產（每腔 floor(次數/per)/frag 个，整數部分入倉庫、餘數係碎片）
+//   −合成用掉个−放置中个（deco.off 為 0）。算出負數就顯示 0、short 記欠幾多，已做出个東西照留。合成紀錄不在這本帳本，係共用欄位 guarden（js/guarden/crafts.js），derive(s, crafts, now) 另外傳入。
 //
 // v4 推算（全部由帳本算出，毋存）：一塊地个「有效收成次數」H＝harv 裡輪次 ≤ 允許次數个筆數；
 //   允許次數＝淋水量 P 未到打子門檻為 0，否則 floor((P − 打子門檻) / 一輪滴數) + 1；一輪滴數＝打子門檻 − 大樹門檻。
@@ -44,10 +50,10 @@
   'use strict';
   if (!CAT) throw new Error('缺 garden-catalog.js（愛在 garden-data.js 前背載入）');
 
-  var SCHEMA = 5;
+  var SCHEMA = 6;
   var MAX_HARV = 1000; // 每塊地收成輪次上限
   var STARTER = 'p0';
-  var MAX_PLOTS = 30;
+  var MAX_PLOTS = 50;
   var MAX_KEYS = 600; // 防壞資料：任何一層 key 个上限
   var ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,7 +85,7 @@
   function emptyState(day, seed) {
     var plots = {};
     plots[STARTER] = { k: 'common', o: 0, s: 1, x: START_POS.x, y: START_POS.y, t: 0 };
-    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {}, harv: {}, unl: {}, unlD: {}, uns: {}, rid: '', sv: 0 };
+    return { v: SCHEMA, ep: 0, seed: num(seed), since: DAY_RE.test(day || '') ? day : '', earned: {}, audio: {}, spent: {}, buys: {}, plots: plots, adj: {}, base: {}, harv: {}, unl: {}, unlD: {}, uns: {}, rid: '', sv: 0, cut: {}, deco: {}, dlx: {} };
   }
 
   // ---- 清洗：把任何來源个 v2 資料變成合法个 v2（型態、範圍、key 格式） ----
@@ -130,6 +136,27 @@
     keysOf(raw.uns).forEach(function (k) { if (ID_RE.test(k) && DAY_RE.test(raw.uns[k] || '')) s.uns[k] = raw.uns[k]; });
     s.rid = ID_RE.test(raw.rid || '') ? raw.rid : '';
     s.sv = num(raw.sv);
+    keysOf(raw.cut).forEach(function (p) {
+      if (!ID_RE.test(p) || !isObj(raw.cut[p])) return;
+      s.cut[p] = {};
+      Object.keys(raw.cut[p]).forEach(function (r) {
+        if (/^[1-9]\d{0,5}$/.test(r) && Number(r) <= MAX_HARV && Object.keys(s.cut[p]).length < MAX_HARV) s.cut[p][r] = cutEntry(raw.cut[p][r]);
+      });
+    });
+    keysOf(raw.deco).forEach(function (id) {
+      var q = raw.deco[id];
+      if (!ID_RE.test(id) || !isObj(q) || !ID_RE.test(q.k || '')) return;
+      s.deco[id] = { k: q.k, x: Math.min(10000, num(q.x)), y: Math.min(10000, num(q.y)), t: num(q.t), off: num(q.off) };
+    });
+    keysOf(raw.dlx).forEach(function (d) {
+      if (!DAY_RE.test(d) || !isObj(raw.dlx[d])) return;
+      s.dlx[d] = {};
+      keysOf(raw.dlx[d]).forEach(function (c) {
+        if (!ID_RE.test(c) || !isObj(raw.dlx[d][c])) return;
+        s.dlx[d][c] = {};
+        keysOf(raw.dlx[d][c]).forEach(function (dev) { if (ID_RE.test(dev)) s.dlx[d][c][dev] = num(raw.dlx[d][c][dev]); });
+      });
+    });
     keysOf(raw.adj).forEach(function (dev) {
       var a = raw.adj[dev];
       if (ID_RE.test(dev) && Array.isArray(a)) s.adj[dev] = [num(a[0]), num(a[1])];
@@ -229,6 +256,17 @@
         s.sv = num(s.sv);
         return s;
       }
+    },
+    {
+      from: 5, to: 6, consent: false,
+      describe: '加大粒切開（cut）、庭院放置物品（deco）、按腔个學習次數（dlx）；原本个樹、水缸、種子、解鎖毋變，淨增欄位',
+      run: function (raw) {
+        var s = JSON.parse(JSON.stringify(raw));
+        s.cut = isObj(s.cut) ? s.cut : {};
+        s.deco = isObj(s.deco) ? s.deco : {};
+        s.dlx = isObj(s.dlx) ? s.dlx : {};
+        return s;
+      }
     }
   ];
 
@@ -263,15 +301,61 @@
     for (var i = 0; i < sp.stages.length; i++) if (p >= sp.stages[i]) idx = i;
     return idx;
   }
-  // 一塊地个有效收成次數 H：harv 裡輪次 ≤ 淋水量允許輪數个筆數（兩台收同一輪＝同一個鍵，淨算一次）
-  function effHarvests(sp, n, rounds) {
+  // 一塊地个有效收成輪次：harv 裡輪次 ≤ 淋水量允許輪數个（兩台收同一輪＝同一個鍵，淨算一次）。H＝筆數
+  function effRounds(sp, n, rounds) {
     var ripe = sp.stages[5], cyc = CAT.cycleOf(sp);
     var allowed = n < ripe ? 0 : Math.floor((n - ripe) / cyc) + 1;
-    var h = 0;
-    Object.keys(rounds || {}).forEach(function (r) { if (Number(r) <= allowed) h++; });
-    return h;
+    return Object.keys(rounds || {}).map(Number).filter(function (r) { return r <= allowed; }).sort(function (a, b) { return a - b; });
   }
-  function derive(s) {
+  function effHarvests(sp, n, rounds) { return effRounds(sp, n, rounds).length; }
+
+  // ---- 大粒開獎（確定性：兩台裝置算出來共樣） ----
+  function hash32(str) { // FNV-1a ＋ murmur 收尾，低位元也均勻
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function ridOf(s) { return s.rid || String(num(s.seed)); }
+  function isBig(s, plotId, round) { return hash32(ridOf(s) + ':big:' + plotId + ':' + round) / 4294967296 < CAT.BIG.p; }
+  // 這一輪个獎品（描述）：{ kind:'seed', species } | { kind:'drops', n } | { kind:'same', item, n } | { kind:'wood', n }
+  //   seed 个樹種由 unlockedIds（已解鎖樹種，排序後）按 hash 挑；same 个物品由該地塊樹種个物品清單按 hash 挑
+  function prizeOf(s, plotId, round, kind, unlockedIds) {
+    var prizes = CAT.BIG.prizes, total = 0;
+    prizes.forEach(function (p) { total += p.w; });
+    var r = hash32(ridOf(s) + ':prize:' + plotId + ':' + round) / 4294967296 * total, pz = prizes[prizes.length - 1];
+    for (var i = 0; i < prizes.length; i++) { r -= prizes[i].w; if (r < 0) { pz = prizes[i]; break; } }
+    var h2 = hash32(ridOf(s) + ':pick:' + plotId + ':' + round);
+    if (pz.kind === 'seed') {
+      var cands = (unlockedIds || []).filter(function (k) { return CAT.SPECIES[k]; }).sort();
+      return { kind: 'seed', species: cands.length ? cands[h2 % cands.length] : 'common' };
+    }
+    if (pz.kind === 'same') {
+      var its = CAT.itemsOf(CAT.species(kind));
+      return { kind: 'same', item: its[h2 % its.length], n: pz.n };
+    }
+    return pz.kind === 'drops' ? { kind: 'drops', n: pz.n } : { kind: 'wood', n: pz.n };
+  }
+
+  // cut 个值：舊格式係數字 t，新格式係 [t, k]（k＝切開當下抽中个樹仁樹種，非 seed 獎品為 ''）。統一讀成 [t, k]
+  function cutEntry(v) {
+    if (Array.isArray(v)) return [num(v[0]), ID_RE.test(v[1] || '') ? v[1] : ''];
+    return [num(v), ''];
+  }
+  // 合成紀錄可傳 { v, crafts: {id:{r,t}} } 抑直接傳 { id:{r,t} }
+  function craftMap(c) {
+    if (!isObj(c)) return {};
+    var m = isObj(c.crafts) ? c.crafts : c, out = {};
+    keysOf(m).forEach(function (id) {
+      var q = m[id];
+      if (isObj(q) && typeof q.r === 'string' && ID_RE.test(id)) out[id] = { r: q.r, t: num(q.t) };
+    });
+    return out;
+  }
+
+  // 推算全部（唯讀）。crafts：共用合成紀錄（js/guarden/crafts.js），無傳就當空个；now：毫秒（加工等待期滿正算產出），無傳用現在時間
+  function derive(s, crafts, now) {
+    now = now === undefined ? Date.now() : num(now);
     var earned = 0, adjPlus = 0, adjMinus = 0, pourTotal = 0, buyDrops = 0;
     keysOf(s.earned).forEach(function (d) { earned += num(s.earned[d]); });
     keysOf(s.adj).forEach(function (dev) { adjPlus += s.adj[dev][0]; adjMinus += s.adj[dev][1]; });
@@ -282,14 +366,26 @@
       bought[k] = 0;
       keysOf(s.buys[k]).forEach(function (dev) { bought[k] += s.buys[k][dev][0]; buyDrops += s.buys[k][dev][1]; });
     });
-    var harvTotal = 0, ripeEver = false, warehouse = {};
+    var harvTotal = 0, ripeEver = false, gross = {}, used = {};
+    function addTo(m, k, n) { m[k] = (m[k] || 0) + n; }
+    var cutRounds = []; // 切開了个大粒：{ plot, round, kind }
     var plots = keysOf(s.plots).map(function (id) {
       var q = s.plots[id], n = spentByPlot[id] || 0, sp = CAT.species(q.k);
-      var h = effHarvests(sp, n, s.harv && s.harv[id]), p = n - h * CAT.cycleOf(sp);
+      var rounds = effRounds(sp, n, s.harv && s.harv[id]), h = rounds.length, p = n - h * CAT.cycleOf(sp);
       harvTotal += h;
       if (n >= sp.stages[5]) ripeEver = true;
-      if (h > 0) warehouse[sp.item] = (warehouse[sp.item] || 0) + h;
-      return { id: id, k: q.k, o: q.o, s: !!q.s, n: n, x: q.x, y: q.y, t: q.t || 0, h: h, p: p, stage: stageOfP(sp, p) };
+      if (h > 0) {
+        CAT.itemsOf(sp).forEach(function (it) { addTo(gross, it, h); });
+        Object.keys(CAT.HARVEST_EXTRA).forEach(function (it) { addTo(gross, it, h * CAT.HARVEST_EXTRA[it]); });
+      }
+      var bigs = [];
+      rounds.forEach(function (r) {
+        var big = isBig(s, id, r), cutT = s.cut && s.cut[id] ? s.cut[id][r] : undefined;
+        // 切開过个就算（切个當下係大粒；之後帳本代號合併收斂也毋會反悔）
+        if (cutT !== undefined) { cutRounds.push({ plot: id, round: r, kind: q.k, k: cutEntry(cutT)[1] }); bigs.push({ round: r, cut: true }); }
+        else if (big) bigs.push({ round: r, cut: false });
+      });
+      return { id: id, k: q.k, o: q.o, s: !!q.s, n: n, x: q.x, y: q.y, t: q.t || 0, h: h, p: p, stage: stageOfP(sp, p), bigs: bigs };
     }).sort(function (a, b) { return a.o - b.o || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
     var planted = {};
     plots.forEach(function (q) { if (!q.s) planted[q.k] = (planted[q.k] || 0) + 1; });
@@ -300,24 +396,68 @@
     keysOf(s.unl).forEach(function (t) { gifts[s.unl[t]] = 1; unlocked[s.unl[t]] = 1; });
     plots.forEach(function (q) { unlocked[q.k] = 1; });
     delete gifts.common;
+    var unlockedList = Object.keys(unlocked).sort();
+    // 大粒獎品
+    var prizeSeeds = {}, prizeDrops = 0, prizes = [];
+    cutRounds.forEach(function (c) {
+      var pz = prizeOf(s, c.plot, c.round, c.kind, unlockedList);
+      if (pz.kind === 'seed' && c.k) pz.species = c.k; // 切開當下記下个樹種：之後解鎖新樹種毋會變；舊格式（無 k）照現況抽
+      prizes.push({ plot: c.plot, round: c.round, prize: pz });
+      if (pz.kind === 'seed') addTo(prizeSeeds, pz.species, 1);
+      else if (pz.kind === 'drops') prizeDrops += pz.n;
+      else if (pz.kind === 'same') addTo(gross, pz.item, pz.n);
+      else if (pz.kind === 'wood') addTo(gross, 'wood', pz.n);
+    });
+    plots.forEach(function (q) {
+      q.bigs.forEach(function (b) { if (b.cut) b.prize = prizes.filter(function (z) { return z.plot === q.id && z.round === b.round; })[0].prize; });
+    });
+    // 加工／合成：材料即時扣，產出等 wait 期滿正算
+    var cm = craftMap(crafts), pendingCrafts = [];
+    Object.keys(cm).forEach(function (id) {
+      var c = cm[id], rc = CAT.RECIPES[c.r];
+      if (!rc) return; // 毋識个配方（較新版本个）：略過
+      Object.keys(rc.in).forEach(function (it) { addTo(used, it, rc.in[it]); });
+      if (c.t + rc.wait <= now) Object.keys(rc.out).forEach(function (it) { addTo(gross, it, rc.out[it]); });
+      else pendingCrafts.push({ id: id, r: c.r, ready: c.t + rc.wait });
+    });
+    pendingCrafts.sort(function (a, b) { return a.ready - b.ready || (a.id < b.id ? -1 : 1); });
+    // 腔別名產：每腔累積 floor(次數 / per) 片，frag 片＝ 1 个
+    var learn = {}, frags = {};
+    keysOf(s.dlx).forEach(function (d) {
+      keysOf(s.dlx[d]).forEach(function (c) { addTo(learn, c, sumVals(s.dlx[d][c])); });
+    });
+    CAT.LOCAL.codes.forEach(function (c) {
+      var quarters = Math.floor((learn[c] || 0) / CAT.LOCAL.per), it = 'local_' + c;
+      if (quarters >= CAT.LOCAL.frag) addTo(gross, it, Math.floor(quarters / CAT.LOCAL.frag));
+      frags[it] = quarters % CAT.LOCAL.frag;
+    });
+    // 放置中个（off 為 0）佔著倉庫
+    var placed = {};
+    keysOf(s.deco).forEach(function (id) {
+      var q = s.deco[id];
+      if (q.off === 0 && CAT.ITEMS[q.k]) { addTo(used, q.k, 1); addTo(placed, q.k, 1); }
+    });
+    // 倉庫＝產出 − 用掉；算出負數（兩台離線時拿同一批材料各做一次）顯示 0，欠數記 short；已做出个東西照留
+    var warehouse = {}, short = {};
+    var itemKeys = {};
+    Object.keys(gross).concat(Object.keys(used)).forEach(function (k) { itemKeys[k] = 1; });
+    Object.keys(itemKeys).forEach(function (k) {
+      var v = (gross[k] || 0) - (used[k] || 0);
+      if (v > 0) warehouse[k] = v; else if (v < 0) short[k] = -v;
+    });
     var seeds = {}, kinds = {};
-    [bought, gifts, planted].forEach(function (m) { Object.keys(m).forEach(function (k) { kinds[k] = 1; }); });
-    Object.keys(kinds).forEach(function (k) { seeds[k] = Math.max(0, (bought[k] || 0) + (gifts[k] || 0) - (planted[k] || 0)); });
+    [bought, gifts, prizeSeeds, planted].forEach(function (m) { Object.keys(m).forEach(function (k) { kinds[k] = 1; }); });
+    Object.keys(kinds).forEach(function (k) { seeds[k] = Math.max(0, (bought[k] || 0) + (gifts[k] || 0) + (prizeSeeds[k] || 0) - (planted[k] || 0)); });
     // 兩台同時花水可能花超過：內部可為負，之後入帳會補回；對外顯示毋會低過 0
-    var rawBank = earned + adjPlus - adjMinus - pourTotal - buyDrops;
+    var rawBank = earned + adjPlus - adjMinus - pourTotal - buyDrops + prizeDrops;
     return {
       bank: Math.max(0, rawBank), rawBank: rawBank, earnedTotal: earned + adjPlus - adjMinus, plots: plots, seeds: seeds,
-      harvTotal: harvTotal, warehouse: warehouse, gifts: gifts, ripeEver: ripeEver, unlocked: Object.keys(unlocked).sort()
+      harvTotal: harvTotal, warehouse: warehouse, short: short, frags: frags, learn: learn, placed: placed, prizes: prizes, prizeDrops: prizeDrops,
+      pendingCrafts: pendingCrafts, gifts: gifts, ripeEver: ripeEver, unlocked: unlockedList
     };
   }
 
   // ---- 解鎖：觸發條件由帳本推算，抽籤確定性（hash(地圖種子, 觸發id)），month／day 由呼叫端傳入（純函式，毋讀時鐘） ----
-  function hash32(str) { // FNV-1a ＋ murmur 收尾，低位元也均勻
-    var h = 2166136261;
-    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
-    return h >>> 0;
-  }
   function triggerMet(t, d) {
     if (t.kind === 'plant') return d.plots.length >= t.n;
     if (t.kind === 'ripe') return d.ripeEver || d.harvTotal >= 1;
@@ -428,6 +568,37 @@
         Object.keys(m[id]).forEach(function (r) { var cur = s.harv[id][r]; s.harv[id][r] = cur === undefined ? m[id][r] : Math.min(cur, m[id][r]); });
       });
     });
+    s.cut = {};
+    [a.cut, b.cut].forEach(function (m) { // 聯集；同一格取較早个時間
+      keysOf(m).forEach(function (id) {
+        s.cut[id] = s.cut[id] || {};
+        Object.keys(m[id]).forEach(function (r) { // 同一格：t 較早个整筆勝出，t 一樣取 k 較小者（全序）
+          var q = cutEntry(m[id][r]), cur = s.cut[id][r];
+          if (cur === undefined || q[0] < cur[0] || (q[0] === cur[0] && q[1] < cur[1])) s.cut[id][r] = q;
+        });
+      });
+    });
+    s.deco = {};
+    [a.deco, b.deco].forEach(function (m) {
+      keysOf(m).forEach(function (id) {
+        var q = m[id], cur = s.deco[id];
+        if (!cur) { s.deco[id] = { k: q.k, x: q.x, y: q.y, t: q.t, off: q.off }; return; }
+        // off 取較大（收回了就是收回）；k、x、y、t 以 t 較早者為準，同 t 取 (k, x, y) 較小者（全序，合併順序毋影響）
+        var qFirst = q.t < cur.t || (q.t === cur.t && (q.k < cur.k || (q.k === cur.k && (q.x < cur.x || (q.x === cur.x && q.y < cur.y)))));
+        var off = Math.max(cur.off, q.off);
+        if (qFirst) s.deco[id] = { k: q.k, x: q.x, y: q.y, t: q.t, off: off }; else cur.off = off;
+      });
+    });
+    s.dlx = {};
+    [a.dlx, b.dlx].forEach(function (m) {
+      keysOf(m).forEach(function (d) {
+        s.dlx[d] = s.dlx[d] || {};
+        keysOf(m[d]).forEach(function (c) {
+          s.dlx[d][c] = s.dlx[d][c] || {};
+          keysOf(m[d][c]).forEach(function (dev) { s.dlx[d][c][dev] = Math.max(s.dlx[d][c][dev] || 0, m[d][c][dev]); });
+        });
+      });
+    });
     s.unl = {}; s.unlD = {};
     [a.unl, b.unl].forEach(function (m) {
       keysOf(m).forEach(function (t) { if (!s.unl[t] || m[t] < s.unl[t]) s.unl[t] = m[t]; }); // 同一觸發兩邊無共樣，取字母序較小者
@@ -469,8 +640,8 @@
     s.buys[kind][dev] = [cur[0] + 1, cur[1] + price];
     return true;
   }
-  // 兩塊地至少愛隔這麼遠：橢圓形範圍（橫向約一欉樹个寬度，縱向較短）。毋准疊在一起，免得樹擋著、毋好點選
-  var TOO_CLOSE = { dx: 560, dy: 1100 };
+  // 兩塊地至少愛隔這麼遠：橢圓形範圍（VALLEY=1600 下橫向約 56 步、縱向約 109 步）。毋准疊在一起，免得樹擋著、毋好點選
+  var TOO_CLOSE = { dx: 350, dy: 680 };
   function canPlaceAt(s, x, y) {
     x = Number(x); y = Number(y);
     if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x > 10000 || y > 10000) return false;
@@ -509,6 +680,51 @@
     s.harv[plotId][round] = num(now);
     return true;
   }
+  // 切開大粒：淨准「已收成个有效輪次、而且係大粒、還無切過」个，記一筆「輪次 → 時間」。回傳是否成功
+  function cutBig(s, plotId, round, now) {
+    round = Number(round);
+    if (!s.plots[plotId] || !isFinite(round) || Math.floor(round) !== round || round < 1 || round > MAX_HARV) return false;
+    var pl = derive(s).plots.filter(function (q) { return q.id === plotId; })[0];
+    if (!pl || !pl.bigs.some(function (b) { return b.round === round && !b.cut; })) return false; // 要已收成、是大粒、無切過
+    s.cut[plotId] = s.cut[plotId] || {};
+    if (s.cut[plotId][round] !== undefined) return false;
+    var pz = prizeOf(s, plotId, round, s.plots[plotId].k, derive(s).unlocked); // 切开當下就定樹仁樹種，記進帳本
+    s.cut[plotId][round] = [num(now), pz.kind === 'seed' ? pz.species : ''];
+    return true;
+  }
+  function nextDecoId(s, dev) { // 裝置 id ＋流水號：這台裝置已有个最大號加一
+    var max = 0, pre = dev + '_';
+    keysOf(s.deco).forEach(function (id) {
+      if (id.indexOf(pre) === 0 && /^\d+$/.test(id.slice(pre.length))) max = Math.max(max, Number(id.slice(pre.length)));
+    });
+    return pre + (max + 1);
+  }
+  // 放置：物品愛 place:true、倉庫有（crafts＝共用合成紀錄，扣掉合成用掉个）。回傳新放置 id，失敗回 null
+  function place(s, item, x, y, now, dev, crafts) {
+    x = Number(x); y = Number(y);
+    if (!CAT.ITEMS[item] || !CAT.ITEMS[item].place || !ID_RE.test(dev || '') || !isFinite(x) || !isFinite(y) || x < 0 || y < 0 || x > 10000 || y > 10000) return null;
+    if (keysOf(s.deco).length >= MAX_KEYS) return null;
+    if ((derive(s, crafts, now).warehouse[item] || 0) < 1) return null;
+    var id = nextDecoId(s, dev);
+    if (!ID_RE.test(id)) return null;
+    s.deco[id] = { k: item, x: Math.round(x), y: Math.round(y), t: num(now), off: 0 };
+    return id;
+  }
+  // 收回倉庫：off 設成收回時間（毋刪）。已經收回抑無這個 id 回傳 false
+  function unplace(s, id, now) {
+    var q = s.deco[id];
+    if (!q || q.off !== 0) return false;
+    q.off = Math.max(1, num(now));
+    return true;
+  }
+  // 記 1 擺按腔个學習（音檔完整播完、答題）：腔碼 code，這台裝置 dev
+  function noteLearn(s, day, code, dev) {
+    if (!DAY_RE.test(day || '') || !ID_RE.test(code || '') || !ID_RE.test(dev || '')) return false;
+    s.dlx[day] = s.dlx[day] || {};
+    s.dlx[day][code] = s.dlx[day][code] || {};
+    s.dlx[day][code][dev] = num(s.dlx[day][code][dev]) + 1;
+    return true;
+  }
   function adjust(s, dev, plus, minus) {
     var cur = s.adj[dev] || [0, 0];
     s.adj[dev] = [cur[0] + num(plus), cur[1] + num(minus)];
@@ -538,6 +754,6 @@
     emptyState: emptyState, normalize: normalize, clean: clean, derive: derive, merge: merge, equal: equal,
     addAudio: addAudio, audioTotal: audioTotal, setEarned: setEarned, pour: pour, buy: buy, plant: plant,
     adjust: adjust, addSeed: addSeed, newEpoch: newEpoch,
-    harvest: harvest, pendingTriggers: pendingTriggers, applyUnlocks: applyUnlocks, drawSpecies: drawSpecies, canBuy: canBuy, stageOfP: stageOfP, MAX_HARV: MAX_HARV, CATALOG: CAT
+    harvest: harvest, cutBig: cutBig, place: place, unplace: unplace, noteLearn: noteLearn, isBig: isBig, prizeOf: prizeOf, pendingTriggers: pendingTriggers, applyUnlocks: applyUnlocks, drawSpecies: drawSpecies, canBuy: canBuy, stageOfP: stageOfP, MAX_HARV: MAX_HARV, CATALOG: CAT
   };
 });

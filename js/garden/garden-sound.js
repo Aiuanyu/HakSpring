@@ -9,6 +9,7 @@
 //   drop   水滴：「咚」一聲加濺開个水聲（動畫个落下約 0.5 秒，用 delay 對時間）
 //   chime  長大：三四個音往上个小鈴聲
 //   harvest 收成：摘下去个沙沙聲，加兩個輕快往上个音
+//   pop    大粒切開：短短一聲「啵」（音高由高滑到低，加一點氣聲）
 // 只在使用者按鈕、點擊之後正發聲（瀏覽器規定），毋會自家亂響。聲音走 Web Audio，毋會被「播完音檔換水滴」誤算。
 (function (root, factory) {
   var api = factory(root);
@@ -91,6 +92,10 @@
       noiseBurst(c, t, 0.13, 'bandpass', 2400, 900, 1.2, 0.26);   // 摘下來：沙沙
       tone(c, t + 0.05, 392, 587, 0.13, 0.36, 'triangle');        // 兩個輕快往上个音
       tone(c, t + 0.15, 659, 880, 0.18, 0.32, 'triangle');
+    },
+    pop: function (c, t) {
+      tone(c, t, 900, 240, 0.09, 0.5, 'sine');                      // 啵
+      noiseBurst(c, t, 0.05, 'bandpass', 1800, 900, 1.0, 0.16);    // 一點氣聲
     },
     chime: function (c, t) {
       [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {

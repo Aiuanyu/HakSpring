@@ -3,6 +3,14 @@
    P2: 真資料串接、聯集抽籤池、Mulberry32/LCG 演算法、門面腔判定
    ========================================================================== */
 
+// 學習事件層：日日一詞个詞目音檔按鈕標腔別（main.js 个 getWordAudioDialectAttrs：教典詞標 data-dialect，四縣認證【】詞標 data-dialect-extra="na"）。
+// 回傳要接在 <button ...> 屬性後个字串；無腔別（或 main.js 還無載入）就回空字串。
+function dialectAttrHTML(line, 腔, isGip) {
+  if (typeof getWordAudioDialectAttrs !== 'function') return '';
+  const a = getWordAudioDialectAttrs(line, 腔, isGip);
+  return (a.dialect ? ` data-dialect="${a.dialect}"` : '') + (a.dialectExtra ? ` data-dialect-extra="${a.dialectExtra}"` : '');
+}
+
 const DailyWord = (function () {
   
   // DOM Elements
@@ -749,7 +757,7 @@ const DailyWord = (function () {
             <div class="daily-pinyin-wrapper" style="display: flex; ${pinyinCompactHTML ? 'flex-direction: column;' : 'flex-wrap: wrap;'} align-items: center; justify-content: center; gap: 8px; margin-bottom: 30px;">
               <div class="daily-pinyin ${pinyinCompactHTML ? 'daily-pinyin-variants' : ''}" style="margin-bottom: 0;">${pinyinCompactHTML || pinyinHTML}</div>
               <div class="daily-pinyin-controls" style="display: inline-flex; align-items: center; gap: 6px; ${pinyinCompactHTML ? 'margin-top: 4px;' : 'margin-left: 2px;'}">
-                ${mainWordAudio ? `<button class="playBtn" data-src="${mainWordAudio}" style="background:none; border:none; color:var(--daily-card-text); font-size: 0.85em; cursor:pointer; padding: 2px;" title="${audioTitle}"><i class="fas fa-volume-up"></i></button>` : ''}
+                ${mainWordAudio ? `<button class="playBtn" data-src="${mainWordAudio}"${dialectAttrHTML(row, dialect, isGip)} style="background:none; border:none; color:var(--daily-card-text); font-size: 0.85em; cursor:pointer; padding: 2px;" title="${audioTitle}"><i class="fas fa-volume-up"></i></button>` : ''}
                 ${crossBtnHTML}
               </div>
             </div>
@@ -978,7 +986,7 @@ const DailyWord = (function () {
                          <span class="daily-cross-pinyin" style="font-size: 0.9em; margin-bottom: 0; color: #777;">${crossPinyin}</span>
                        </div>
                        <div style="display: flex; align-items: center; gap: 6px;">
-                         ${audioUrl ? `<button class="crossWordPlayBtn number-btn" data-src="${audioUrl}" style="border-radius: 50%; width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #ccc; background: white;"><i class="fas fa-play" style="font-size: 10px; margin-left: 2px; color: #555;"></i></button>` : ''}
+                         ${audioUrl ? `<button class="crossWordPlayBtn number-btn" data-src="${audioUrl}"${dialectAttrHTML(foundItem, itemDialectInfo.腔, isGip)} style="border-radius: 50%; width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #ccc; background: white;"><i class="fas fa-play" style="font-size: 10px; margin-left: 2px; color: #555;"></i></button>` : ''}
                          ${sentenceHTML ? `<button class="crossSubBtn" style="background: none; border: none; color: #888; width: 28px; height: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px;"><i class="fas fa-plus"></i></button>` : ''}
                        </div>
                      </div>
@@ -1214,6 +1222,11 @@ window.playAudioWithAnimation = function(btn, src) {
   }
   btn.classList.add('daily-playing');
   window.currentAudio = new Audio(src);
+  // 學習事件層：把按鈕上个腔別標記帶去 audio 元素（認證音檔由網址判斷；教典詞、四縣認證【】詞靠這個標記）
+  if (btn && btn.dataset) {
+    if (btn.dataset.dialect) window.currentAudio.dataset.dialect = btn.dataset.dialect;
+    if (btn.dataset.dialectExtra) window.currentAudio.dataset.dialectExtra = btn.dataset.dialectExtra;
+  }
   window.currentAudio.addEventListener('ended', () => btn.classList.remove('daily-playing'));
   window.currentAudio.addEventListener('pause', () => btn.classList.remove('daily-playing'));
   window.currentAudio.play().catch(err => {

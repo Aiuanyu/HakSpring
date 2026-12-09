@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>客源翠 HakSpring</title>
+  <script src="js/env-title.js?v=1.0.0"></script>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet" />
   <link rel="stylesheet" href="page.css?v=1.0.3">
@@ -31,7 +32,8 @@
       const pageKey = params.get('p') || '';
 
       function renderNotFound(message) {
-        document.title = '尋無這頁 - 客源翠';
+        const notFoundTitle = '尋無這頁 - 客源翠';
+        document.title = typeof window.formatEnvTitle === 'function' ? window.formatEnvTitle(notFoundTitle) : notFoundTitle;
         container.innerHTML = `
           <div class="page-not-found">
             <h2>尋無這頁</h2>
@@ -65,7 +67,8 @@
           // 取文章第一個 H1 標題更新 document.title
           const firstHeading = container.querySelector('h1');
           if (firstHeading && firstHeading.textContent.trim()) {
-            document.title = firstHeading.textContent.trim() + ' - 客源翠';
+            const articleTitle = firstHeading.textContent.trim() + ' - 客源翠';
+            document.title = typeof window.formatEnvTitle === 'function' ? window.formatEnvTitle(articleTitle) : articleTitle;
           }
         })
         .catch((err) => {
