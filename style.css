@@ -1035,11 +1035,25 @@ audio[data-skip='true'] {
   0% { opacity: 0; }
   50% { opacity: 1; }
 }
-/* 詞格內容置中：按鈕改成置中一列，毋會在寬螢幕浮去 td 最左邊離字傷遠 */
-td[data-label='詞彙'] > .cell-audio-btn {
-  float: none;
+/* 詞格：按鈕（左上）摎詞目（ruby）並排，整組置中；詞義毋入 flex，免得詞義傷闊拉遠按鈕 */
+td[data-label='詞彙'] > .cell-flex {
   display: flex;
-  margin: 0 auto 0.3em;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
+  float: none;
+  flex: none;
+  margin: 0;
+}
+td[data-label='詞彙'] > .cell-flex > .cell-text {
+  min-width: 0;
+  text-align: center;
+}
+/* flex 是區塊，後背原本分隔詞目摎詞義个 <br> 毋使再斷一行（<br> 留著，供其他模組切詞目用） */
+td[data-label='詞彙'] > .cell-flex + br {
+  display: none;
 }
 /* 整格標示：放緊个該格（詞抑句）左側色條＋淡底；喇叭墨綠、蝸牛琥珀 */
 td.cell-playing-audio,

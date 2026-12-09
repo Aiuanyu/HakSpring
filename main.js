@@ -8334,6 +8334,7 @@ function initializeAppUI() {
         notesP.textContent = `（${line.備註}）`;
         td2.appendChild(notesP);
       }
+      wrapCellWithAudioMark(td2);
       item.appendChild(td2);
 
       const td3 = document.createElement('td');
@@ -8833,6 +8834,25 @@ function initializeAppUI() {
     mark.innerHTML = CELL_SNAIL_SVG;
     td.insertBefore(mark, td.firstChild);
     return mark;
+  }
+
+  /**
+   * 詞格：按鈕摎「詞目本體（ruby／變體區塊，第一个 <br> 前頭）」並排成 flex，按鈕在左上，整組置中。
+   * 華語詞義、音檔、備註留在 flex 外背，毋會因為詞義傷闊就拉遠按鈕摎詞目个距離。
+   */
+  function wrapCellWithAudioMark(td) {
+    const mark = td.querySelector(':scope > .cell-audio-btn');
+    if (!mark) return;
+    const flex = document.createElement('div');
+    flex.className = 'cell-flex';
+    const text = document.createElement('div');
+    text.className = 'cell-text';
+    while (mark.nextSibling && mark.nextSibling.nodeName !== 'BR') {
+      text.appendChild(mark.nextSibling);
+    }
+    flex.appendChild(mark);
+    flex.appendChild(text);
+    td.insertBefore(flex, td.querySelector(':scope > br'));
   }
 
   /** 過渡音檔播放中：讓該格个蝸牛鈕旋轉；結束抑係中止就停。回傳還原函式。 */
@@ -10882,16 +10902,17 @@ function initializeAppUI() {
       tbody.querySelectorAll('tr[data-line-no]').forEach((tr) => {
         const line = lineByNo.get(tr.dataset.lineNo);
         const td = tr.querySelector('td[data-label="詞彙"]');
-        // 詞彙格結構：[ruby／變體區塊] <br> [音檔] <br> [詞義] ；標音就在第一个 <br> 前頭
-        const firstBr = td && td.querySelector(':scope > br');
-        if (!line || !firstBr) return;
+        // 詞彙格結構：.cell-flex{[音檔／蝸牛鈕] .cell-text{ruby／變體區塊}} <br> [音檔] <br> [詞義] ；標音就在 .cell-text 裡肚
+        // 詞目本體在 .cell-flex > .cell-text 裡肚（左邊个音檔／蝸牛鈕毋可動著）
+        const host = td && td.querySelector(':scope > .cell-flex > .cell-text');
+        if (!line || !host) return;
         const scratch = document.createElement('div');
         renderVocabWithVariants(scratch, line, g_currentDialectInfo, isGipData);
-        while (td.firstChild && td.firstChild !== firstBr) {
-          td.removeChild(td.firstChild);
+        while (host.firstChild) {
+          host.removeChild(host.firstChild);
         }
         while (scratch.firstChild) {
-          td.insertBefore(scratch.firstChild, firstBr);
+          host.appendChild(scratch.firstChild);
         }
         updated++;
       });
