@@ -7404,6 +7404,25 @@ function initializeAppUI() {
     return '';
   }
 
+  // 窄螢幕：過濾 dropdown 緊貼 #results-summary 下沿。摘要列高度會隨字體大細變，
+  // 所以用實際量到个高度（sticky top + 本身高度）寫入 --fam-panel-top，毋用固定 px。
+  function syncFamiliarityPanelTop(panel, summaryElem) {
+    if (!panel || !summaryElem) return;
+    const update = () => {
+      if (summaryElem.offsetHeight === 0) return; // 摘要列隱藏時毋量
+      const stickyTop = parseFloat(getComputedStyle(summaryElem).top) || 0;
+      panel.style.setProperty(
+        '--fam-panel-top',
+        `${Math.ceil(stickyTop + summaryElem.offsetHeight)}px`,
+      );
+    };
+    update();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(update).observe(summaryElem);
+    }
+    window.addEventListener('resize', update);
+  }
+
   function setupFamiliarityFilterUI() {
     let panel = document.getElementById('famFilterFloatingPanel');
     if (!panel) {
@@ -7431,6 +7450,8 @@ function initializeAppUI() {
           document.body.appendChild(panel);
         }
       }
+
+      syncFamiliarityPanelTop(panel, summaryElem);
 
       const select = panel.querySelector('#famFilterSelect');
       select.value = currentFamiliarityFilter;
