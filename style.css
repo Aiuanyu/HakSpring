@@ -953,9 +953,23 @@ audio[data-skip='true'] {
 }
 
 /* --- 主表詞／句格个音檔按鈕：喇叭（有音檔）摎蝸牛殼紋（無音檔、過渡音檔）---
-   浮在各格詞句開頭左上。顏色：淺色 #245d48／#7a4608 對 白底、奇偶列綠底（#b7c4a5）≥ 4.19:1；
-   暗色 #e0e0e0／#e8a85a 對 #1c1d1f、#232426 ≥ 7.5:1。 */
+   浮在各格詞句開頭左上。待機：細淡圓框；播放中：圓框填實心＋向外漣漪，
+   所在个 td 左側加色條摎淡底（指出放詞抑句）。
+   效能：動畫淨用 transform／opacity（compositor 處理），毋做漸層、filter、box-shadow 動畫。
+   顏色（WCAG 實算）：淺色 填色 #245d48／#7a4608 配白字 ≥ 7.7:1，色條對奇偶列綠底 #b7c4a5 ≥ 4.19:1；
+   暗色 填色 #e0e0e0／#e8a85a 配 #1c1d1f 字 ≥ 8.2:1，對 #1c1d1f、#232426 底 ≥ 7.5:1。 */
+.cell-speaker-btn {
+  --cell-fill: var(--main-text-color);
+  --cell-ink: #ffffff;
+}
+.cell-transition-btn {
+  pointer-events: none; /* 蝸牛毋接受點擊，淨隨自動放送亮起 */
+  cursor: default;
+  --cell-fill: #7a4608;
+  --cell-ink: #ffffff;
+}
 .cell-audio-btn {
+  position: relative;
   float: left;
   display: inline-flex;
   align-items: center;
@@ -964,30 +978,56 @@ audio[data-skip='true'] {
   height: 34px;
   margin: 0 0.5em 0.2em 0;
   padding: 0;
-  border: 1px solid currentColor;
+  color: var(--cell-fill);
+  border: 1px solid color-mix(in srgb, var(--cell-fill) 40%, transparent);
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.cell-speaker-btn {
-  color: var(--main-text-color);
-}
-.cell-transition-btn {
-  color: #7a4608;
-}
 .cell-audio-btn:hover,
 .cell-audio-btn:focus-visible {
+  border-color: var(--cell-fill);
   background: rgba(255, 255, 255, 0.45);
 }
-.cell-audio-btn.playing {
-  background: rgba(255, 255, 255, 0.45);
+.cell-audio-btn .cell-audio-icon,
+.cell-audio-btn .cell-audio-icon * {
+  color: inherit; /* `body * { color }` 會蓋掉，愛明講承接按鈕个字色 */
 }
 .cell-audio-btn .cell-audio-icon {
   display: block;
   pointer-events: none;
 }
-/* 喇叭播放中：長線短線雙相——第 1 相淨短線，第 2 相短線＋長線 */
+/* 播放中：圓框填實心，圖示反白 */
+.cell-audio-btn.playing,
+.cell-audio-btn.playing:hover {
+  color: var(--cell-ink);
+  background: var(--cell-fill);
+  border-color: var(--cell-fill);
+}
+/* 播放中：向外兩圈漣漪（錯開 0.45 秒；喇叭摎蝸牛共用）。喇叭另有長線短線雙相 */
+.cell-audio-btn::before,
+.cell-audio-btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid var(--cell-fill);
+  opacity: 0;
+  pointer-events: none;
+}
+.cell-audio-btn.playing::before,
+.cell-audio-btn.playing::after {
+  will-change: transform, opacity;
+  animation: cell-ripple 1.4s ease-out infinite;
+}
+.cell-audio-btn.playing::after {
+  animation-delay: 0.45s;
+}
+@keyframes cell-ripple {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(1.75); opacity: 0; }
+}
 .cell-speaker-btn.playing .spk-wave-long {
   animation: cell-speaker-long 0.9s steps(1, end) infinite;
 }
@@ -995,28 +1035,55 @@ audio[data-skip='true'] {
   0% { opacity: 0; }
   50% { opacity: 1; }
 }
-/* 蝸牛播放中：沿用 7 相旋轉 */
-.cell-transition-btn.playing .cell-audio-icon {
-  animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
+/* 詞格內容置中：按鈕改成置中一列，毋會在寬螢幕浮去 td 最左邊離字傷遠 */
+td[data-label='詞彙'] > .cell-audio-btn {
+  float: none;
+  display: flex;
+  margin: 0 auto 0.3em;
 }
-@keyframes hakspring-shell-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+/* 整格標示：放緊个該格（詞抑句）左側色條＋淡底；喇叭墨綠、蝸牛琥珀 */
+td.cell-playing-audio,
+td.cell-playing-transition {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22));
+}
+td.cell-playing-audio {
+  box-shadow: inset 4px 0 0 #245d48;
+}
+td.cell-playing-transition {
+  box-shadow: inset 4px 0 0 #7a4608;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cell-speaker-btn.playing .spk-wave-long,
-  .cell-transition-btn.playing .cell-audio-icon {
-    animation-duration: 3s;
+  .cell-audio-btn.playing::before,
+  .cell-audio-btn.playing::after,
+  .cell-speaker-btn.playing .spk-wave-long {
+    animation: none;
+  }
+  .cell-audio-btn.playing::before,
+  .cell-audio-btn.playing::after {
+    opacity: 0;
   }
 }
 @media (prefers-color-scheme: dark) {
+  .cell-speaker-btn,
   .cell-transition-btn {
-    color: #e8a85a;
+    --cell-ink: #1c1d1f;
+  }
+  .cell-transition-btn {
+    --cell-fill: #e8a85a;
   }
   .cell-audio-btn:hover,
-  .cell-audio-btn:focus-visible,
-  .cell-audio-btn.playing {
+  .cell-audio-btn:focus-visible {
     background: rgba(255, 255, 255, 0.16);
+  }
+  td.cell-playing-audio,
+  td.cell-playing-transition {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.07));
+  }
+  td.cell-playing-audio {
+    box-shadow: inset 4px 0 0 #e0e0e0;
+  }
+  td.cell-playing-transition {
+    box-shadow: inset 4px 0 0 #e8a85a;
   }
 }
 
