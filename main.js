@@ -3538,17 +3538,6 @@ function dbPut(db, storeName, value, key) {
   });
 }
 
-function dbClear(db, storeName) {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([storeName], 'readwrite');
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = (event) =>
-      reject('Transaction error in dbClear: ' + event.target.error);
-    const store = transaction.objectStore(storeName);
-    store.clear();
-  });
-}
-
 /**
  * 剖析由 Python 腳本產生的統一格式 CSV 字串。
  * @param {string} csvString - 來自 JS 物件个 content 內容。
@@ -3726,9 +3715,6 @@ async function fetchAndCacheDataInDB(db, newVersion) {
   const CHUNK_SIZE = 500;
 
   try {
-    await dbClear(db, STORE_FILES);
-    console.log('舊快取資料已清除。');
-
     // 進度分配：下載 0~50%、解析處理 50~100%（寫入交易為同步，瞬間完成）
     const totalFiles = DATA_FILES_TO_CACHE.length;
     const showProgress = (percent) => {
@@ -3752,7 +3738,8 @@ async function fetchAndCacheDataInDB(db, newVersion) {
     showProgress(0);
     const jsonDataArray = await Promise.all(
       DATA_FILES_TO_CACHE.map((filePath) =>
-        fetch(`${filePath}?cachebust=${new Date().getTime()}`)
+        // no-cache：每擺都摎伺服器核對 ETag，無改个檔回 304，淨下載有改个
+        fetch(filePath, { cache: 'no-cache' })
           .then((res) => {
             if (!res.ok) throw new Error(`無法取得 ${filePath}`);
             return res.json(); // 直接解析為 JSON 物件
@@ -3796,9 +3783,19 @@ async function fetchAndCacheDataInDB(db, newVersion) {
       await yieldToPaint();
     }
 
+    // 有檔案下載失敗、本機又有舊个完整快取：整批毋寫，避免新舊版資料混用
+    // （下載著个檔留在瀏覽器 HTTP 快取，下擺回 304）
+    if (hasDownloadFailure && (await dbGet(db, STORE_VERSION, 'currentVersion'))) {
+      console.warn('部分資料檔下載失敗，沿用舊快取，下擺開啟會重新下載。');
+      return;
+    }
+
     // 步驟 3: 建立單一交易，同步寫入全部資料（交易期間不可 await 非 IDB 的 Promise）
     const transaction = db.transaction([STORE_FILES], 'readwrite');
     const fileStore = transaction.objectStore(STORE_FILES);
+    // 全部下載成功正清舊資料，清摎寫在同一个交易，失敗會共下還原；
+    // 行到這位還有失敗个，係本機吂有完整快取，下載著个先寫入來用
+    if (!hasDownloadFailure) fileStore.clear();
     for (const [value, key] of entriesToPut) {
       fileStore.put(value, key);
     }
@@ -3813,6 +3810,9 @@ async function fetchAndCacheDataInDB(db, newVersion) {
         console.error('資料庫交易失敗:', event.target.error);
         reject(event.target.error);
       };
+      // 空間毋罅（quota）等情形淨會觸發 abort
+      transaction.onabort = () =>
+        reject(transaction.error || new Error('資料庫交易中止'));
     });
 
     if (hasDownloadFailure) {
