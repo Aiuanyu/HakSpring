@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客源翠庭院 Guarden：物品與樹種 SVG 總覽</title>
+<style>
+  :root {
+    --bg: #f6f8f5;
+    --card: #ffffff;
+    --ink: #1f2d24;
+    --muted: #5b6d61;
+    --border: #d5dfd7;
+    --accent: #1f6fb5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121c17;
+      --card: #1b2821;
+      --ink: #e8f1eb;
+      --muted: #a3b8aa;
+      --border: #2e4237;
+      --accent: #7cc4ff;
+    }
+  }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  main { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.45rem; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .controls a, .controls select, .controls button {
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .controls a:hover, .controls button:hover { border-color: var(--accent); }
+  h2 {
+    margin: 30px 0 12px;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(31, 111, 181, 0.14);
+    color: var(--accent);
+  }
+  .grid-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .item-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .item-preview {
+    width: 68px;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+  }
+  .item-preview .hg-ico { width: 64px; height: 64px; }
+  .item-name { font-weight: 600; font-size: 0.95rem; }
+  .item-meta { font-size: 0.76rem; color: var(--muted); font-family: ui-monospace, monospace; }
+  .species-block {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .species-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .row-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 10px;
+  }
+  .tree-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+    background: linear-gradient(var(--hg-sky-top, #cfe6f2), var(--hg-sky-bot, #fbf1d9));
+  }
+  .tree-card svg { display: block; width: 100%; height: auto; }
+  .tree-label {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--hg-pane-text, #1e293b);
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 6px;
+    padding: 2px 4px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .tree-label { background: rgba(15, 23, 42, 0.68); }
+  }
+  .err {
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+</style>
+</head>
+<body>
+<main class="hg-card" style="background:transparent;padding:0;margin:0 auto;">
+  <header>
+    <div>
+      <h1>客源翠庭院 Guarden：新版純向量 SVG 總覽</h1>
+      <div class="sub">直接載入 <code>js/garden/garden.js?v=1.15.5</code> 即時繪製，用來確認目前伺服器提供的是否為新版圖檔。</div>
+    </div>
+    <div class="controls">
+      <label>成長圖展示月份：
+        <select id="monthSelect">
+          <option value="1">1 月（冬）</option>
+          <option value="2">2 月（冬／早春）</option>
+          <option value="3">3 月（春）</option>
+          <option value="4">4 月（春／桐花）</option>
+          <option value="5">5 月（初夏／桐花）</option>
+          <option value="6">6 月（夏）</option>
+          <option value="7">7 月（夏）</option>
+          <option value="8">8 月（夏）</option>
+          <option value="9">9 月（秋／欒樹黃花）</option>
+          <option value="10">10 月（秋／欒樹黃紅）</option>
+          <option value="11">11 月（秋／欒樹粉紅果）</option>
+          <option value="12">12 月（冬）</option>
+        </select>
+      </label>
+      <a href="../garden-poc.html">開啟庭院 PoC ↗</a>
+      <a href="../">回客源翠首頁 ↗</a>
+    </div>
+  </header>
+
+  <div id="status"></div>
+  <div id="app"></div>
+</main>
+<div id="hg-style-seed" style="display:none"></div>
+
+<script src="../js/guarden/learn-events.js?v=1.1.0"></script>
+<script src="../js/garden/garden-catalog.js?v=1.1.0"></script>
+<script src="../js/garden/garden-data.js?v=1.5.2"></script>
+<script src="../js/garden/garden.js?v=1.15.5"></script>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var status = document.getElementById('status');
+  var HG = window.hakfaGarden;
+  var CAT = window.hakfaGardenCatalog;
+  if (!HG || !CAT || !HG.__itemSvg || !HG.__treeSvg) {
+    status.innerHTML = '<div class="err">載入失敗：找不到新版 <code>hakfaGarden.__itemSvg</code> 或 <code>__treeSvg</code>（請確認快取或檔案路徑）。</div>';
+    return;
+  }
+
+  // 觸發 injectStyle() 讓 --hg-* 色票生效
+  HG.mount(document.getElementById('hg-style-seed'));
+
+  var monthSel = document.getElementById('monthSelect');
+  monthSel.value = String(new Date().getMonth() + 1);
+
+  var STAGES = ['0 落泥', '1 生筍', '2 樹秧', '3 大樹', '4 開花', '5 打子'];
+  var SEASON_SHOWCASE = [
+    {
+      kind: 'luan',
+      title: '臺灣欒樹 4 色季節變化（第 3 階大樹）',
+      cases: [
+        { mo: 6, stage: 3, label: '3–8 月・翠綠（6月）' },
+        { mo: 9, stage: 3, label: '9 月・金黃花穗' },
+        { mo: 10, stage: 3, label: '10 月・金黃＋初生粉紅果' },
+        { mo: 11, stage: 3, label: '11 月・粉紅氣囊蒴果' },
+        { mo: 12, stage: 3, label: '12–2 月・冬葉黃褐＋褐果' }
+      ]
+    },
+    {
+      kind: 'persimmon',
+      title: '柿樹 季節變化',
+      cases: [
+        { mo: 6, stage: 3, label: '3–8 月・翠綠（6月）' },
+        { mo: 10, stage: 3, label: '9–11 月・紅葉掛柿（10月）' },
+        { mo: 12, stage: 3, label: '12–2 月・落葉寒枝（第3階）' },
+        { mo: 12, stage: 5, label: '12–2 月・寒枝留冬柿（第5階）' }
+      ]
+    },
+    {
+      kind: 'tung',
+      title: '油桐 季節變化（第 3 階大樹）',
+      cases: [
+        { mo: 4, stage: 3, label: '4–5 月・五月雪盛開（4月）' },
+        { mo: 7, stage: 3, label: '6–11 月・綠葉樹冠（7月）' },
+        { mo: 1, stage: 3, label: '12–2 月・冬葉較稀疏（1月）' }
+      ]
+    },
+    {
+      kind: 'camphor',
+      title: '樟樹 季節變化（第 3 階大樹）',
+      cases: [
+        { mo: 3, stage: 3, label: '2–4 月・春換芽紅新葉（3月）' },
+        { mo: 7, stage: 3, label: '5–1 月・常綠（7月）' }
+      ]
+    },
+    {
+      kind: 'common',
+      title: '相思樹 季節變化（第 3 階大樹）',
+      cases: [
+        { mo: 5, stage: 3, label: '5–6 月・初夏金黃花期（5月）' },
+        { mo: 8, stage: 3, label: '非花期・常綠（8月）' }
+      ]
+    }
+  ];
+
+  function render() {
+    var mo = parseInt(monthSel.value, 10) || (new Date().getMonth() + 1);
+    var html = '';
+
+    // 1. 物品圖示
+    var itemKeys = Object.keys(CAT.ITEMS);
+    var svgCount = 0;
+    var itemsHtml = itemKeys.map(function (k) {
+      var it = CAT.ITEMS[k];
+      var ico = HG.__itemSvg(k);
+      var isSvg = ico.indexOf('<svg') === 0;
+      if (isSvg) svgCount++;
+      return '<div class="item-card">' +
+        '<div class="item-preview">' + ico + '</div>' +
+        '<div class="item-name">' + ico + ' ' + it.name + '</div>' +
+        '<div class="item-meta">' + k + '・' + (isSvg ? 'SVG' : 'Emoji') + '</div>' +
+      '</div>';
+    }).join('');
+    html += '<h2>1. 物品圖示 <span class="badge">' + svgCount + ' 個純向量 SVG ＋ ' + (itemKeys.length - svgCount) + ' 個名產</span></h2>';
+    html += '<div class="grid-items">' + itemsHtml + '</div>';
+
+    // 2. 四季變化對照
+    html += '<h2>2. 五種樹季節變化對照</h2>';
+    SEASON_SHOWCASE.forEach(function (sec) {
+      html += '<div class="species-block"><div class="species-title">' + sec.title + '</div><div class="row-cards">';
+      sec.cases.forEach(function (c) {
+        html += '<div class="tree-card"><svg viewBox="0 10 200 220" aria-hidden="true">' +
+          HG.__treeSvg(c.stage, false, sec.kind, false, c.mo) +
+          '</svg><div class="tree-label">' + c.label + '</div></div>';
+      });
+      html += '</div></div>';
+    });
+
+    // 3. 五種樹完整成長階段
+    html += '<h2>3. 五種樹 6 階段成長＋大粒果實 <span class="badge">目前預覽：' + mo + ' 月</span></h2>';
+    Object.keys(CAT.SPECIES).forEach(function (k) {
+      var sp = CAT.SPECIES[k];
+      html += '<div class="species-block"><div class="species-title">' + sp.name + ' <span class="item-meta">' + k + '</span></div><div class="row-cards">';
+      for (var st = 0; st <= 5; st++) {
+        html += '<div class="tree-card"><svg viewBox="0 10 200 220" aria-hidden="true">' +
+          HG.__treeSvg(st, false, k, false, mo) +
+          '</svg><div class="tree-label">' + STAGES[st] + '</div></div>';
+      }
+      html += '<div class="tree-card"><svg viewBox="0 10 200 220" aria-hidden="true">' +
+        HG.__treeSvg(5, false, k, true, mo) +
+        '</svg><div class="tree-label">5 打子（大粒）</div></div>';
+      html += '</div></div>';
+    });
+
+    // 4. 庭院裝飾（放在草地上的完整造型）
+    var decos = ['tung_flower', 'oil_lamp', 'luan_lights', 'xmas_lights', 'camphor_stool'];
+    html += '<h2>4. 庭院放置裝飾（完整 SVG）</h2><div class="species-block"><div class="row-cards">';
+    decos.forEach(function (k) {
+      html += '<div class="tree-card"><svg viewBox="0 60 200 170" aria-hidden="true">' +
+        HG.__decoSvg(k, false) +
+        '</svg><div class="tree-label">' + CAT.ITEMS[k].name + '（' + k + '）</div></div>';
+    });
+    html += '</div></div>';
+
+    app.innerHTML = html;
+  }
+
+  monthSel.addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>
