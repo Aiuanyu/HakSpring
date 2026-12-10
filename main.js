@@ -5948,35 +5948,9 @@ function initializeAppUI() {
         }
       }
 
-      if ((line.sourceType === 'cert' || line.sourceType === 'loanwords' || isGip) && line.編號 && line.分類) {
-        const dataObject = window[line.sourceName];
-        const primaryCat = line.分類.split('｜')[0].trim();
-        const categoryName = primaryCat.replace(/^\d+/, '');
-        const rowId = line.編號.includes('-') ? line.編號.split('-')[1] : line.編號;
-        if (dataObject && categoryName && rowId) {
-          const contextBtn = document.createElement('button');
-          contextBtn.type = 'button';
-          contextBtn.className = 'cert-context-btn';
-          contextBtn.textContent = '看上下文';
-          contextBtn.title = `跳轉至 ${fullSourceName}「${categoryName}」第 ${line.編號} 筆`;
-          contextBtn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (typeof currentFamiliarityFilter !== 'undefined' && currentFamiliarityFilter !== 'all') {
-              currentFamiliarityFilter = 'all';
-              const filterSelect = document.getElementById('famFilterSelect');
-              if (filterSelect) filterSelect.value = 'all';
-            }
-            document.querySelectorAll('span[data-varname]').forEach((span) => {
-              span.classList.remove('active-dialect-level');
-            });
-            const activeDialectSpan = document.querySelector(
-              `.dialect > span[data-varname="${line.sourceName}"]`,
-            );
-            if (activeDialectSpan) {
-              activeDialectSpan.classList.add('active-dialect-level');
-            }
-            generate(dataObject, categoryName, null, rowId);
-          });
+      if (line.sourceType === 'cert' || line.sourceType === 'loanwords' || isGip) {
+        const contextBtn = createContextJumpButton(line, line.sourceName, fullSourceName);
+        if (contextBtn) {
           if (!hasGipCatTags) {
             td1.appendChild(document.createElement('br'));
           }
@@ -7270,6 +7244,8 @@ function initializeAppUI() {
   }
 
   // --- generate() 函式從這裡開始 ---
+  // 頂層个 createContextJumpButton() 要用，函式宣告會提升，在這位掛出去就好
+  window.generate = generate;
   function generate(content, initialCategory = null, targetRowId = null, focusRowId = null) {
     console.log('Generate called for:', content.name);
     lastCenteredRow = null; // Reset centered row on new data generation to prevent stale scrolling
@@ -7469,6 +7445,25 @@ function initializeAppUI() {
     return '';
   }
 
+  // 窄螢幕：過濾 dropdown 緊貼 #results-summary 下沿。摘要列高度會隨字體大細變，
+  // 所以用實際量到个高度（sticky top + 本身高度）寫入 --fam-panel-top，毋用固定 px。
+  function syncFamiliarityPanelTop(panel, summaryElem) {
+    if (!panel || !summaryElem) return;
+    const update = () => {
+      if (summaryElem.offsetHeight === 0) return; // 摘要列隱藏時毋量
+      const stickyTop = parseFloat(getComputedStyle(summaryElem).top) || 0;
+      panel.style.setProperty(
+        '--fam-panel-top',
+        `${Math.ceil(stickyTop + summaryElem.offsetHeight)}px`,
+      );
+    };
+    update();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(update).observe(summaryElem);
+    }
+    window.addEventListener('resize', update);
+  }
+
   function setupFamiliarityFilterUI() {
     let panel = document.getElementById('famFilterFloatingPanel');
     if (!panel) {
@@ -7496,6 +7491,8 @@ function initializeAppUI() {
           document.body.appendChild(panel);
         }
       }
+
+      syncFamiliarityPanelTop(panel, summaryElem);
 
       const select = panel.querySelector('#famFilterSelect');
       select.value = currentFamiliarityFilter;
@@ -12226,6 +12223,48 @@ function toggleAccordion(event, line, dialectInfo) {
   }
 }
 
+/**
+ * 「看上下文」按鈕：跳轉去該詞所在个分類，並定位到該筆。
+ * 搜尋結果列同跨腔對照（accordion）列共用。
+ * @param {Object} line 詞條（需有 編號、分類）
+ * @param {string} dataVarName window 上个資料變數名（如「四初」「教典海」）
+ * @param {string} fullSourceName 顯示用全名（tooltip）
+ * @returns {HTMLButtonElement|null} 資料毋齊就回傳 null
+ */
+function createContextJumpButton(line, dataVarName, fullSourceName) {
+  if (!line || !line.編號 || !line.分類) return null;
+  const dataObject = dataVarName ? window[dataVarName] : null;
+  const primaryCat = line.分類.split('｜')[0].trim();
+  const categoryName = primaryCat.replace(/^\d+/, '');
+  const rowId = String(line.編號).includes('-') ? String(line.編號).split('-')[1] : String(line.編號);
+  if (!dataObject || !categoryName || !rowId) return null;
+
+  const contextBtn = document.createElement('button');
+  contextBtn.type = 'button';
+  contextBtn.className = 'cert-context-btn';
+  contextBtn.textContent = '看上下文';
+  contextBtn.title = `跳轉至 ${fullSourceName}「${categoryName}」第 ${line.編號} 筆`;
+  contextBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (typeof currentFamiliarityFilter !== 'undefined' && currentFamiliarityFilter !== 'all') {
+      currentFamiliarityFilter = 'all';
+      const filterSelect = document.getElementById('famFilterSelect');
+      if (filterSelect) filterSelect.value = 'all';
+    }
+    document.querySelectorAll('span[data-varname]').forEach((span) => {
+      span.classList.remove('active-dialect-level');
+    });
+    const activeDialectSpan = document.querySelector(
+      `.dialect > span[data-varname="${dataVarName}"]`,
+    );
+    if (activeDialectSpan) {
+      activeDialectSpan.classList.add('active-dialect-level');
+    }
+    window.generate(dataObject, categoryName, null, rowId);
+  });
+  return contextBtn;
+}
+
 function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   const item = document.createElement('tr');
   item.className = dialectInfo.腔名; // Add dialect class for styling
@@ -12296,6 +12335,14 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
       }
     });
     td1.appendChild(loopOneBtn);
+  }
+
+  // 「看上下文」：跨腔行个資料變數名由腔別＋級別組出（外來語為「腔別＋外」，如「海外」，同樣適用）
+  const comparisonDataVarName = isGip ? '教典' + dialectInfo.腔 : dialectInfo.腔 + dialectInfo.級;
+  const comparisonContextBtn = createContextJumpButton(line, comparisonDataVarName, dialectInfo.fullLvlName || fullSourceName);
+  if (comparisonContextBtn) {
+    td1.appendChild(document.createElement('br'));
+    td1.appendChild(comparisonContextBtn);
   }
 
   item.appendChild(td1);
