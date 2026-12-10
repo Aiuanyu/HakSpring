@@ -639,6 +639,20 @@ tr.accordion-row.詔安 {
   color: white;
 }
 
+/* 跨腔 accordion 个「看上下文」：行底色係深色，文字被上背 `tr.accordion-row *` 強制白色，
+   所以按鈕改半透明深底＋白字（對比 6.2:1 以上，六腔都量過），hover 反白 */
+tr.accordion-row .cert-context-btn {
+  color: #ffffff !important;
+  background-color: rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+tr.accordion-row .cert-context-btn:hover {
+  color: #1f3310 !important;
+  background-color: #ffffff;
+  border-color: #ffffff;
+}
+
 tr.accordion-row.四縣 {
   background-color: #6f825e;
 }
