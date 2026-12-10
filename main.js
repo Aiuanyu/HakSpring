@@ -731,6 +731,18 @@ function adjustRubyFontSize(targetElement) {
     availableWidth = tdElement.clientWidth - buffer;
   }
 
+  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：兩種版面按鈕都掛在文字區左外側（絕對定位），位置由 td 左右 padding 預留。
+  // - 寬螢幕：詞目真正个可用寬度＝td 內容區（扣左右 padding）。
+  // - 窄螢幕（卡片式）：照原本卡片算法（已經扣 padding-left），毋使再扣。
+  const cellFlexBox = rubyElement.closest('.cell-flex');
+  if (cellFlexBox && !isCardMode) {
+    availableWidth =
+      tdElement.clientWidth -
+      (parseFloat(computedTdStyle.paddingLeft) || 0) -
+      (parseFloat(computedTdStyle.paddingRight) || 0) -
+      buffer;
+  }
+
   // 地區變體（.variant）：ruby 左爿有 badge 標籤摎 gap，愛先扣掉
   const variantBlock = rubyElement.closest('.variant');
   if (variantBlock) {
@@ -4548,7 +4560,31 @@ function setupRepeatControls() {
   }
 }
 
+/**
+ * 浮動控制列上緣个進度條（CSS 在 style.css `#newAudioControlsPanel::after`，用 transform 縮放，毋傷 GPU）。
+ * ratio：0～1。
+ */
+function setAudioProgress(ratio) {
+  const panel = document.getElementById('newAudioControlsPanel');
+  if (!panel) return;
+  const r = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 0;
+  panel.style.setProperty('--audio-progress', r.toFixed(4));
+}
+
+/** 進度條長度＝控制列「毋含圓角」个平直段：左右各縮進實際圓角半徑（min(50px, 高度/2)）。 */
+function updateAudioProgressInset() {
+  const panel = document.getElementById('newAudioControlsPanel');
+  if (!panel || panel.style.display === 'none') return;
+  const radius = Math.min(50, panel.offsetHeight / 2);
+  panel.style.setProperty('--bar-inset', `${radius}px`);
+}
+
 function updateNewAudioControlsVisibility() {
+  // 蝸牛殼紋鈕淨在自動放送排程中顯示（暫停時繼續顯示，停止時才隱藏）；樣式見 style.css
+  document.body.classList.toggle(
+    'autoplay-session',
+    Boolean(isPlaying || isPaused || isSingleWordLooping),
+  );
   const panel = document.getElementById('newAudioControlsPanel');
   if (panel) {
     if (isPlaying || isPaused || isSingleWordLooping) {
@@ -4558,6 +4594,7 @@ function updateNewAudioControlsVisibility() {
       }
       panel.style.display = 'flex';
       document.body.classList.add('audio-panel-visible');
+      updateAudioProgressInset();
       // 切換級別後，速度愛換成該級別个記憶值
       loadPlaybackSpeedForCurrentLevel();
       applyGlobalSpeedToAudioElements();
@@ -4567,6 +4604,7 @@ function updateNewAudioControlsVisibility() {
     } else {
       panel.style.display = 'none';
       document.body.classList.remove('audio-panel-visible');
+      setAudioProgress(0);
     }
   }
 }
@@ -5809,7 +5847,8 @@ function initializeAppUI() {
           sentenceAudioUrl = applyAudioProxy(sentenceAudioUrl);
         }
       }
-      const hasAudio = Boolean(audioSrc || sentenceAudioUrl);
+      // 單詞循環淨有詞音檔正做得（淨有句音檔、無詞音檔个列毋給循環鈕）
+      const hasWordAudio = Boolean(audioSrc);
 
       let wordAudioElem = null;
       let sentenceAudioElem = null;
@@ -5824,7 +5863,7 @@ function initializeAppUI() {
       }
 
       // 【新增】有音檔時，在 td1 加單詞循環播放按鈕（共 cert 辭彙樣式一致）
-      if (hasAudio) {
+      if (hasWordAudio) {
         const loopOneBtn = document.createElement('button');
         loopOneBtn.className = 'loop-one-btn';
         loopOneBtn.title = '循環播放此行';
@@ -5936,7 +5975,6 @@ function initializeAppUI() {
         audio.src = audioSrc;
         applyAudioDialectAttrs(audio, getWordAudioDialectAttrs(line, 腔, isGip)); // 學習事件層：腔別標記
         td2.appendChild(audio);
-        td2.appendChild(document.createElement('br'));
         wordAudioElem = audio;
       }
       const meaningText = document.createElement('span');
@@ -5992,7 +6030,6 @@ function initializeAppUI() {
         td3.appendChild(translationText);
 
         if (sentenceAudioUrl) {
-          td3.appendChild(document.createElement('br'));
           const audio2 = document.createElement('audio');
           audio2.className = 'media';
           audio2.controls = true;
@@ -6005,6 +6042,9 @@ function initializeAppUI() {
         td3.classList.add('empty-sentence-cell');
       }
       item.appendChild(td3);
+      // 詞、句格个音檔按鈕（喇叭／蝸牛）：搜尋結果淨有單詞循環，蝸牛淨在循環該列顯示
+      applyCellAudioUi(item, td2, td3, line, wordAudioElem, sentenceAudioElem, hasWordAudio,
+        Boolean(sentenceSource && sentenceSource.trim() !== ''));
       return item;
     };
 
@@ -8265,6 +8305,8 @@ function initializeAppUI() {
         dummyAudio.dataset.skip = 'true';
         dummyAudio.style.display = 'none';
         td2.appendChild(dummyAudio);
+        // 無詞音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
+        attachCellTransitionButton(td2);
       } else {
         const audio1 = document.createElement('audio');
         audio1.className = 'media';
@@ -8314,8 +8356,9 @@ function initializeAppUI() {
         audioPlayHandlers.set(audio1, wordPlayHandler);
         // --- End of Auto Bookmark Mode ---
 
+        audio1.controls = false; // 原生播放列改用格頭个喇叭鈕
         td2.appendChild(audio1);
-        td2.appendChild(document.createElement('br'));
+        attachCellSpeakerButton(td2, audio1, '放詞彙音檔');
       }
       const meaningSpan = document.createElement('span');
       meaningSpan.innerHTML = line.華語詞義
@@ -8328,6 +8371,7 @@ function initializeAppUI() {
         notesP.textContent = `（${line.備註}）`;
         td2.appendChild(notesP);
       }
+      wrapCellWithAudioMark(td2);
       item.appendChild(td2);
 
       const td3 = document.createElement('td');
@@ -8361,12 +8405,14 @@ function initializeAppUI() {
           dummyAudio.dataset.skip = 'true';
           dummyAudio.style.display = 'none';
           td3.appendChild(dummyAudio);
+          // 無句音檔：蝸牛殼紋鈕（自動放送會用過渡音檔填充）
+          attachCellTransitionButton(td3);
         } else {
-          td3.appendChild(document.createElement('br'));
           const audio2 = document.createElement('audio');
           audio2.className = 'media';
           audio2.controls = true;
           audio2.preload = 'none';
+          audio2.controls = false; // 原生播放列改用格頭个喇叭鈕
           audio2.src = applyAudioProxy(`https://elearning.hakka.gov.tw/hakka/files/cert/vocabulary/${mediaYr}/${句目錄}-${no[0]}-${mediaNo}s.mp3`);
 
           // --- Auto Bookmark Mode: Add play event listener with proper cleanup ---
@@ -8407,6 +8453,7 @@ function initializeAppUI() {
           // --- End of Auto Bookmark Mode ---
 
           td3.appendChild(audio2);
+          attachCellSpeakerButton(td3, audio2, '放例句音檔');
         }
       } else {
         td3.classList.add('empty-sentence-cell');
@@ -8520,6 +8567,8 @@ function initializeAppUI() {
     const nowPlaying = document.getElementById('nowPlaying');
     if (nowPlaying) {
       nowPlaying.removeAttribute('id');
+      // 放送中途暫停時留著个按鈕填色／td 色條，換列抑係停止放送就愛清掉
+      clearRowAudioMarks(nowPlaying);
     }
   }
 
@@ -8749,53 +8798,202 @@ function initializeAppUI() {
   //   };
   // }
 
-  function ensureTransitionShellStyle() {
-    if (document.getElementById('transition-shell-anim-style')) return;
-    const style = document.createElement('style');
-    style.id = 'transition-shell-anim-style';
-    style.textContent = `
-      @keyframes hakspring-shell-spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-      }
-      .transition-playing-shell-icon {
-        position: absolute;
-        top: 6px;
-        right: 8px;
-        z-index: 50;
-        width: 28px;
-        height: 28px;
-        pointer-events: none;
-        opacity: 0.88;
-        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
-        animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
-      }
-    `;
-    document.head.appendChild(style);
+  // --- 主表詞／句格个音檔按鈕（喇叭）摎過渡音檔按鈕（蝸牛殼紋）---
+  // 每格詞句開頭一粒按鈕（詞格置中、句格靠左）：有音檔个用喇叭（放摎停同一粒），播放中長線短線雙相動畫；
+  // 無音檔（自動放送會用過渡音檔填充）个用蝸牛殼紋鈕（放送中才顯示，點一下暫停／繼續，過渡音檔時亮起），播放中填實心＋向外漣漪（兩種共用）。樣式在 style.css `.cell-audio-btn`。
+  const CELL_SPEAKER_SVG = `
+    <svg class="cell-audio-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M3 9.5v5h3.8L12 18.8V5.2L6.8 9.5H3z" fill="currentColor"/>
+      <path class="spk-wave spk-wave-short" d="M15.2 9.3a3.7 3.7 0 0 1 0 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path class="spk-wave spk-wave-long" d="M17.9 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  const CELL_SNAIL_SVG = `
+    <svg class="cell-audio-icon" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M33.2,32.0 L33.4,32.3 L33.5,32.6 L33.6,33.0 L33.6,33.4 L33.5,33.8 L33.2,34.3 L32.9,34.7 L32.4,35.0 L31.8,35.2 L31.2,35.4 L30.5,35.4 L29.8,35.3 L29.1,35.0 L28.4,34.6 L27.8,34.0 L27.3,33.3 L27.0,32.4 L26.7,31.5 L26.7,30.5 L26.8,29.5 L27.2,28.4 L27.8,27.5 L28.5,26.6 L29.4,25.9 L30.5,25.3 L31.8,24.9 L33.1,24.7 L34.4,24.8 L35.8,25.2 L37.1,25.8 L38.3,26.7 L39.3,27.7 L40.2,29.1 L40.8,30.5 L41.2,32.1 L41.2,33.8 L40.9,35.5 L40.4,37.2 L39.5,38.7 L38.3,40.1 L36.8,41.3 L35.1,42.3 L33.3,42.9 L31.3,43.2 L29.3,43.1 L27.2,42.6 L25.3,41.8 L23.5,40.6 L21.9,39.1 L20.6,37.2 L19.6,35.1 L19.0,32.9 L18.8,30.5 L19.1,28.1 L19.8,25.8 L20.9,23.6 L22.5,21.5 L24.4,19.8 L26.6,18.4 L29.1,17.5 L31.7,16.9 L34.4,16.9 L37.2,17.4 L39.8,18.3 L42.3,19.8 L44.5,21.7 L46.3,24.0 L47.7,26.6 L48.7,29.5 L49.1,32.5 L49.0,35.6 L48.3,38.7 L47.0,41.6 L45.2,44.3 L42.9,46.6 L40.2,48.5 L37.2,50.0 L33.9,50.8 L30.5,51.1 L27.1,50.7 L23.7,49.8 L20.5,48.2 L17.7,46.0 L15.2,43.4 L13.2,40.3 L11.8,36.8 L11.1,33.1 L11.0,29.3 L11.6,25.6 L12.8,21.9 L14.8,18.5 L17.3,15.5 L20.4,12.9 L23.9,10.9 L27.8,9.6 L31.9,9.0 L36.0,9.1 L40.1,10.0 L44.1,11.6 L47.7,13.9 L50.8,16.9 L53.4,20.4 L55.4,24.3 L56.6,28.6 L57.0,33.1 L56.7,37.6 L55.5,42.0 L53.5,46.2 L50.8,49.9 L47.4,53.2 Q43.5,56.0 39.0,55.5 Q37.5,52.5 39.2,49.0"
+            fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+  /**
+   * 放送中正在放个列（tr#nowPlaying），透過音檔自家（喇叭鈕、原生）暫停時，
+   * 也共整個放送暫停仝款套用 `paused-playback`（暫停呼吸動畫）；繼續放就移除。
+   * 自然播完（ended）、放送已停止（isPlaying 為 false）毋算暫停。
+   */
+  function syncRowPausedState(td, audio, isPlayingNow) {
+    const row = td.closest('tr');
+    if (!isActivePlaybackRow(row)) return;
+    if (isPlayingNow) {
+      row.classList.remove('paused-playback');
+    } else if (audio.paused && !audio.ended) {
+      row.classList.add('paused-playback');
+    }
   }
 
-  function showTransitionPlayingShellIcon(targetEl) {
-    if (!targetEl) return () => {};
-    ensureTransitionShellStyle();
-    const prevPos = targetEl.style.position;
-    if (!prevPos && getComputedStyle(targetEl).position === 'static') {
-      targetEl.style.position = 'relative';
-    }
-    const wrapper = document.createElement('div');
-    wrapper.className = 'transition-playing-shell-icon';
-    wrapper.setAttribute('aria-hidden', 'true');
-    wrapper.innerHTML = `
-      <svg viewBox="0 0 64 64" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
-        <path d="M33.2,32.0 L33.4,32.3 L33.5,32.6 L33.6,33.0 L33.6,33.4 L33.5,33.8 L33.2,34.3 L32.9,34.7 L32.4,35.0 L31.8,35.2 L31.2,35.4 L30.5,35.4 L29.8,35.3 L29.1,35.0 L28.4,34.6 L27.8,34.0 L27.3,33.3 L27.0,32.4 L26.7,31.5 L26.7,30.5 L26.8,29.5 L27.2,28.4 L27.8,27.5 L28.5,26.6 L29.4,25.9 L30.5,25.3 L31.8,24.9 L33.1,24.7 L34.4,24.8 L35.8,25.2 L37.1,25.8 L38.3,26.7 L39.3,27.7 L40.2,29.1 L40.8,30.5 L41.2,32.1 L41.2,33.8 L40.9,35.5 L40.4,37.2 L39.5,38.7 L38.3,40.1 L36.8,41.3 L35.1,42.3 L33.3,42.9 L31.3,43.2 L29.3,43.1 L27.2,42.6 L25.3,41.8 L23.5,40.6 L21.9,39.1 L20.6,37.2 L19.6,35.1 L19.0,32.9 L18.8,30.5 L19.1,28.1 L19.8,25.8 L20.9,23.6 L22.5,21.5 L24.4,19.8 L26.6,18.4 L29.1,17.5 L31.7,16.9 L34.4,16.9 L37.2,17.4 L39.8,18.3 L42.3,19.8 L44.5,21.7 L46.3,24.0 L47.7,26.6 L48.7,29.5 L49.1,32.5 L49.0,35.6 L48.3,38.7 L47.0,41.6 L45.2,44.3 L42.9,46.6 L40.2,48.5 L37.2,50.0 L33.9,50.8 L30.5,51.1 L27.1,50.7 L23.7,49.8 L20.5,48.2 L17.7,46.0 L15.2,43.4 L13.2,40.3 L11.8,36.8 L11.1,33.1 L11.0,29.3 L11.6,25.6 L12.8,21.9 L14.8,18.5 L17.3,15.5 L20.4,12.9 L23.9,10.9 L27.8,9.6 L31.9,9.0 L36.0,9.1 L40.1,10.0 L44.1,11.6 L47.7,13.9 L50.8,16.9 L53.4,20.4 L55.4,24.3 L56.6,28.6 L57.0,33.1 L56.7,37.6 L55.5,42.0 L53.5,46.2 L50.8,49.9 L47.4,53.2 Q43.5,56.0 39.0,55.5 Q37.5,52.5 39.2,49.0"
-              fill="none" stroke="#d4882a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    `;
-    targetEl.appendChild(wrapper);
-    return () => {
-      wrapper.remove();
-      if (!prevPos && targetEl.style.position === 'relative') {
-        targetEl.style.position = '';
+  /** 該列係自動放送正在放个列（tr#nowPlaying），抑係單詞循環正在循環个列（tr.looping-row）。 */
+  function isActivePlaybackRow(row) {
+    if (!row) return false;
+    return (
+      (isPlaying && row.id === 'nowPlaying') ||
+      (isSingleWordLooping && row.classList.contains('looping-row'))
+    );
+  }
+
+  /** 清掉某列因為中途暫停留著个按鈕填色、td 色條摎暫停標記（換列、停止放送、停止循環時用）。 */
+  function clearRowAudioMarks(row) {
+    if (!row) return;
+    row.classList.remove('paused-playback');
+    row.querySelectorAll('.cell-speaker-btn.playing').forEach((b) => {
+      b.classList.remove('playing');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    row.querySelectorAll('td.cell-playing-audio').forEach((td) => {
+      td.classList.remove('cell-playing-audio');
+    });
+  }
+
+  function makeCellAudioButton(extraClass, svg, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `cell-audio-btn ${extraClass}`;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = svg;
+    return btn;
+  }
+
+  /** 有音檔个格：喇叭鈕，點一下放、再點一下停；按鈕狀態跟音檔事件走（自動放送放著乜會動）。 */
+  function attachCellSpeakerButton(td, audio, label) {
+    const btn = makeCellAudioButton('cell-speaker-btn', CELL_SPEAKER_SVG, label);
+    const sync = () => {
+      const on = !audio.paused && !audio.ended;
+      const row = td.closest('tr');
+      // 放送中途暫停（整個放送暫停抑係音檔自家暫停）：按鈕動畫停，但 td 左邊色條摎填色維持，看得出停在佗一格
+      const pausedMid =
+        !on && audio.paused && !audio.ended && audio.currentTime > 0 && isActivePlaybackRow(row);
+      const lit = on || pausedMid;
+      btn.classList.toggle('playing', lit);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      td.classList.toggle('cell-playing-audio', lit); // 整格標示：放詞抑句
+      syncRowPausedState(td, audio, on);
+    };
+    ['play', 'playing', 'pause', 'ended', 'emptied', 'error', 'abort'].forEach((ev) =>
+      audio.addEventListener(ev, sync),
+    );
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // 完全等同原生 <audio> 个播放／暫停：直接 audio.play()／pause()，
+      // 毋動著自動放送狀態（isPlaying／isPaused）、毋動著 mediaSession、毋重設播放位置。
+      // 手機瀏覽器上，放送暫停後再按音檔个繼續，做得摎別个 App（如 Spotify）同時放，
+      // 這就靠『音檔自家直接 play()』，毋可經過放送个暫停／繼續鈕（會設 mediaSession 做 playing，搶走音訊焦點）。
+      if (!audio.paused) {
+        audio.pause();
+        return;
       }
+      applyPlaybackSpeedAndPitch(audio);
+      audio.play().catch((err) => {
+        console.error('播放音檔失敗', err);
+        noteAudioFailure();
+      });
+    });
+    td.insertBefore(btn, td.firstChild);
+    return btn;
+  }
+
+  /**
+   * 無音檔个格：蝸牛殼紋鈕。平常隱藏，淨在自動放送排程中顯示（見 style.css `body.autoplay-session`）；
+   * 放著過渡音檔个該格，點一下＝暫停／繼續「這段過渡音」（放送本身毋會停止）。
+   * 整個放送暫停中（isPaused），抑係該格無在放過渡音，點著無動作。
+   */
+  function attachCellTransitionButton(td) {
+    const btn = makeCellAudioButton('cell-transition-btn', CELL_SNAIL_SVG, '暫停／繼續這段過渡音');
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isPaused || !btn.classList.contains('playing')) return;
+      const clip = isPlaying
+        ? currentAudio
+        : isSingleWordLooping && singleLoopingAudio
+          ? singleLoopingAudio.transition
+          : null;
+      if (!clip || clip.dataset.keepNormalSpeed !== 'true') return;
+      const row = btn.closest('tr');
+      if (clip.paused) {
+        clip.play().catch((err) => console.error('繼續過渡音失敗', err));
+        btn.classList.remove('transition-paused');
+        if (row) row.classList.remove('paused-playback');
+      } else {
+        clip.pause();
+        btn.classList.add('transition-paused');
+        if (row) row.classList.add('paused-playback'); // 共音檔暫停仝款：該列暫停呼吸動畫
+        // 若之後由整個放送个繼續鈕接手放，亦愛還原外觀
+        clip.addEventListener('play', () => {
+          btn.classList.remove('transition-paused');
+          if (row) row.classList.remove('paused-playback');
+        }, { once: true });
+      }
+    });
+    td.insertBefore(btn, td.firstChild);
+    return btn;
+  }
+
+  /**
+   * 搜尋結果列（含跨腔展開列）个詞、句格音檔按鈕：有音檔用喇叭取代原生播放列。
+   * 單詞循環淨有詞音檔正做得（hasWordAudio）；循環缺句音檔時用過渡音檔填空，所以該列句格補隱藏个
+   * dummy audio（讓 getRowAudioStepInfo 照 [詞, 句] 位置判斷）摎蝸牛鈕（有例句文字正放）。
+   * 蝸牛淨在循環該列顯示（style.css `tr.looping-row`）。無詞音檔个列毋給循環，亦毋放蝸牛。
+   */
+  function applyCellAudioUi(item, td2, td3, line, wordAudioElem, sentenceAudioElem, hasWordAudio, hasSentenceText) {
+    if (wordAudioElem) {
+      wordAudioElem.controls = false;
+      attachCellSpeakerButton(td2, wordAudioElem, '放詞彙音檔');
+    }
+    if (sentenceAudioElem) {
+      sentenceAudioElem.controls = false;
+      attachCellSpeakerButton(td3, sentenceAudioElem, '放例句音檔');
+    } else if (hasWordAudio) {
+      const dummy = document.createElement('audio');
+      dummy.className = 'media';
+      dummy.dataset.skip = 'true';
+      dummy.style.display = 'none';
+      td3.appendChild(dummy);
+      if (hasSentenceText) attachCellTransitionButton(td3);
+    }
+    wrapCellWithAudioMark(td2);
+  }
+  window.applyCellAudioUi = applyCellAudioUi;
+
+  /**
+   * 詞格：按鈕摎「詞目本體（ruby／變體區塊，第一个 <br> 前頭）」並排成 flex，按鈕在左上，整組置中。
+   * 華語詞義、音檔、備註留在 flex 外背，毋會因為詞義傷闊就拉遠按鈕摎詞目个距離。
+   */
+  function wrapCellWithAudioMark(td) {
+    const mark = td.querySelector(':scope > .cell-audio-btn');
+    if (!mark) return;
+    const flex = document.createElement('div');
+    flex.className = 'cell-flex';
+    const text = document.createElement('div');
+    text.className = 'cell-text';
+    while (mark.nextSibling && mark.nextSibling.nodeName !== 'BR') {
+      text.appendChild(mark.nextSibling);
+    }
+    flex.appendChild(mark);
+    flex.appendChild(text);
+    td.classList.add('cell-audio-host'); // 寬螢幕左右 padding 預留按鈕位置（見 style.css）
+    td.insertBefore(flex, td.querySelector(':scope > br'));
+  }
+
+  /** 過渡音檔播放中：讓該格个蝸牛鈕旋轉；結束抑係中止就停。回傳還原函式。 */
+  function showTransitionPlayingShellIcon(targetEl) {
+    const btn = targetEl && targetEl.querySelector('.cell-transition-btn');
+    if (!btn) return () => {};
+    btn.classList.add('playing');
+    btn.setAttribute('aria-pressed', 'true');
+    targetEl.classList.add('cell-playing-transition');
+    return () => {
+      btn.classList.remove('playing', 'transition-paused');
+      btn.setAttribute('aria-pressed', 'false');
+      targetEl.classList.remove('cell-playing-transition');
     };
   }
 
@@ -8876,6 +9074,7 @@ function initializeAppUI() {
         const effectiveFadeSec = Math.min(fadeSec, effectiveTargetSec * 0.5);
         const elapsed = playedBefore + (activeAudio.currentTime || 0);
         const remaining = effectiveTargetSec - elapsed;
+        setAudioProgress(elapsed / effectiveTargetSec); // 過渡音：照換算後个時長走進度
         // debugBadge.update(speed, remaining);
         if (remaining <= 0) {
           finishSuccess();
@@ -8952,6 +9151,27 @@ function initializeAppUI() {
     'playing',
     (event) => {
       if (event.target instanceof HTMLAudioElement) audioFailureBreaker.succeed();
+    },
+    true,
+  );
+
+  // 視窗縮放時重量控制列圓角，進度條長度跟著走（放在這兜，毋放最上層：測試用个 node 沙盒無 window.addEventListener）
+  window.addEventListener('resize', updateAudioProgressInset);
+
+  // 控制列上緣進度條：任何音檔（詞、句、單獨點放）个播放進度。過渡音另在 playTransitionSegmentSequence 內推進。
+  document.addEventListener(
+    'timeupdate',
+    (event) => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !(audio.duration > 0)) return;
+      setAudioProgress(audio.currentTime / audio.duration);
+    },
+    true,
+  );
+  document.addEventListener(
+    'ended',
+    (event) => {
+      if (event.target instanceof HTMLAudioElement) setAudioProgress(0);
     },
     true,
   );
@@ -9711,6 +9931,7 @@ function initializeAppUI() {
     }
     if (singleLoopingAudio.row) {
       singleLoopingAudio.row.classList.remove('looping-row');
+      clearRowAudioMarks(singleLoopingAudio.row); // 循環中途暫停留著个填色摎色條
     }
 
     updateMediaSession(null); // Clear media session when stopping loop
@@ -10834,16 +11055,17 @@ function initializeAppUI() {
       tbody.querySelectorAll('tr[data-line-no]').forEach((tr) => {
         const line = lineByNo.get(tr.dataset.lineNo);
         const td = tr.querySelector('td[data-label="詞彙"]');
-        // 詞彙格結構：[ruby／變體區塊] <br> [音檔] <br> [詞義] ；標音就在第一个 <br> 前頭
-        const firstBr = td && td.querySelector(':scope > br');
-        if (!line || !firstBr) return;
+        // 詞彙格結構：.cell-flex{[音檔／蝸牛鈕] .cell-text{ruby／變體區塊}} <br> [音檔] <br> [詞義] ；標音就在 .cell-text 裡肚
+        // 詞目本體在 .cell-flex > .cell-text 裡肚（左邊个音檔／蝸牛鈕毋可動著）
+        const host = td && td.querySelector(':scope > .cell-flex > .cell-text');
+        if (!line || !host) return;
         const scratch = document.createElement('div');
         renderVocabWithVariants(scratch, line, g_currentDialectInfo, isGipData);
-        while (td.firstChild && td.firstChild !== firstBr) {
-          td.removeChild(td.firstChild);
+        while (host.firstChild) {
+          host.removeChild(host.firstChild);
         }
         while (scratch.firstChild) {
-          td.insertBefore(scratch.firstChild, firstBr);
+          host.appendChild(scratch.firstChild);
         }
         updated++;
       });
@@ -12080,7 +12302,8 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   let sentenceAudioSrc = constructSentenceAudioUrl(line, fullSourceName);
   if (sentenceAudioSrc) sentenceAudioSrc = applyAudioProxy(sentenceAudioSrc);
 
-  const hasAudio = Boolean(wordAudioSrc || sentenceAudioSrc);
+  // 單詞循環淨有詞音檔正做得
+  const hasWordAudio = Boolean(wordAudioSrc);
   let wordAudioElem = null;
   let sentenceAudioElem = null;
 
@@ -12094,7 +12317,7 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
   td1.appendChild(sourceSpan);
 
   // 【新增】跨腔展開行有音檔時，加單詞循環播放按鈕
-  if (hasAudio) {
+  if (hasWordAudio) {
     const loopOneBtn = document.createElement('button');
     loopOneBtn.className = 'loop-one-btn';
     loopOneBtn.title = '循環播放此行';
@@ -12140,7 +12363,6 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     audio1.src = wordAudioSrc;
     applyAudioDialectAttrs(audio1, getWordAudioDialectAttrs(line, dialectInfo.腔, isGip)); // 學習事件層：腔別標記
     td2.appendChild(audio1);
-    td2.appendChild(document.createElement('br'));
     wordAudioElem = audio1;
   }
   const meaningSpan = document.createElement('span');
@@ -12181,7 +12403,6 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     }
 
     if (sentenceAudioSrc) {
-      td3.appendChild(document.createElement('br'));
       const audio2 = document.createElement('audio');
       audio2.className = 'media accordion-audio';
       audio2.controls = true;
@@ -12194,6 +12415,12 @@ function createComparisonRow(line, dialectInfo, isGip, isDiffWord = false) {
     td3.classList.add('empty-sentence-cell');
   }
   item.appendChild(td3);
+
+  // 詞、句格个音檔按鈕（喇叭／蝸牛）；helper 在 initializeAppUI 內，透過 window 取用
+  if (typeof window.applyCellAudioUi === 'function') {
+    window.applyCellAudioUi(item, td2, td3, line, wordAudioElem, sentenceAudioElem, hasWordAudio,
+      Boolean(line.例句 && line.例句.trim() !== ''));
+  }
 
   return item;
 }

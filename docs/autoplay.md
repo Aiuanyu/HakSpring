@@ -70,4 +70,16 @@
 - **平滑淡出**：最後 `effectiveFadeSec = Math.min(0.5, effectiveTargetSec * 0.5)` 秒線性降低 `volume` 至 `0` 後結束，兼顧高倍速短秒數的起始音量。
 - **跨段接續**：若 `effectiveTargetSec` 超過單支 30 秒（如 `0.5x` 下的長例句），於 `ended` 事件累加 `clipDur` 後自動呼叫 `startNextClip()` 抽下一支隨機音檔補滿時長。
 - **失敗備援**：`playTransitionAudio` 的 `onError` 改用 `Math.round(getEffectiveTransitionDurationSec(targetDurationSec) * 1000)` 毫秒計時等待後接續下一段，不誤觸 `audioFailureBreaker`。
-- **蝸牛殼紋圖示（`showTransitionPlayingShellIcon`）**：播放過渡音檔期間，於對應 `td2`／`td3` 右上角顯示 7 幀旋轉的等距螺旋蝸牛殼紋 SVG（`transition-playing-shell-icon`），結束或中止時自動移除。
+- **蝸牛殼紋按鈕（`attachCellTransitionButton`、`showTransitionPlayingShellIcon`）**：主表無音檔的詞／句格（有例句文字者）在格頭放蝸牛殼紋按鈕。平常隱藏，淨在自動放送排程中顯示（`body.autoplay-session`，暫停時繼續顯示、停止時隱藏，由 `updateNewAudioControlsVisibility` 切換）。放著過渡音檔个該格，點一下＝暫停／繼續**這段過渡音**（放送本身不停止；整個放送暫停中或該格無在放過渡音則無動作）。用過渡音檔填空時，按鈕亮起：圓框填實心、向外漣漪（與喇叭共用），殼紋本身維持 7 相旋轉（`hakspring-shell-spin`），該格 `td` 加 `cell-playing-transition` 色條。
+- **喇叭按鈕（`attachCellSpeakerButton`）**：有音檔的格以喇叭取代原生播放列，行為同原生 `<audio>`：點一下單獨放（再點停）該音檔，**不會**停止或動到自動放送（放送暫停時可特地去聽別隻）；但若點的是放送正在等的那隻音檔，則等於暫停／繼續放送，避免放送卡死。播放中長線短線雙相動畫（`cell-audio-btn`，樣式在 `style.css`）。
+
+---
+
+## 五、查詞結果表（含跨腔展開列）
+
+查詞結果表（`#generated > table`）套用同一組按鈕樣式，但**沒有全表自動放送**，只有單詞循環（`startSingleWordLoop`）：
+
+- 有音檔的詞／句格以喇叭取代原生播放列（`applyCellAudioUi`，`createResultRow` 與跨腔展開列 `createComparisonRow` 共用；後者經 `window.applyCellAudioUi` 取用）。
+- 單詞循環鈕**只給有詞音檔的列**（只有句音檔、完全沒音檔的列沒有循環）。這種列在缺句音檔時，補隱藏的 dummy `audio`（`data-skip`），維持 `getRowAudioStepInfo` 以 `[詞, 句]` 位置判斷的前提，並在句格放蝸牛鈕（有例句文字才放）。
+- 蝸牛鈕只在**正在單詞循環的那一列**（`tr.looping-row`）顯示；主表則是整個自動放送排程中全部顯示（`body.autoplay-session`）。
+- 循環中途暫停時，色條與按鈕填色維持；停止循環時由 `clearRowAudioMarks` 清除。

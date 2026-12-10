@@ -952,6 +952,223 @@ audio[data-skip='true'] {
   display: none;
 }
 
+/* --- 主表詞／句格个音檔按鈕：喇叭（有音檔）摎蝸牛殼紋（無音檔、過渡音檔）---
+   浮在各格詞句開頭左上。待機：細淡圓框；播放中：圓框填實心＋向外漣漪，
+   所在个 td 左側加色條摎淡底（指出放詞抑句）。
+   效能：動畫淨用 transform／opacity（compositor 處理），毋做漸層、filter、box-shadow 動畫。
+   顏色（WCAG 實算）：淺色 填色 #245d48／#7a4608 配白字 ≥ 7.7:1，色條對奇偶列綠底 #b7c4a5 ≥ 4.19:1；
+   暗色 填色 #e0e0e0／#e8a85a 配 #1c1d1f 字 ≥ 8.2:1，對 #1c1d1f、#232426 底 ≥ 7.5:1。 */
+.cell-speaker-btn {
+  --cell-fill: var(--main-text-color);
+  --cell-ink: #ffffff;
+}
+.cell-transition-btn {
+  --cell-fill: #7a4608;
+  --cell-ink: #ffffff;
+}
+.cell-audio-btn {
+  position: relative;
+  float: left;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 0.5em 0.2em 0;
+  padding: 0;
+  color: var(--cell-fill);
+  border: 1px solid color-mix(in srgb, var(--cell-fill) 40%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell-audio-btn:hover,
+.cell-audio-btn:focus-visible {
+  border-color: var(--cell-fill);
+  background: rgba(255, 255, 255, 0.45);
+}
+.cell-audio-btn .cell-audio-icon,
+.cell-audio-btn .cell-audio-icon * {
+  color: inherit; /* `body * { color }` 會蓋掉，愛明講承接按鈕个字色 */
+}
+.cell-audio-btn .cell-audio-icon {
+  display: block;
+  pointer-events: none;
+}
+/* 播放中：圓框填實心，圖示反白 */
+.cell-audio-btn.playing,
+.cell-audio-btn.playing:hover {
+  color: var(--cell-ink);
+  background: var(--cell-fill);
+  border-color: var(--cell-fill);
+}
+/* 播放中：向外兩圈漣漪（錯開 0.45 秒；喇叭摎蝸牛共用）。喇叭另有長線短線雙相 */
+.cell-audio-btn::before,
+.cell-audio-btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid var(--cell-fill);
+  opacity: 0;
+  pointer-events: none;
+}
+.cell-audio-btn.playing::before,
+.cell-audio-btn.playing::after {
+  will-change: transform, opacity;
+  animation: cell-ripple 1.4s ease-out infinite;
+}
+.cell-audio-btn.playing::after {
+  animation-delay: 0.45s;
+}
+@keyframes cell-ripple {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(1.75); opacity: 0; }
+}
+.cell-speaker-btn.playing .spk-wave-long {
+  animation: cell-speaker-long 0.9s steps(1, end) infinite;
+}
+@keyframes cell-speaker-long {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
+/* 蝸牛鈕平常毋顯示，淨在自動放送排程中（含暫停）顯示；停止就隱藏。body.autoplay-session 由 main.js 个 updateNewAudioControlsVisibility 切換。
+   查詞結果表無全表自動放送，蝸牛淨在單詞循環該列（tr.looping-row）顯示 */
+.cell-audio-btn.cell-transition-btn {
+  display: none;
+}
+body.autoplay-session #category-table .cell-audio-btn.cell-transition-btn,
+tr.looping-row .cell-audio-btn.cell-transition-btn {
+  display: inline-flex; /* 主表：放送排程中全部顯示；查詞結果表：淨循環中該列顯示 */
+}
+/* 蝸牛播放中：殼紋本身 7 相旋轉（原創意，保留）；外圍另有共用个漣漪 */
+.cell-transition-btn.playing .cell-audio-icon {
+  animation: hakspring-shell-spin 1.75s steps(7, end) infinite;
+}
+@keyframes hakspring-shell-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+/* 暫停中（整個放送暫停 tr.paused-playback，抑係蝸牛鈕暫停該段過渡音）：漣漪停掉、旋轉凍結 */
+tr.paused-playback .cell-audio-btn.playing::before,
+tr.paused-playback .cell-audio-btn.playing::after,
+.cell-audio-btn.transition-paused::before,
+.cell-audio-btn.transition-paused::after {
+  animation: none;
+  opacity: 0;
+}
+tr.paused-playback .cell-speaker-btn.playing .spk-wave-long {
+  animation: none;
+  opacity: 1;
+}
+tr.paused-playback .cell-transition-btn.playing .cell-audio-icon,
+.cell-transition-btn.transition-paused .cell-audio-icon {
+  animation-play-state: paused;
+}
+/* 詞格：容器縮到詞目（ruby）寬度並置中；按鈕絕對定位掛在詞目左外側，毋占寬度、毋影響置中。
+   按鈕位置由 td 左右 padding 預留（td.cell-audio-host），容器毋用百分比 max-width（Firefox 表格欄位个固有寬度計算會忽略，造成溢出）；
+   width: fit-content 本身就會被限制在 td 內容區寬度內，長詞目自然折行。 */
+@media (min-width: 769px) {
+  td.cell-audio-host {
+    padding-left: calc(2em + 34px);
+    padding-right: calc(2em + 34px);
+  }
+}
+td[data-label='詞彙'] > .cell-flex {
+  position: relative;
+  width: -moz-fit-content;
+  width: fit-content;
+  margin: 0 auto;
+}
+td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  float: none;
+  margin: 0 1em 0 0;
+}
+td[data-label='詞彙'] > .cell-flex > .cell-text {
+  min-width: 0;
+  text-align: center;
+}
+/* 窄螢幕（卡片式）：主表个 data-label 標籤（詞彙／例句）毋再顯示，原本留畀標籤个左邊空位（td 15% padding）
+   轉畀按鈕：按鈕絕對定位，掛在文字區左外側（超出文字區、還在 td 內），詞目摎例句个文字起點對齊。 */
+@media (max-width: 768px) {
+  #generated td[data-label='詞彙']::before,
+  #generated td[data-label='例句']::before {
+    display: none;
+  }
+  td[data-label='詞彙'] > .cell-flex {
+    position: static; /* 按鈕以 td（卡片式已經 position: relative）做定位基準 */
+    display: block;
+    width: auto;
+    margin: 0;
+  }
+  td[data-label='詞彙'] > .cell-flex > .cell-text {
+    text-align: left;
+  }
+  td[data-label='詞彙'] > .cell-flex > .cell-audio-btn,
+  td[data-label='例句'] > .cell-audio-btn {
+    position: absolute;
+    float: none;
+    top: 0.5em;
+    right: auto;
+    left: 6px; /* 靠邊（避開播放中 4px 色條）；td 15% padding 夠放 34px 按鈕再留間隙 */
+    margin: 0;
+  }
+}
+/* flex 是區塊，後背原本分隔詞目摎詞義个 <br> 毋使再斷一行（<br> 留著，供其他模組切詞目用） */
+td[data-label='詞彙'] > .cell-flex + br {
+  display: none;
+}
+/* 整格標示：放緊个該格（詞抑句）左側色條＋淡底；喇叭墨綠、蝸牛琥珀 */
+td.cell-playing-audio,
+td.cell-playing-transition {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22));
+}
+td.cell-playing-audio {
+  box-shadow: inset 4px 0 0 #245d48;
+}
+td.cell-playing-transition {
+  box-shadow: inset 4px 0 0 #7a4608;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-audio-btn.playing::before,
+  .cell-audio-btn.playing::after,
+  .cell-speaker-btn.playing .spk-wave-long,
+  .cell-transition-btn.playing .cell-audio-icon {
+    animation: none;
+  }
+  .cell-audio-btn.playing::before,
+  .cell-audio-btn.playing::after {
+    opacity: 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .cell-speaker-btn,
+  .cell-transition-btn {
+    --cell-ink: #1c1d1f;
+  }
+  .cell-transition-btn {
+    --cell-fill: #e8a85a;
+  }
+  .cell-audio-btn:hover,
+  .cell-audio-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  td.cell-playing-audio,
+  td.cell-playing-transition {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.07));
+  }
+  td.cell-playing-audio {
+    box-shadow: inset 4px 0 0 #e0e0e0;
+  }
+  td.cell-playing-transition {
+    box-shadow: inset 4px 0 0 #e8a85a;
+  }
+}
+
 .notes {
   font-size: 0.8em;
   font-family: 'Linux Libertine', 'Huiwen-Fangsong', serif;
@@ -6732,6 +6949,33 @@ mark {
   width: auto;
   white-space: nowrap;
   transition: all 0.3s ease;
+}
+
+/* 上緣進度條：長度＝控制列毋含圓角个平直段（--bar-inset 由 main.js 照實際圓角半徑設定），
+   顏色同播放中个 icon 色（--audio-panel-btn-ongoing-fg）；::before 係底軌，::after 係進度（transform 縮放，compositor 處理） */
+#newAudioControlsPanel::before,
+#newAudioControlsPanel::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: var(--bar-inset, 29px);
+  right: var(--bar-inset, 29px);
+  height: 4px;
+  background: var(--audio-panel-btn-ongoing-fg);
+  pointer-events: none;
+}
+#newAudioControlsPanel::before {
+  opacity: 0.2;
+}
+#newAudioControlsPanel::after {
+  transform: scaleX(var(--audio-progress, 0));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #newAudioControlsPanel::after {
+    transition: none;
+  }
 }
 
 #newAudioControlsPanel .controls-container {
