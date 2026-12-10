@@ -118,8 +118,8 @@
 
     // === banner ===
     'banner.firstVisitHtml': {
-      hak: '<span class="romaine-banner-text">💡 新功能「句 Lo」：<em>斜體</em>係程式自動推導个例句羅馬字，難免有毋著；正體係人工校對。點任一音節還係 🚩 就做得直接指正，點頂高「句 Lo」做得隨時關起來。</span>',
-      zh: '新功能「句 Lo」：斜體為程式自動推導的例句羅馬字，難免有誤；正體為人工校對。點任一音節或 🚩 可直接指正，點上方「句 Lo」可隨時關閉。',
+      hak: '<span class="romaine-banner-text">💡 新功能「句 Lo」：<em>斜體</em>係程式自動推導个例句羅馬字，難免有毋著；正體係人工校對。點任一音節就做得直接指正，點頂高「句 Lo」做得隨時關起來。</span>',
+      zh: '新功能「句 Lo」：斜體為程式自動推導的例句羅馬字，難免有誤；正體為人工校對。點任一音節可直接指正，點上方「句 Lo」可隨時關閉。',
       places: 'romaine-table-overlay.js'
     },
     'banner.closeBtn': {

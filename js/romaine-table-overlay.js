@@ -1300,59 +1300,6 @@
         });
         hppDiv.appendChild(statusIcon);
 
-        if (tIdx === 0 && i === 0) {
-          const origHppStr = rowTokens ? eng.formatTokensToHpp(rowTokens, 'none') : ((verifiedItem && verifiedItem.joined_hpp) || '');
-          const flagBtn = document.createElement('button');
-          flagBtn.type = 'button';
-          flagBtn.className = 'romaine-flag-btn';
-          flagBtn.textContent = '🚩';
-          flagBtn.title = t('overlay.flagTitle');
-          flagBtn.setAttribute('aria-label', t('overlay.flagTitle'));
-          flagBtn.addEventListener('mousedown', stopIconEvent);
-          flagBtn.addEventListener('mouseup', stopIconEvent);
-          flagBtn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (flagBtn.dataset.sending === '1') return;
-            flagBtn.dataset.sending = '1';
-            try {
-              const dataVer = await getDataVersion();
-              const resp = await fetch(getFeedbackApiUrl(), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  tier: 0,
-                  dialect,
-                  source_ref: sourceRef,
-                  han: sentText,
-                  orig_hpp: origHppStr,
-                  engine_ver: getEngineVersion(),
-                  data_ver: dataVer,
-                  submitter_id: getSubmitterId(),
-                  proposal_code: getProposalCode(),
-                }),
-              });
-              const data = await parseJsonResponseSafe(resp);
-              if (resp.status === 403 && data && data.blocked) {
-                showBlockedAlert(flagBtn, data);
-                return;
-              }
-              if (!resp.ok) {
-                showStatusTip(flagBtn, (data && data.error) || t('overlay.flagFail', { status: resp.status }));
-                return;
-              }
-              flagBtn.classList.add('is-flagged');
-              flagBtn.textContent = '🚩✓';
-              showStatusTip(flagBtn, data.duplicate ? t('overlay.flagDup') : t('overlay.flagOk'));
-            } catch (err) {
-              showStatusTip(flagBtn, t('overlay.netFail', { msg: err.message }));
-            } finally {
-              flagBtn.dataset.sending = '';
-            }
-          });
-          hppDiv.appendChild(flagBtn);
-        }
-
         if (includeEditBtn && typeof onEdit === 'function' && tIdx === 0 && i === 0) {
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
