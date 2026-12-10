@@ -29,6 +29,23 @@
   var ITEM_ICON = { pod: '🫘', tung_flower: '🌼', camphor_crystal: '🌿', luan_capsule: '🏮', persimmon: '🍊',
     wood: '🪵', tung_seed: '🌰', tung_oil: '🛢️', hoshigaki: '🍡', charcoal: '⚫', oil_lamp: '🪔', luan_lights: '🏮', xmas_lights: '🎄', camphor_stool: '🪑',
     local_si: '🎁', local_na: '🎁', local_ha: '🎁', local_da: '🎁', local_rh: '🎁', local_zh: '🎁' };
+  var ITEM_SVG = {
+    pod: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 48C17 40 21 36 25 32C28 29 31 24 35 20C39 16 44 13 50 11C51 17 48 23 43 28C39 32 35 35 31 40C27 45 21 50 14 48Z" fill="var(--hg-pod)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 44C23 39 27 36 31 31C35 26 40 22 46 16" fill="none" stroke="var(--hg-pod-hi)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="32" cy="30" rx="4.2" ry="3.2" transform="rotate(-35 32 30)" fill="var(--hg-seed)" stroke="var(--hg-line)" stroke-width="1.4"/><ellipse cx="41" cy="21" rx="3.8" ry="2.8" transform="rotate(-35 41 21)" fill="var(--hg-seed)" stroke="var(--hg-line)" stroke-width="1.4"/><circle cx="31" cy="29" r="1" fill="var(--hg-seed-hi)"/></svg>',
+    tung_flower: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(32 33)"><circle cx="0" cy="-14" r="9.5" fill="var(--hg-bloom-white)" stroke="var(--hg-line)" stroke-width="2"/><circle cx="13.3" cy="-4.3" r="9.5" fill="var(--hg-bloom-white)" stroke="var(--hg-line)" stroke-width="2"/><circle cx="8.2" cy="11.3" r="9.5" fill="var(--hg-bloom-white)" stroke="var(--hg-line)" stroke-width="2"/><circle cx="-8.2" cy="11.3" r="9.5" fill="var(--hg-bloom-white)" stroke="var(--hg-line)" stroke-width="2"/><circle cx="-13.3" cy="-4.3" r="9.5" fill="var(--hg-bloom-white)" stroke="var(--hg-line)" stroke-width="2"/><circle cx="0" cy="0" r="6" fill="var(--hg-bloom-red)"/><circle cx="-2" cy="-2" r="1.4" fill="var(--hg-flower)"/><circle cx="2.5" cy="-1.5" r="1.2" fill="var(--hg-flower)"/><circle cx="0" cy="2.6" r="1.3" fill="var(--hg-flower)"/></g></svg>',
+    tung_seed: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M29 11L30 16" stroke="var(--hg-line)" stroke-width="2.2" stroke-linecap="round"/><path d="M30 15C19 16 12 24 13 35C14 44 21 50 30 50C39 50 46 44 47 35C48 24 41 16 30 15Z" fill="var(--hg-soil-dark)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><path d="M30 15C25 24 25 41 30 50M30 15C35 24 35 41 30 50M16 27C24 31 36 31 44 27" fill="none" stroke="var(--hg-line)" stroke-width="1.5" opacity=".7"/><ellipse cx="44" cy="44" rx="9" ry="7" transform="rotate(-20 44 44)" fill="var(--hg-pod)" stroke="var(--hg-line)" stroke-width="2"/><ellipse cx="42" cy="42" rx="4" ry="2.5" transform="rotate(-20 42 42)" fill="var(--hg-pod-hi)" opacity=".8"/></svg>',
+    camphor_crystal: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M40 34C48 25 53 20 53 14C46 15 40 21 36 31Z" fill="var(--hg-leaf-camphor)" stroke="var(--hg-line)" stroke-width="1.8" stroke-linejoin="round"/><polygon points="26,18 39,23 42,38 30,48 16,42 15,27" fill="var(--hg-crystal)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><polygon points="26,18 39,23 30,32 15,27" fill="var(--hg-crystal-hi)" opacity=".9"/><polygon points="44,34 52,38 51,48 41,51 35,44" fill="var(--hg-crystal)" stroke="var(--hg-line)" stroke-width="1.8" stroke-linejoin="round"/><path d="M26 18L30 32L30 48M30 32L42 38" fill="none" stroke="var(--hg-line)" stroke-width="1.2" opacity=".45"/></svg>',
+    luan_capsule: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 9L32 16" stroke="var(--hg-line)" stroke-width="2" stroke-linecap="round"/><path d="M32 16C18 18 12 31 15 43C18 50 26 53 32 52C38 53 46 50 49 43C52 31 46 18 32 16Z" fill="var(--hg-lantern)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><path d="M32 16C24 27 24 41 32 52C40 41 40 27 32 16Z" fill="var(--hg-lantern-hi)" stroke="var(--hg-line)" stroke-width="1.6"/><path d="M32 16L32 52" stroke="var(--hg-line)" stroke-width="1.4"/><circle cx="27" cy="34" r="3.4" fill="var(--hg-seed)" stroke="var(--hg-line)" stroke-width="1.2"/><circle cx="37" cy="34" r="3.4" fill="var(--hg-seed)" stroke="var(--hg-line)" stroke-width="1.2"/></svg>',
+    persimmon: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 11L32 18" stroke="var(--hg-line)" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="32" cy="36" rx="20" ry="17" fill="var(--hg-orange)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="25" cy="30" rx="6.5" ry="4" transform="rotate(-18 25 30)" fill="var(--hg-orange-hi)" opacity=".85"/><path d="M18 19L32 23L46 19L39 27L32 25L25 27Z" fill="var(--hg-calyx)" stroke="var(--hg-line)" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    wood: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-18 32 32)"><rect x="12" y="20" width="38" height="14" rx="5" fill="var(--hg-wood)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="15" cy="27" rx="4" ry="7" fill="var(--hg-wood-hi)" stroke="var(--hg-line)" stroke-width="1.8"/><path d="M22 24L43 24M24 29L40 29" stroke="var(--hg-wood-dark)" stroke-width="1.5" stroke-linecap="round"/></g><g transform="rotate(14 34 38)"><rect x="15" y="33" width="36" height="13" rx="5" fill="var(--hg-wood-dark)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="48" cy="39.5" rx="4" ry="6.5" fill="var(--hg-wood-hi)" stroke="var(--hg-line)" stroke-width="1.8"/></g></svg>',
+    tung_oil: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M26 14H38L36 21C44 25 48 33 46 44C44 50 38 53 32 53C26 53 20 50 18 44C16 33 20 25 28 21Z" fill="var(--hg-clay)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><rect x="24" y="10" width="16" height="5" rx="2" fill="var(--hg-clay-dark)" stroke="var(--hg-line)" stroke-width="1.8"/><path d="M44 25C49 23 53 26 51 32C49 36 46 37 44 37" fill="none" stroke="var(--hg-line)" stroke-width="2.4" stroke-linecap="round"/><path d="M32 29C27 36 26 42 32 45C38 42 37 36 32 29Z" fill="var(--hg-flower)" stroke="var(--hg-line)" stroke-width="1.6"/><circle cx="30" cy="39" r="1.6" fill="var(--hg-flower-hi)"/></svg>',
+    hoshigaki: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="35" rx="22" ry="14" fill="var(--hg-leaf-autumn)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="32" cy="33" rx="18" ry="10" fill="var(--hg-leaf-autumn-hi)" opacity=".45"/><path d="M18 32C22 36 26 36 28 33M36 33C38 36 42 36 46 32M25 40C30 43 34 43 39 40" fill="none" stroke="var(--hg-leaf-autumn-dark)" stroke-width="1.6" stroke-linecap="round"/><path d="M24 27L32 30L40 27L35 32L32 31L29 32Z" fill="var(--hg-trunk-dark)" stroke="var(--hg-line)" stroke-width="1.4" stroke-linejoin="round"/><circle cx="22" cy="30" r="1.4" fill="#fff" opacity=".6"/><circle cx="42" cy="35" r="1.2" fill="#fff" opacity=".6"/></svg>',
+    charcoal: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-20 32 32)"><rect x="13" y="21" width="38" height="15" rx="3" fill="var(--hg-charcoal)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="15" cy="28.5" rx="3.5" ry="7.5" fill="var(--hg-charcoal-hi)" stroke="var(--hg-line)" stroke-width="1.8"/><path d="M23 25H44M25 31H41" stroke="var(--hg-charcoal-hi)" stroke-width="1.5" stroke-linecap="round"/></g><g transform="rotate(15 35 41)"><rect x="20" y="36" width="30" height="12" rx="3" fill="var(--hg-charcoal)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="48" cy="42" rx="3" ry="6" fill="var(--hg-charcoal-hi)" stroke="var(--hg-line)" stroke-width="1.6"/></g></svg>',
+    oil_lamp: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M23 50L25 44L39 44L41 50Z" fill="var(--hg-clay-dark)" stroke="var(--hg-line)" stroke-width="2" stroke-linejoin="round"/><path d="M12 31C12 41 20 45 32 45C44 45 52 41 52 31L46 31C42 33 22 33 18 31Z" fill="var(--hg-clay)" stroke="var(--hg-line)" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="32" cy="31" rx="18" ry="5" fill="var(--hg-clay-dark)" stroke="var(--hg-line)" stroke-width="1.8"/><path d="M47 29L55 28L51 34" fill="var(--hg-clay)" stroke="var(--hg-line)" stroke-width="1.8" stroke-linejoin="round"/><rect x="29" y="24" width="6" height="8" rx="1.5" fill="var(--hg-wood)" stroke="var(--hg-line)" stroke-width="1.4"/><path d="M32 25C27 19 29 13 32 8C35 13 37 19 32 25Z" fill="var(--hg-flame)" stroke="var(--hg-line)" stroke-width="1.4"/><path d="M32 24C30 20 31 16 32 13C33 16 34 20 32 24Z" fill="var(--hg-flame-hi)"/></svg>',
+    luan_lights: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 53V15M52 53V15" stroke="var(--hg-bamboo)" stroke-width="3.6" stroke-linecap="round"/><path d="M12 53V15M52 53V15" stroke="var(--hg-line)" stroke-width="1.2" stroke-linecap="round" opacity=".5"/><path d="M12 18Q32 34 52 18" fill="none" stroke="var(--hg-line)" stroke-width="1.8"/><g transform="translate(21 24)"><path d="M0 0C-5 3 -5 10 0 13C5 10 5 3 0 0Z" fill="var(--hg-lantern)" stroke="var(--hg-line)" stroke-width="1.6"/></g><g transform="translate(32 26)"><path d="M0 0C-5 3 -5 10 0 13C5 10 5 3 0 0Z" fill="var(--hg-lantern)" stroke="var(--hg-line)" stroke-width="1.6"/></g><g transform="translate(43 24)"><path d="M0 0C-5 3 -5 10 0 13C5 10 5 3 0 0Z" fill="var(--hg-lantern)" stroke="var(--hg-line)" stroke-width="1.6"/></g></svg>',
+    xmas_lights: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10L16 54M32 10L48 54M32 10V54" stroke="var(--hg-bamboo)" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="34" rx="10" ry="2.5" fill="none" stroke="var(--hg-bamboo-dark)" stroke-width="1.6"/><ellipse cx="32" cy="46" rx="14" ry="3" fill="none" stroke="var(--hg-bamboo-dark)" stroke-width="1.6"/><circle cx="32" cy="10" r="3.5" fill="var(--hg-xy)" stroke="var(--hg-line)" stroke-width="1.4"/><circle cx="27" cy="24" r="3.2" fill="var(--hg-xr)" stroke="var(--hg-line)" stroke-width="1.2"/><circle cx="38" cy="29" r="3.2" fill="var(--hg-xb)" stroke="var(--hg-line)" stroke-width="1.2"/><circle cx="23" cy="38" r="3.2" fill="var(--hg-xg)" stroke="var(--hg-line)" stroke-width="1.2"/><circle cx="36" cy="43" r="3.2" fill="var(--hg-xy)" stroke="var(--hg-line)" stroke-width="1.2"/><circle cx="42" cy="49" r="3.2" fill="var(--hg-xr)" stroke="var(--hg-line)" stroke-width="1.2"/></svg>',
+    camphor_stool: '<svg class="hg-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 33L19 50M42 33L45 50" stroke="var(--hg-wood-dark)" stroke-width="4" stroke-linecap="round"/><path d="M16 33L13 53M48 33L51 53" stroke="var(--hg-wood)" stroke-width="4.8" stroke-linecap="round"/><path d="M16 33L13 53M48 33L51 53" stroke="var(--hg-line)" stroke-width="1.3" stroke-linecap="round" opacity=".5"/><rect x="10" y="23" width="44" height="11" rx="3.5" fill="var(--hg-wood)" stroke="var(--hg-line)" stroke-width="2.2"/><ellipse cx="32" cy="24" rx="21" ry="4" fill="var(--hg-wood-hi)" stroke="var(--hg-line)" stroke-width="1.6"/></svg>'
+  };
+  function itemIconHtml(k) { return ITEM_SVG[k] || esc(ITEM_ICON[k] || '📦'); }
   var MAX_PLOTS = GD.MAX_PLOTS; // 庭院最多幾塊地（暫定；地愛濟，排版自動變格狀）
   // 階段：落泥、生筍、樹秧、大樹、開花、打子（結出種莢，預埋往後會有產物个伏筆）。at＝累積淋幾滴到這階段（暫定）
   var STAGES = ['🌰 落泥', '🌱 生筍', '🌿 樹秧', '🌳 大樹', '🌸 開花', '🫘 打子'].map(function (name, i) {
@@ -218,8 +235,8 @@
   function prizeIcon(pz) {
     if (pz.kind === 'seed') return '🌰';
     if (pz.kind === 'drops') return '💧';
-    if (pz.kind === 'wood') return ITEM_ICON.wood;
-    return ITEM_ICON[pz.item] || '📦';
+    if (pz.kind === 'wood') return itemIconHtml('wood');
+    return itemIconHtml(pz.item);
   }
   // 切開一粒大粒；成功回傳 { prize, text, icon }，失敗（毋是大粒、切過矣）回傳 null
   function cutBigAt(plotId, round) {
@@ -447,9 +464,11 @@
     for (var i = 0; i < 6; i++) g += '<circle cx="' + (Math.cos(i * 1.05) * 3.6).toFixed(1) + '" cy="' + (Math.sin(i * 1.05) * 3.6).toFixed(1) + '" r=".7" fill="' + V('flower-hi') + '"/>';
     return g + '</g>';
   }
-  function pod(x, y, rot, sc) { // 種莢：扁長、微彎、褐色
-    var d = 'M0 0C2 6 2 12 0 19';
-    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + sc + ')"><path d="' + d + '" fill="none" stroke="' + V('line') + '" stroke-width="5" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + V('pod') + '" stroke-width="3" stroke-linecap="round"/><path d="M-.6 3C.4 8 .4 12 -.6 16" fill="none" stroke="' + V('pod-hi') + '" stroke-width=".9" stroke-linecap="round"/></g>';
+  function pod(x, y, rot, sc) { // 種莢：扁平微扭、節間收縮个褐色豆莢，隱約見得相思豆
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + sc + ')">' +
+      '<path d="M0 0C3 4 3.4 7 1.2 10C3.2 13 3 17 -1 21C-3.4 18 -3.2 14 -1.4 11C-3.2 8 -2.8 4 0 0Z" fill="' + V('pod') + '" stroke="' + V('line') + '" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<path d="M0 3C1 6 1 9 0 11C1 14 .6 17 -.4 19" fill="none" stroke="' + V('pod-hi') + '" stroke-width=".8" stroke-linecap="round"/>' +
+      '<circle cx=".4" cy="6.2" r="1.4" fill="' + V('seed') + '"/><circle cx="0" cy="14.5" r="1.4" fill="' + V('seed') + '"/></g>';
   }
   function cluster(cx, cy, rx, ry, seed, leaves) { // 一叢疏疏个樹葉
     var o = '', r = rng(seed + 7), i;
@@ -464,14 +483,37 @@
   }
   function sparkle(x, y, sc) { return '<path transform="translate(' + x + ' ' + y + ') scale(' + sc + ')" d="M0 -6L1.6 -1.6L6 0L1.6 1.6L0 6L-1.6 1.6L-6 0L-1.6 -1.6Z" fill="' + V('spark') + '"/>'; }
 
+  // 季節判斷（依當地月份 1~12，可由 __hakfaGardenNow 或參數 month 指定）
+  function nowMonth(month) {
+    var m = month | 0;
+    if (m >= 1 && m <= 12) return m;
+    var d = window.__hakfaGardenNow ? new Date(window.__hakfaGardenNow) : new Date();
+    return d.getMonth() + 1;
+  }
+  // 臺灣欒樹 4 色季節條件：3–8 月翠綠、9–10 月金黃花穗（10 月兼見初生粉紅蒴果）、11 月粉紅氣囊蒴果、12–2 月冬葉轉黃褐稀疏＋乾燥褐化蒴果
+  function luanSeason(mo) {
+    if (mo >= 3 && mo <= 8) return 'green';
+    if (mo === 9 || mo === 10) return 'bloom';
+    if (mo === 11) return 'fruit';
+    return 'winter';
+  }
+  function seasonKey(kind, mo) {
+    if (kind === 'luan') return mo === 10 ? 'bloom2' : luanSeason(mo);
+    if (kind === 'persimmon') return (mo === 12 || mo <= 2) ? 'winter' : (mo >= 9 && mo <= 11 ? 'autumn' : 'green');
+    if (kind === 'tung') return (mo === 4 || mo === 5) ? 'bloom' : ((mo === 12 || mo <= 2) ? 'winter' : 'green');
+    if (kind === 'camphor') return (mo >= 2 && mo <= 4) ? 'flush' : 'green';
+    return (mo === 5 || mo === 6) ? 'bloom' : 'green';
+  }
+
   // stage 0~5；lod＝true（地塊多、每欉畫得小）時簡化葉片與花
   function groundBase(idx) {
     return '<ellipse cx="100" cy="212" rx="60" ry="10" fill="' + V('shadow') + '"/>' +
       sp(blob(100, 206, 44, 11, 7 + idx, 10, 0.07), V('soil'), V('line'), 1.4) +
       sp(blob(92, 203, 22, 4.5, 11, 8, 0.1), V('soil-dark'), null, 0, ' opacity=".35"');
   }
-  function treeSvg0(idx, lod, kind) {
-    if (kind && kind !== 'common' && SPFN[kind]) return speciesTree(kind, idx, lod);
+  function treeSvg0(idx, lod, kind, mo) {
+    mo = nowMonth(mo);
+    if (kind && kind !== 'common' && SPFN[kind]) return speciesTree(kind, idx, lod, mo);
     var g = groundBase(idx);
     if (idx === 0) { // 落泥：種子細細粒、扁扁、深褐色
       return g + sp(blob(100, 199, 7, 5, 3, 7, 0.1), V('seed'), V('line'), 1.2) + sp(blob(98, 197, 2.6, 1.6, 5, 6, 0.1), V('seed-hi'), null, 0, ' opacity=".8"') + sparkle(120, 178, 1) + sparkle(80, 164, 0.7);
@@ -495,6 +537,12 @@
     var cs = [[52, 116, 28, 14], [76, 96, 30, 15], [104, 82, 32, 15], [132, 98, 30, 15], [150, 112, 26, 13], [100, 108, 34, 15], [70, 128, 22, 11]];
     cs.forEach(function (c, i) { g += cluster(c[0], c[1], c[2], c[3], 51 + i * 5, lod ? 2 : 6); });
     var fr = rng(9), f, c, a, d;
+    if (idx === 3 && (mo === 5 || mo === 6)) { // 初夏相思樹花季
+      for (f = 0; f < (lod ? 8 : 20); f++) {
+        c = cs[Math.floor(fr() * cs.length)]; a = fr() * Math.PI * 2; d = 0.4 + fr() * 0.6;
+        g += pom((c[0] + Math.cos(a) * c[2] * d).toFixed(1), (c[1] + Math.sin(a) * c[3] * d - 2).toFixed(1), (0.65 + fr() * 0.45).toFixed(2));
+      }
+    }
     if (idx === 4) { // 開花：金黃絨球花滿樹
       for (f = 0; f < (lod ? 10 : 26); f++) {
         c = cs[Math.floor(fr() * cs.length)]; a = fr() * Math.PI * 2; d = 0.4 + fr() * 0.6;
@@ -553,10 +601,22 @@
     return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path d="M0 0L0 5M0 5L-5 9M0 5L5 9" stroke="' + V('line') + '" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
       [[0, 7], [-5.5, 11.5], [5.5, 11.5], [0, 13]].map(function (b) { return '<circle cx="' + b[0] + '" cy="' + b[1] + '" r="3.1" fill="' + V('berry') + '" stroke="' + V('line') + '" stroke-width=".8"/><circle cx="' + (b[0] - 1) + '" cy="' + (b[1] - 1) + '" r=".9" fill="' + V('berry-hi') + '"/>'; }).join('') + '</g>';
   }
-  function lantern(x, y, rot, sc) { // 欒樹蒴果：粉紅色紙質小燈籠
+  function lantern(x, y, rot, sc, dry) { // 欒樹蒴果：粉紅色或冬日乾燥褐色小燈籠
+    var c1 = dry ? V('lantern-dry') : V('lantern'), c2 = dry ? V('lantern-dry-hi') : V('lantern-hi');
     return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + sc + ')"><path d="M0 0L0 3" stroke="' + V('line') + '" stroke-width="1.1"/>' +
-      '<path d="M-6 4C-9 10 -5 17 0 19C5 17 9 10 6 4C3 2 -3 2 -6 4Z" fill="' + V('lantern') + '" stroke="' + V('line') + '" stroke-width="1" stroke-linejoin="round"/>' +
-      '<path d="M0 3L0 18M-3 4C-4 10 -2 15 0 18M3 4C4 10 2 15 0 18" stroke="' + V('lantern-hi') + '" stroke-width=".8" fill="none" stroke-linecap="round"/></g>';
+      '<path d="M-6 4C-9 10 -5 17 0 19C5 17 9 10 6 4C3 2 -3 2 -6 4Z" fill="' + c1 + '" stroke="' + V('line') + '" stroke-width="1" stroke-linejoin="round"/>' +
+      '<path d="M0 3L0 18M-3 4C-4 10 -2 15 0 18M3 4C4 10 2 15 0 18" stroke="' + c2 + '" stroke-width=".8" fill="none" stroke-linecap="round"/></g>';
+  }
+  function lanternCluster(x, y, sc, dry) { // 成串垂掛个欒樹蒴果
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')">' +
+      '<path d="M0 0L-5 7M0 0L5 8" stroke="' + V('line') + '" stroke-width="1" stroke-linecap="round"/>' +
+      lantern(-5, 6, 8, 0.82, dry) + lantern(5, 7, -8, 0.78, dry) + '</g>';
+  }
+  function luanPanicle(x, y, sc) { // 欒樹頂梢金黃圓錐花穗
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path d="M0 10L0 -2" stroke="' + V('line') + '" stroke-width="1"/>' +
+      [[0, -5, 2.5], [-3.2, -1, 2.3], [3.2, -1, 2.3], [-4, 3.4, 2.1], [4, 3.4, 2.1], [0, 2.6, 2.3], [0, 7, 1.9]].map(function (b) {
+        return '<circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] + '" fill="' + V('flower') + '" stroke="' + V('line') + '" stroke-width=".5"/>';
+      }).join('') + '<circle cx="0" cy="-5" r="1.1" fill="' + V('flower-hi') + '"/></g>';
   }
   function pfruit(x, y, sc) { // 柿仔：橘色圓果，頂著綠蒂
     return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path d="M0 -6L0 -3" stroke="' + V('line') + '" stroke-width="1.1"/>' +
@@ -565,9 +625,10 @@
   }
   function inEllipse(r, cx, cy, rx, ry, shrink) { var a = r() * Math.PI * 2, d = Math.sqrt(r()) * (shrink || 1); return [cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d]; }
 
-  // 樟樹：矮闊个圓頂樹冠（比樹還闊），粗灰褐有裂紋个樹幹；葉細細、密密、淺亮黃綠，樹冠邊緣點幾片紅色新葉
-  function camphorTree(idx, lod) {
-    var g = groundBase(idx), r = rng(17), i, p, cols = ['leaf-camphor-dark', 'leaf-camphor', 'leaf-camphor-light'];
+  // 樟樹：矮闊个圓頂樹冠（比樹還闊），粗灰褐有裂紋个樹幹；葉細細、密密、淺亮黃綠，春天（2–4 月）換新芽紅色新葉明顯較多
+  function camphorTree(idx, lod, mo) {
+    mo = nowMonth(mo);
+    var g = groundBase(idx), r = rng(17), i, p, cols = ['leaf-camphor-dark', 'leaf-camphor', 'leaf-camphor-light'], flush = mo >= 2 && mo <= 4;
     if (idx === 1) { // 生筍：細莖，兩片細細个淺黃綠葉
       g += limbC('M100 204C100 192 99 182 101 172', 3, 'trunk-grey', 'trunk-grey-dark');
       [[101, 172, -50], [101, 172, 40], [100, 180, -80], [102, 178, 80]].forEach(function (l) { g += tinyLeaf((l[0] + Math.sin(l[2] * 0.0175) * 6).toFixed(1), (l[1] - 3).toFixed(1), l[2], 1.5, V('leaf-camphor-light')); });
@@ -583,63 +644,93 @@
     g += '<path d="M94 200C92 188 95 176 97 164M101 202C100 190 102 178 104 166M108 200C108 190 109 180 108 170" stroke="' + V('trunk-grey-dark') + '" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>'; // 縱裂樹皮
     g += sp(blob(100, 100, 84, 50, 31, 14, 0.07), V(cols[0]), V('line'), 1.5) + sp(blob(97, 95, 74, 43, 32, 14, 0.07), V(cols[1]), null, 0) + sp(blob(80, 80, 46, 24, 33, 10, 0.1), V(cols[2]), null, 0, ' opacity=".9"');
     for (i = 0; i < (lod ? 34 : 86); i++) { p = inEllipse(r, 100, 98, 78, 46, 0.96); g += tinyLeaf(p[0].toFixed(1), p[1].toFixed(1), (r() * 180).toFixed(0), (0.8 + r() * 0.6).toFixed(2), V(cols[Math.floor(r() * 3) % 3])); }
-    for (i = 0; i < (lod ? 5 : 10); i++) { var a = Math.PI * (1.05 + r() * 0.9); g += tinyLeaf((100 + Math.cos(a) * 80).toFixed(1), (98 + Math.sin(a) * 48).toFixed(1), (r() * 180).toFixed(0), (1.1 + r() * 0.4).toFixed(2), V('leaf-new')); } // 邊緣个紅新葉
+    var newCount = flush ? (lod ? 9 : 18) : (lod ? 3 : 6);
+    for (i = 0; i < newCount; i++) { var a = Math.PI * (1.02 + r() * 0.96); g += tinyLeaf((100 + Math.cos(a) * (74 + r() * 8)).toFixed(1), (98 + Math.sin(a) * (44 + r() * 6)).toFixed(1), (r() * 180).toFixed(0), (1.1 + r() * 0.45).toFixed(2), V('leaf-new')); } // 邊緣紅新葉（春換葉期明顯加多）
     if (idx === 4) for (i = 0; i < (lod ? 16 : 36); i++) { p = inEllipse(r, 100, 96, 76, 44, 0.95); g += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="1.5" fill="' + V('flower-hi') + '" stroke="' + V('line') + '" stroke-width=".3"/>'; }
     if (idx === 5) for (i = 0; i < (lod ? 6 : 13); i++) { p = inEllipse(r, 100, 90, 70, 36, 0.95); g += berries(p[0].toFixed(1), p[1].toFixed(1), (0.8 + r() * 0.35).toFixed(2)); }
     return g + (idx >= 4 ? sparkle(166, 56, 0.8) : '');
   }
 
-  // 油桐：一層一層水平个輪生分枝（像寶塔），光滑灰色樹幹；大大片个心形葉，中等清綠；白花、花心一點紅
-  function tungTree(idx, lod) {
+  // 油桐：自然不對稱 Y 字傘狀分枝，光滑灰色樹幹；心形大葉；4–5 月五月雪盛開，12–2 月冬葉較稀疏
+  function tungTree(idx, lod, mo) {
+    mo = nowMonth(mo);
     var g = groundBase(idx), r = rng(5), i, cols = ['leaf-tung-dark', 'leaf-tung', 'leaf-tung-light'];
     if (idx === 1) { // 生筍：細莖頂著兩片相對个大心形葉
       g += limbC('M100 204C100 192 100 180 100 170', 3, 'trunk-smooth', 'trunk-smooth-dark');
       return g + heartLeaf(100, 172, -62, 0.8, V(cols[2])) + heartLeaf(100, 172, 62, 0.8, V(cols[1])) + heartLeaf(100, 166, 0, 0.55, V(cols[2])) + sparkle(130, 150, 0.8);
     }
-    function tier(cy, half, n, seedK) { // 一層：兩邊水平个枝，平平一片葉盤，葉盤上排著大心形葉
-      var o = limbC('M100 ' + (cy + 4) + 'C88 ' + (cy + 3) + ' ' + (100 - half * 0.7) + ' ' + (cy + 1) + ' ' + (100 - half) + ' ' + cy, 3.4, 'trunk-smooth', 'trunk-smooth-dark') + limbC('M100 ' + (cy + 4) + 'C112 ' + (cy + 3) + ' ' + (100 + half * 0.7) + ' ' + (cy + 1) + ' ' + (100 + half) + ' ' + cy, 3.4, 'trunk-smooth', 'trunk-smooth-dark');
-      o += sp(blob(100, cy - 3, half + 6, 8.5, seedK, 11, 0.08), V(cols[0]), V('line'), 1.2);
-      for (var j = 0; j < n; j++) {
-        var f = n === 1 ? 0 : j / (n - 1) * 2 - 1;
-        o += heartLeaf((100 + f * half * 0.92).toFixed(1), (cy - 1 - r() * 3).toFixed(1), ((r() - 0.5) * 34 + f * 14).toFixed(0), (0.8 + r() * 0.3).toFixed(2), V(cols[1 + (j % 2)]));
-      }
-      return o;
+    if (idx === 2) { // 樹秧：微斜 Y 字小枝
+      g += limbC('M100 206C99 186 102 164 98 140', 5, 'trunk-smooth', 'trunk-smooth-dark') +
+        limbC('M99 162C88 154 78 148 70 138', 3, 'trunk-smooth', 'trunk-smooth-dark') +
+        limbC('M100 156C112 148 122 142 130 132', 3, 'trunk-smooth', 'trunk-smooth-dark');
+      [[72, 134, 20, 11, 61], [128, 128, 20, 11, 62], [100, 128, 24, 13, 63]].forEach(function (c, k) {
+        g += sp(blob(c[0], c[1], c[2], c[3], c[4], 9, 0.14), V(cols[k === 2 ? 1 : 0]), V('line'), 1.2);
+      });
+      return g + heartLeaf(74, 136, -34, 0.78, V(cols[2])) + heartLeaf(126, 130, 34, 0.78, V(cols[1])) + heartLeaf(100, 126, 0, 0.85, V(cols[2])) + sparkle(130, 106, 0.8);
     }
-    var tiers = idx === 2 ? [[160, 30, 3], [136, 22, 3]] : [[170, 58, 7], [143, 48, 6], [117, 38, 5], [92, 28, 4]];
-    g += limbC(idx === 2 ? 'M100 206C99 186 101 160 100 132' : 'M100 206C99 176 101 130 100 82', idx === 2 ? 5 : 8, 'trunk-smooth', 'trunk-smooth-dark');
-    tiers.forEach(function (t, k) { g += tier(t[0], t[1], lod ? Math.max(2, t[2] - 2) : t[2], 61 + k * 7); });
-    if (idx >= 3) g += heartLeaf(100, 84, 0, 0.8, V(cols[2])) + heartLeaf(92, 88, -40, 0.7, V(cols[1])) + heartLeaf(108, 88, 40, 0.7, V(cols[1])); // 頂端一簇
-    if (idx === 4) tiers.forEach(function (t) { for (i = 0; i < (lod ? 2 : 4); i++) g += bloom((100 + (r() * 2 - 1) * t[1]).toFixed(1), (t[0] - 14 - r() * 3).toFixed(1), (0.75 + r() * 0.3).toFixed(2)); });
+    // 成年油桐：自然錯落傘狀分枝與圓潤不對稱樹冠
+    g += limbC('M100 206C99 175 103 145 98 118', 9, 'trunk-smooth', 'trunk-smooth-dark') +
+      limbC('M100 144C82 132 62 124 48 112', 4.5, 'trunk-smooth', 'trunk-smooth-dark') +
+      limbC('M100 132C120 120 140 112 154 98', 4.5, 'trunk-smooth', 'trunk-smooth-dark') +
+      limbC('M98 120C90 100 84 86 76 74', 4, 'trunk-smooth', 'trunk-smooth-dark') +
+      limbC('M98 118C108 98 118 84 128 72', 4, 'trunk-smooth', 'trunk-smooth-dark');
+    var winter = mo === 12 || mo <= 2, seasonBloom = mo === 4 || mo === 5;
+    var crown = winter
+      ? [[52, 108, 20, 12, 0], [148, 96, 22, 13, 0], [102, 84, 28, 15, 1]]
+      : [[52, 108, 28, 16, 0], [148, 96, 30, 17, 0], [78, 72, 32, 18, 1], [126, 70, 30, 17, 1], [102, 86, 38, 20, 2]];
+    crown.forEach(function (c, k) {
+      g += sp(blob(c[0], c[1], c[2], c[3], 61 + k * 7, 10, 0.14), V(cols[c[4]]), V('line'), 1.3);
+      if (!lod && !winter) g += heartLeaf((c[0] + (k % 2 ? 6 : -6)).toFixed(1), (c[1] + c[3] * 0.35).toFixed(1), ((k - 2) * 18).toFixed(0), 0.78, V(cols[c[4] === 2 ? 1 : 2]));
+    });
+    var flowerSpots = [[50, 96, 1.05], [82, 60, 1.15], [124, 58, 1.1], [150, 84, 1.0], [104, 78, 1.1], [66, 86, 0.95], [136, 76, 0.95]];
+    if (seasonBloom || idx === 4 || idx === 5) {
+      var bn = lod ? 4 : (idx === 5 ? 7 : 5);
+      for (i = 0; i < bn; i++) { var fp = flowerSpots[i % flowerSpots.length]; g += bloom(fp[0], fp[1], fp[2] * (idx === 5 ? 1.12 : 1)); }
+      if (seasonBloom || idx === 5) for (i = 0; i < (lod ? 3 : 5); i++) g += bloom((68 + i * 16 + r() * 5).toFixed(1), (207 + r() * 3).toFixed(1), 0.7); // 五月雪落花
+    }
     if (idx === 5) {
-      tiers.forEach(function (t) { for (i = 0; i < (lod ? 3 : 6); i++) g += bloom((100 + (r() * 2 - 1) * t[1]).toFixed(1), (t[0] - 14 - r() * 4).toFixed(1), (1.15 + r() * 0.4).toFixed(2)); });
-      for (i = 0; i < (lod ? 2 : 4); i++) { var nx = 100 + (r() * 2 - 1) * 40, ny = 120 + r() * 40; g += '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="4.2" fill="' + V('pod') + '" stroke="' + V('line') + '" stroke-width="1"/><circle cx="' + (nx - 1.3).toFixed(1) + '" cy="' + (ny - 1.5).toFixed(1) + '" r="1.2" fill="' + V('pod-hi') + '"/>'; }
-      for (i = 0; i < (lod ? 3 : 6); i++) g += bloom((64 + i * 14 + r() * 6).toFixed(1), (207 + r() * 3).toFixed(1), 0.7); // 落佇土裡个桐花
+      for (i = 0; i < (lod ? 2 : 4); i++) { var nx = 72 + i * 18 + (r() - 0.5) * 8, ny = 104 + r() * 20; g += '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="4.2" fill="' + V('pod') + '" stroke="' + V('line') + '" stroke-width="1"/><circle cx="' + (nx - 1.3).toFixed(1) + '" cy="' + (ny - 1.5).toFixed(1) + '" r="1.2" fill="' + V('pod-hi') + '"/>'; }
     }
     return g + (idx >= 4 ? sparkle(160, 70, 0.8) : '');
   }
 
-  // 臺灣欒樹：瘦高个花瓶形樹冠（比闊還高），細幹；羽毛一樣个二回羽狀複葉，偏藍个中綠；開花係頂上金黃花穗，結果係粉紅色紙燈籠
-  function luanTree(idx, lod) {
-    var g = groundBase(idx), r = rng(23), i, p, FR;
-    if (idx === 1) return g + limbC('M100 204C100 196 100 188 100 180', 2.6, 'trunk-luan', 'trunk-luan-dark') + frond(100, 182, 0, 22, 0.85, 'leaf-luan-light', 'leaf-luan-dark') + frond(100, 190, -70, 14, 0.7, 'leaf-luan', 'leaf-luan-dark') + sparkle(130, 150, 0.8);
+  // 臺灣欒樹：瘦高花瓶形樹冠、二回羽狀複葉；專屬四色季節變化（3–8 月翠綠、9–10 月金黃花穗、11 月粉紅氣囊蒴果、12–2 月黃褐冬葉＋乾燥褐果）
+  function luanTree(idx, lod, mo) {
+    mo = nowMonth(mo);
+    var g = groundBase(idx), r = rng(23), i, p, FR, st = luanSeason(mo), winter = st === 'winter';
+    var lc1 = winter ? 'leaf-luan-winter' : 'leaf-luan', lc2 = winter ? 'leaf-luan-winter-light' : 'leaf-luan-light', ld = winter ? 'leaf-luan-winter-dark' : 'leaf-luan-dark';
+    if (idx === 1) return g + limbC('M100 204C100 196 100 188 100 180', 2.6, 'trunk-luan', 'trunk-luan-dark') + frond(100, 182, 0, 22, 0.85, lc2, ld) + frond(100, 190, -70, 14, 0.7, lc1, ld) + sparkle(130, 150, 0.8);
     if (idx === 2) {
       g += limbC('M100 206C99 190 102 170 100 146', 5, 'trunk-luan', 'trunk-luan-dark');
-      return g + frond(100, 150, 0, 34, 0.95, 'leaf-luan-light', 'leaf-luan-dark') + frond(100, 158, -62, 28, 0.9, 'leaf-luan', 'leaf-luan-dark') + frond(100, 158, 62, 28, 0.9, 'leaf-luan', 'leaf-luan-dark') + frond(100, 168, -90, 20, 0.8, 'leaf-luan-light', 'leaf-luan-dark') + sparkle(130, 120, 0.8);
+      return g + frond(100, 150, 0, 34, 0.95, lc2, ld) + frond(100, 158, -62, 28, 0.9, lc1, ld) + frond(100, 158, 62, 28, 0.9, lc1, ld) + frond(100, 168, -90, 20, 0.8, lc2, ld) + sparkle(130, 120, 0.8);
     }
     g += limbC('M100 206C98 184 103 156 100 118', 9, 'trunk-luan', 'trunk-luan-dark') + limbC('M100 126C90 116 84 106 82 94', 4, 'trunk-luan', 'trunk-luan-dark') + limbC('M100 122C110 112 117 102 118 90', 4, 'trunk-luan', 'trunk-luan-dark') + limbC('M100 108C100 96 100 84 100 70', 4, 'trunk-luan', 'trunk-luan-dark');
-    g += sp(blob(100, 86, 38, 56, 71, 12, 0.1), V('leaf-luan-dark'), null, 0, ' opacity=".28"'); // 花瓶形底影，托出整體輪廓
+    g += sp(blob(100, 86, 38, 56, 71, 12, 0.1), V(ld), null, 0, ' opacity="' + (winter ? '.2' : '.3') + '"'); // 花瓶形底影
     FR = [[82, 100, -75, 38], [118, 98, 75, 38], [84, 84, -40, 36], [116, 82, 40, 36], [100, 76, 0, 34], [90, 62, -22, 32], [110, 60, 22, 32], [100, 46, 0, 26], [82, 112, -95, 28], [118, 110, 95, 28]];
-    FR.forEach(function (f, k) { if (lod && k % 2 === 1) return; g += frond(f[0], f[1], f[2], f[3] * 1.12, 1.15, k % 2 ? 'leaf-luan' : 'leaf-luan-light', 'leaf-luan-dark'); });
-    if (idx === 4) for (i = 0; i < (lod ? 4 : 8); i++) { // 頂上金黃花穗
-      p = [100 + (r() - 0.5) * 50, 40 + r() * 36];
-      g += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')"><path d="M0 10L0 -2" stroke="' + V('line') + '" stroke-width="1"/>' + [[0, -5, 2.4], [-3, -1, 2.2], [3, -1, 2.2], [-3.6, 3.4, 2], [3.6, 3.4, 2], [0, 2.6, 2.2], [0, 7, 1.8]].map(function (b) { return '<circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] + '" fill="' + V('flower') + '" stroke="' + V('line') + '" stroke-width=".5"/>'; }).join('') + '</g>';
+    FR.forEach(function (f, k) {
+      if (lod && k % 2 === 1) return;
+      if (winter && k >= 8) return; // 冬季外層葉疏落
+      g += frond(f[0], f[1], f[2], f[3] * 1.12, winter ? 0.98 : 1.15, k % 2 ? lc1 : lc2, ld);
+    });
+    if (st === 'bloom' || (st === 'green' && idx === 4)) { // 金黃花穗（9–10 月全樹開花，或非花期第 4 階示意）
+      var pn = lod ? 4 : 7;
+      for (i = 0; i < pn; i++) { p = [100 + (r() - 0.5) * 48, 40 + r() * 32]; g += luanPanicle(p[0].toFixed(1), p[1].toFixed(1), 0.95); }
+      if (mo === 10) { // 10 月金黃花序摎粉紅氣囊同樹（黃紅交織）
+        [[74, 86], [126, 84], [102, 64]].forEach(function (pt, k) { if (!lod || k < 2) g += lanternCluster(pt[0], pt[1], 0.85, false); });
+      }
+    } else if (st === 'fruit' || (st === 'green' && idx === 5)) { // 粉紅氣囊蒴果（11 月或第 5 階）
+      var fn = lod ? 5 : 9;
+      for (i = 0; i < fn; i++) { p = inEllipse(r, 100, 82, 34, 42, 0.92); g += lanternCluster(p[0].toFixed(1), p[1].toFixed(1), (0.8 + r() * 0.3).toFixed(2), false); }
+    } else if (winter) { // 冬季乾燥褐化蒴果
+      var wn = lod ? 4 : 7;
+      for (i = 0; i < wn; i++) { p = inEllipse(r, 100, 84, 32, 40, 0.9); g += lanternCluster(p[0].toFixed(1), p[1].toFixed(1), (0.78 + r() * 0.28).toFixed(2), true); }
     }
-    if (idx === 5) for (i = 0; i < (lod ? 8 : 16); i++) { p = inEllipse(r, 100, 84, 36, 46, 0.95); g += lantern(p[0].toFixed(1), p[1].toFixed(1), ((r() - 0.5) * 30).toFixed(0), (0.8 + r() * 0.4).toFixed(2)); }
     return g + (idx >= 4 ? sparkle(150, 50, 0.8) : '');
   }
 
-  // 柿樹：圓潤、略不規則而疏朗个樹冠（葉堆之間透得出天），深色粗糙个彎曲樹幹；寬橢圓亮面葉，深綠；結果个時節葉仔轉橘紅
-  function persimmonTree(idx, lod) {
+  // 柿樹：圓潤疏朗樹冠，深色粗糙彎幹；9–11 月紅葉掛橘柿，12–2 月落葉寒枝
+  function persimmonTree(idx, lod, mo) {
+    mo = nowMonth(mo);
     var g = groundBase(idx), r = rng(29), i, cols = ['leaf-persimmon-dark', 'leaf-persimmon', 'leaf-persimmon-light'], T = ['trunk-rough', 'trunk-rough-dark'];
     if (idx === 1) {
       g += limbC('M100 204C99 192 101 182 100 170', 3, T[0], T[1]);
@@ -652,7 +743,13 @@
     }
     g += limbC('M100 206C94 188 107 170 98 150C94 138 101 128 100 114', 13, T[0], T[1]) + limbC('M99 152C84 144 70 140 54 128', 5, T[0], T[1]) + limbC('M101 140C116 132 130 130 148 120', 5, T[0], T[1]) + limbC('M99 128C94 116 88 108 80 98', 4, T[0], T[1]) + limbC('M101 122C108 112 116 104 124 98', 4, T[0], T[1]);
     g += '<path d="M93 196L97 190M102 188L106 182M95 176L99 172M101 164L104 158" stroke="' + V(T[1]) + '" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>'; // 粗糙樹皮
-    var cs = [[50, 118, 22, 14], [82, 96, 25, 14], [122, 94, 25, 14], [150, 114, 22, 14], [100, 122, 20, 10], [98, 74, 18, 10]], autumn = idx === 5;
+    var winter = mo === 12 || mo <= 2, cs = [[50, 118, 22, 14], [82, 96, 25, 14], [122, 94, 25, 14], [150, 114, 22, 14], [100, 122, 20, 10], [98, 74, 18, 10]];
+    if (winter) {
+      g += limbC('M54 128L44 114M148 120L158 108M80 98L72 82M124 98L134 82', 2.4, T[0], T[1]); // 冬日落葉寒枝
+      if (idx === 5) g += pfruit(58, 126, 1.05) + pfruit(140, 118, 1.0); // 枝頭殘留冬柿
+      return g;
+    }
+    var seasonAutumn = mo >= 9 && mo <= 11, autumn = seasonAutumn || idx === 5;
     cs.forEach(function (c, k) {
       var au = autumn && (k === 1 || k === 3 || k === 5);
       g += sp(blob(c[0], c[1], c[2], c[3], 51 + k * 5, 8, 0.24), V(au ? 'leaf-autumn-dark' : cols[0]), V('line'), 1.3) + sp(blob(c[0] - 2, c[1] - 2, c[2] * 0.78, c[3] * 0.72, 53 + k * 5, 8, 0.24), V(au ? 'leaf-autumn' : cols[1]), null, 0);
@@ -662,11 +759,11 @@
       }
     });
     if (idx === 4) for (i = 0; i < (lod ? 6 : 14); i++) { var cc = cs[Math.floor(r() * cs.length)], q2 = inEllipse(r, cc[0], cc[1], cc[2], cc[3]); g += '<g transform="translate(' + q2[0].toFixed(1) + ' ' + q2[1].toFixed(1) + ')"><ellipse cx="0" cy="0" rx="3.3" ry="2.4" fill="' + V('flower-hi') + '" stroke="' + V('line') + '" stroke-width=".7"/><circle cx="0" cy="-.6" r="1" fill="' + V('calyx') + '"/></g>'; }
-    if (idx === 5) for (i = 0; i < (lod ? 6 : 13); i++) { var c3 = cs[Math.floor(r() * cs.length)], q3 = inEllipse(r, c3[0], c3[1] + c3[3] * 0.4, c3[2] * 0.8, c3[3] * 0.5); g += pfruit(q3[0].toFixed(1), (q3[1] + 3).toFixed(1), (0.95 + r() * 0.4).toFixed(2)); }
+    if (seasonAutumn || idx === 5) for (i = 0; i < (lod ? 6 : 13); i++) { var c3 = cs[Math.floor(r() * cs.length)], q3 = inEllipse(r, c3[0], c3[1] + c3[3] * 0.4, c3[2] * 0.8, c3[3] * 0.5); g += pfruit(q3[0].toFixed(1), (q3[1] + 3).toFixed(1), (0.95 + r() * 0.4).toFixed(2)); }
     return g + (idx >= 4 ? sparkle(160, 64, 0.8) : '');
   }
   var SPFN = { tung: tungTree, camphor: camphorTree, luan: luanTree, persimmon: persimmonTree };
-  function speciesTree(kind, idx, lod) { return idx === 0 ? treeSvg(0, lod) : SPFN[kind](idx, lod); } // 種子：幾種樹仁看起來差無偌多
+  function speciesTree(kind, idx, lod, mo) { return idx === 0 ? treeSvg(0, lod, 'common', false, mo) : SPFN[kind](idx, lod, mo); } // 種子：幾種樹仁看起來差無偌多
   // 圖鑑：還無解鎖个樹種，淨顯示剪影摎「？」
   // ---- 大粒果實（G1b-2）：收成那一輪若是大粒，樹上多一顆明顯較大个果實（現有果實圖放大 1.6 倍）＋一圈光暈 ----
   function tungFruit(x, y, sc) { // 桐子：圓圓个青褐色果
@@ -682,8 +779,8 @@
     else o += pod(x - 2, y - 12, 0, sc);
     return o + sparkle(x + 22, y - 18, 0.9) + sparkle(x - 24, y + 10, 0.6);
   }
-  function treeSvg(idx, lod, kind, big) {
-    var s = treeSvg0(idx, lod, kind);
+  function treeSvg(idx, lod, kind, big, mo) {
+    var s = treeSvg0(idx, lod, kind, mo);
     return big && idx === 5 ? s + bigFruit(kind) : s;
   }
 
@@ -765,7 +862,7 @@
         '--hg-on-water:#ffffff;--hg-soft:#3d5a47;--hg-pane-bg:#ffffff;--hg-pane-text:#1e293b;--hg-pane-border:#cbd5e1;' +
         '--hg-leaf-camphor-dark:#7fb43c;--hg-leaf-camphor:#a6d048;--hg-leaf-camphor-light:#d2ea74;--hg-leaf-new:#e0705a;--hg-trunk-grey:#9a8a7a;--hg-trunk-grey-dark:#6d5f52;' +
         '--hg-leaf-tung-dark:#3c9a5a;--hg-leaf-tung:#5fbb78;--hg-leaf-tung-light:#8fdca0;--hg-trunk-smooth:#b4b4ac;--hg-trunk-smooth-dark:#868a8a;' +
-        '--hg-leaf-luan-dark:#3f8e86;--hg-leaf-luan:#6cbab0;--hg-leaf-luan-light:#a4dccf;--hg-trunk-luan:#a88c74;--hg-trunk-luan-dark:#76604c;' +
+        '--hg-leaf-luan-dark:#2f7d44;--hg-leaf-luan:#4da85b;--hg-leaf-luan-light:#87cf7e;--hg-leaf-luan-winter-dark:#8d7b3a;--hg-leaf-luan-winter:#bfa24c;--hg-leaf-luan-winter-light:#dfc472;--hg-lantern-dry:#b38456;--hg-lantern-dry-hi:#d9b388;--hg-crystal:#eef6fa;--hg-crystal-hi:#ffffff;--hg-charcoal:#2b2b2e;--hg-charcoal-hi:#55555c;--hg-trunk-luan:#a88c74;--hg-trunk-luan-dark:#76604c;' +
         '--hg-leaf-persimmon-dark:#25643a;--hg-leaf-persimmon:#2f8346;--hg-leaf-persimmon-light:#92c97c;--hg-leaf-autumn-dark:#c4501e;--hg-leaf-autumn:#e8782e;--hg-leaf-autumn-hi:#ffb36a;--hg-trunk-rough:#5a4636;--hg-trunk-rough-dark:#33271f;' +
         '--hg-bloom-white:#ffffff;--hg-bloom-red:#d6322e;--hg-berry:#5a3f77;--hg-berry-hi:#8b6cab;--hg-lantern:#ee6b8c;--hg-lantern-hi:#ffc0d0;' +
         '--hg-orange:#f28c28;--hg-orange-hi:#ffc277;--hg-calyx:#6a8f3a;--hg-sil:#b8c4bb;--hg-sil-text:#ffffff;\n' +
@@ -779,7 +876,7 @@
         '--hg-water:#7cc4ff;--hg-on-water:#0b1b2b;--hg-soft:#b9d1c0;--hg-pane-bg:#2c2c2c;--hg-pane-text:#e0e0e0;--hg-pane-border:rgba(255,255,255,.2);' +
         '--hg-leaf-camphor-dark:#5f9a2e;--hg-leaf-camphor:#86b83c;--hg-leaf-camphor-light:#b4d95e;--hg-leaf-new:#ee8a74;--hg-trunk-grey:#7e7064;--hg-trunk-grey-dark:#4e443b;' +
         '--hg-leaf-tung-dark:#2a7a48;--hg-leaf-tung:#46a064;--hg-leaf-tung-light:#76cc90;--hg-trunk-smooth:#8e9296;--hg-trunk-smooth-dark:#5e6266;' +
-        '--hg-leaf-luan-dark:#2c6f74;--hg-leaf-luan:#4f9fa2;--hg-leaf-luan-light:#86cbc6;--hg-trunk-luan:#8a7258;--hg-trunk-luan-dark:#5a4838;' +
+        '--hg-leaf-luan-dark:#24633a;--hg-leaf-luan:#3d8c52;--hg-leaf-luan-light:#6dc077;--hg-leaf-luan-winter-dark:#6e602e;--hg-leaf-luan-winter:#9c843c;--hg-leaf-luan-winter-light:#c4ab5c;--hg-lantern-dry:#966d46;--hg-lantern-dry-hi:#bfa07a;--hg-crystal:#c8dce8;--hg-crystal-hi:#f0f8ff;--hg-charcoal:#36363c;--hg-charcoal-hi:#6c6c76;--hg-trunk-luan:#8a7258;--hg-trunk-luan-dark:#5a4838;' +
         '--hg-leaf-persimmon-dark:#1c4f33;--hg-leaf-persimmon:#2a6e43;--hg-leaf-persimmon-light:#6cae78;--hg-leaf-autumn-dark:#b24a22;--hg-leaf-autumn:#ec8a40;--hg-leaf-autumn-hi:#ffc080;--hg-trunk-rough:#7a604c;--hg-trunk-rough-dark:#3a2d24;' +
         '--hg-bloom-white:#f3ecff;--hg-bloom-red:#ee5a52;--hg-berry:#8e6db0;--hg-berry-hi:#c3a6e0;--hg-lantern:#f27d9c;--hg-lantern-hi:#ffd0dc;' +
         '--hg-orange:#f5a040;--hg-orange-hi:#ffd9a0;--hg-calyx:#8ab35a;--hg-sil:#4a5a52;--hg-sil-text:#2c2c2c;\n' +
@@ -867,7 +964,8 @@
       '@keyframes hg-fadein{from{opacity:0}to{opacity:1}}' +
       '.hg-flame{transform-box:fill-box;transform-origin:50% 100%;animation:hg-flick 1.6s ease-in-out infinite}' +
       '@keyframes hg-flick{0%,100%{transform:scale(1,1)}50%{transform:scale(.9,1.1)}}' +
-      '@media (prefers-reduced-motion: reduce){.hg-flame{animation:none}.hg-half{display:none}.hg-cut-stage{height:auto;width:auto}.hg-prize{position:static;animation:none}.hg-cut-text{animation:none}}';
+      '@media (prefers-reduced-motion: reduce){.hg-flame{animation:none}.hg-half{display:none}.hg-cut-stage{height:auto;width:auto}.hg-prize{position:static;animation:none}.hg-cut-text{animation:none}}' +
+      '.hg-ico{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.22em}.hg-fly .hg-ico{width:1.9rem;height:1.9rem;vertical-align:middle}.hg-prize .hg-ico{width:2.6rem;height:2.6rem;vertical-align:middle}';
     document.head.appendChild(st);
   }
 
@@ -893,7 +991,8 @@
   };
   // 樹个貼圖：把 treeSvg 个 CSS 變數換成實際顏色，做成獨立 SVG 圖片，快取起來（毋使每擺重畫）
   function spriteFor(stage, lod, cardEl, onReady, kind, big) {
-    return loadSprite((isDark() ? 'd' : 'l') + (kind || 'common') + stage + (lod ? 'l' : 'f') + (big ? 'b' : ''), function () { return treeSvg(stage, lod, kind, big); }, cardEl);
+    var mo = nowMonth(), sk = seasonKey(kind || 'common', mo);
+    return loadSprite((isDark() ? 'd' : 'l') + (kind || 'common') + '-' + sk + '-' + stage + (lod ? 'l' : 'f') + (big ? 'b' : ''), function () { return treeSvg(stage, lod, kind, big, mo); }, cardEl);
   }
   // 裝飾个貼圖（同樹，快取）
   function decoSpriteFor(k, lod, cardEl) {
@@ -1019,7 +1118,7 @@
         var on = it.i === state.sel;
         out += '<g transform="' + it.tf + '">' +
           (on && state.plots.length > 1 ? '<ellipse cx="100" cy="210" rx="56" ry="10" fill="none" stroke="var(--hg-water)" stroke-width="4"/>' : '') +
-          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod, it.q.k) + '</g></g>' +
+          '<g class="hg-tree' + (on && popped ? ' pop' : '') + '">' + treeSvg(stageIndex(it.q.n, it.q.k), lod, it.q.k, it.q.big, nowMonth()) + '</g></g>' +
           (on ? '<text class="hg-label" x="' + it.sx.toFixed(1) + '" y="' + Math.max(14, it.gy - 215 * it.sc - 4).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--hg-pane-text)" stroke="var(--hg-pane-bg)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' + esc(CAT.species(it.q.k).name) + '</text>' : '');
       });
       if (anyGlow) out = glowDefs() + out;
@@ -1172,7 +1271,7 @@
       var h = '';
       if (state.bigs.length) h += '<div class="hg-bigbar" role="status"><span>🎁 有 ' + state.bigs.length + ' 粒大粒還無切開</span><button type="button" class="hg-btn" data-hg="cutbig" data-p="' + esc(state.bigs[0].plot) + '" data-r="' + state.bigs[0].round + '">切開看覓</button></div>';
       var sd = selDeco && (state.decos || []).filter(function (z) { return z.id === selDeco; })[0];
-      if (sd) h += '<div class="hg-decobar"><span>📍 選著：' + (ITEM_ICON[sd.k] || '📦') + ' ' + esc(itemName(sd.k)) + '</span><button type="button" class="hg-btn" data-hg="unplace">收回</button></div>';
+      if (sd) h += '<div class="hg-decobar"><span>📍 選著：' + itemIconHtml(sd.k) + ' ' + esc(itemName(sd.k)) + '</span><button type="button" class="hg-btn" data-hg="unplace">收回</button></div>';
       else selDeco = null;
       return h;
     }
@@ -1194,7 +1293,7 @@
     function matsHtml(rc) {
       return Object.keys(rc.in).map(function (it) {
         var have = state.warehouse[it] || 0, ok = have >= rc.in[it];
-        return '<span class="hg-mat ' + (ok ? 'ok' : 'no') + '"><span aria-hidden="true">' + (ITEM_ICON[it] || '📦') + '</span>' + esc(itemName(it)) + ' ' + have + '/' + rc.in[it] + '</span>';
+        return '<span class="hg-mat ' + (ok ? 'ok' : 'no') + '"><span aria-hidden="true">' + itemIconHtml(it) + '</span>' + esc(itemName(it)) + ' ' + have + '/' + rc.in[it] + '</span>';
       }).join(' ');
     }
     function recipeWhy(rc) {
@@ -1207,7 +1306,7 @@
       var wh = state.warehouse || {}, sh = state.short || {}, h = '';
       var items = Object.keys(CAT.ITEMS).filter(function (k) { return (wh[k] || 0) > 0 || (sh[k] || 0) > 0; });
       h += '<div class="hg-dex-h">🧺 倉庫（累積收成 ' + state.harvTotal + ' 次）</div>' +
-        (items.length ? '<ul class="hg-wh">' + items.map(function (k) { return '<li><span aria-hidden="true">' + (ITEM_ICON[k] || '📦') + '</span> ' + esc(itemName(k)) + ' ×<b>' + (wh[k] || 0) + '</b>' + (sh[k] ? ' <span class="hg-short">⚠ 欠 ' + sh[k] + '</span>' : '') + '</li>'; }).join('') + '</ul>'
+        (items.length ? '<ul class="hg-wh">' + items.map(function (k) { return '<li><span aria-hidden="true">' + itemIconHtml(k) + '</span> ' + esc(itemName(k)) + ' ×<b>' + (wh[k] || 0) + '</b>' + (sh[k] ? ' <span class="hg-short">⚠ 欠 ' + sh[k] + '</span>' : '') + '</li>'; }).join('') + '</ul>'
           : '<div class="hg-note">倉庫還空空。樹打子以後，選著那欉按「收成」。</div>');
       if (Object.keys(sh).length) h += '<div class="hg-note">⚠ 欠：另一台裝置用掉了，收成補回來前毋能再用。</div>';
       if (state.bigs.length) {
@@ -1218,19 +1317,19 @@
       if (state.pending.length) {
         h += '<div class="hg-dex-h">⏳ 加工中</div><ul class="hg-wh">' + state.pending.map(function (p) {
           var rc = CAT.RECIPES[p.r], o = Object.keys(rc.out)[0];
-          return '<li><span aria-hidden="true">' + (ITEM_ICON[o] || '📦') + '</span> ' + esc(itemName(o)) + ' 還要 ' + leftText(p.ready) + '</li>';
+          return '<li><span aria-hidden="true">' + itemIconHtml(o) + '</span> ' + esc(itemName(o)) + ' 還要 ' + leftText(p.ready) + '</li>';
         }).join('') + '</ul>';
       }
       h += '<div class="hg-dex-h">🔨 加工／合成</div>' + Object.keys(CAT.RECIPES).map(function (id) {
         var rc = CAT.RECIPES[id], why = recipeWhy(rc), o = Object.keys(rc.out)[0];
-        return '<div class="hg-rec" data-r="' + id + '"><div class="hg-rec-info"><b><span aria-hidden="true">' + (ITEM_ICON[o] || '📦') + '</span> ' + esc(itemName(o)) + (rc.out[o] > 1 ? ' ×' + rc.out[o] : '') + '</b> <small>' + (rc.kind === 'process' ? '加工' : '合成') + (rc.wait > 0 ? '・要等 ' + waitText(rc.wait) : '') + (rc.months ? '・限 ' + rc.months.join('、') + ' 月' : '') + '</small><br>' + matsHtml(rc) +
+        return '<div class="hg-rec" data-r="' + id + '"><div class="hg-rec-info"><b><span aria-hidden="true">' + itemIconHtml(o) + '</span> ' + esc(itemName(o)) + (rc.out[o] > 1 ? ' ×' + rc.out[o] : '') + '</b> <small>' + (rc.kind === 'process' ? '加工' : '合成') + (rc.wait > 0 ? '・要等 ' + waitText(rc.wait) : '') + (rc.months ? '・限 ' + rc.months.join('、') + ' 月' : '') + '</small><br>' + matsHtml(rc) +
           (why ? '<span class="hg-why">' + esc(why) + '</span>' : '') + '</div><button type="button" class="hg-btn" data-hg="craft" data-r="' + id + '"' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>做</button></div>';
       }).join('');
       var putable = Object.keys(CAT.ITEMS).filter(function (k) { return CAT.ITEMS[k].place && (wh[k] || 0) > 0; });
       if (putable.length) {
         h += '<div class="hg-dex-h">🪧 可以放个東西 <small>（放好以後，點庭院裡个東西就做得收回）</small></div>' + putable.map(function (k) {
           var on = placing === 'item:' + k;
-          return '<div class="hg-row"><span><span aria-hidden="true">' + (ITEM_ICON[k] || '📦') + '</span> ' + esc(itemName(k)) + ' ×<b>' + wh[k] + '</b>' + (state.placed[k] ? ' <small>（庭院放著 ' + state.placed[k] + '）</small>' : '') + '</span><button type="button" class="hg-btn' + (on ? ' on' : '') + '" data-hg="putitem" data-k="' + k + '">' + (on ? '取消' : '放') + '</button></div>';
+          return '<div class="hg-row"><span><span aria-hidden="true">' + itemIconHtml(k) + '</span> ' + esc(itemName(k)) + ' ×<b>' + wh[k] + '</b>' + (state.placed[k] ? ' <small>（庭院放著 ' + state.placed[k] + '）</small>' : '') + '</span><button type="button" class="hg-btn' + (on ? ' on' : '') + '" data-hg="putitem" data-k="' + k + '">' + (on ? '取消' : '放') + '</button></div>';
         }).join('');
       }
       var known = state.unlocked.filter(function (k) { return CAT.SPECIES[k]; }), all = Object.keys(CAT.SPECIES);
@@ -1347,7 +1446,9 @@
           setTimeout(function () {
             var yd2 = el.querySelector('.hg-yard');
             if (!yd2) return;
-            var fl = document.createElement('span'); fl.className = 'hg-fly'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = ITEM_ICON[z.item] || '📦'; yd2.appendChild(fl);
+            var fl = document.createElement('span'); fl.className = 'hg-fly'; fl.setAttribute('aria-hidden', 'true');
+            if (ITEM_SVG[z.item]) fl.innerHTML = ITEM_SVG[z.item]; else fl.textContent = ITEM_ICON[z.item] || '📦';
+            yd2.appendChild(fl);
             setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 900);
           }, i * 260);
         });
@@ -1713,7 +1814,8 @@
     recompute: function () { rebuild(); if (dock.refresh) dock.refresh(); }, // 合成紀錄（guarden 欄位）有變，重算倉庫
     getLedger: function () { return JSON.parse(JSON.stringify(G)); }, // 原始帳本（除錯、測試用）
     getDevice: function () { return local.dev; },
-    __treeSvg: function (stage, lod, kind, big) { return treeSvg(stage, lod, kind, big); }, // 測試、截圖用：樹个 SVG 內容
+    __treeSvg: function (stage, lod, kind, big, month) { return treeSvg(stage, lod, kind, big, month); }, // 測試、截圖用：樹个 SVG 內容
+    __itemSvg: function (k) { return itemIconHtml(k); }, // 測試、截圖用：物品圖示 SVG／emoji
     __decoSvg: function (k, lod) { return decoSvg(k, lod); }, // 測試、截圖用：裝飾个 SVG 內容
     __cam: function () { return saved3 ? JSON.parse(JSON.stringify(saved3)) : null; }, // 測試、除錯用
     __view: function () { return allViews.length ? allViews[allViews.length - 1] : null; },
