@@ -4578,7 +4578,6 @@ function updateAudioProgressInset() {
   const radius = Math.min(50, panel.offsetHeight / 2);
   panel.style.setProperty('--bar-inset', `${radius}px`);
 }
-window.addEventListener('resize', updateAudioProgressInset);
 
 function updateNewAudioControlsVisibility() {
   // 蝸牛殼紋鈕淨在自動放送排程中顯示（暫停時繼續顯示，停止時才隱藏）；樣式見 style.css
@@ -9155,6 +9154,9 @@ function initializeAppUI() {
     },
     true,
   );
+
+  // 視窗縮放時重量控制列圓角，進度條長度跟著走（放在這兜，毋放最上層：測試用个 node 沙盒無 window.addEventListener）
+  window.addEventListener('resize', updateAudioProgressInset);
 
   // 控制列上緣進度條：任何音檔（詞、句、單獨點放）个播放進度。過渡音另在 playTransitionSegmentSequence 內推進。
   document.addEventListener(
