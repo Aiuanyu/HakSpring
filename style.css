@@ -260,7 +260,9 @@ td[data-label="詞彙"],
     /* font-family: initial !important; */
 
     rt {
-      font-size: initial !important;
+      /* 原本 initial（＝固定 16px），Firefox 用 adjustRubyFontSize 縮外層 ruby 時，變調數字毋會跟著縮。
+         改相對單位：外層 ruby 預設 30px 時約 16.5px，視覺大小摎舊值差無幾。 */
+      font-size: 0.55em !important;
       color: inherit;
     }
   }
