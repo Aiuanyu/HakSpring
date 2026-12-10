@@ -1090,25 +1090,29 @@ td[data-label='詞彙'] > .cell-flex > .cell-text {
   min-width: 0;
   text-align: center;
 }
-/* 窄螢幕（卡片式，td 內容靠左、左邊有「詞彙」標籤）：掛在左外側會壓著標籤，改回正常流程，按鈕在詞目左邊並排 */
+/* 窄螢幕（卡片式）：主表个 data-label 標籤（詞彙／例句）毋再顯示，原本留畀標籤个左邊空位（td 15% padding）
+   轉畀按鈕：按鈕絕對定位，掛在文字區左外側（超出文字區、還在 td 內），詞目摎例句个文字起點對齊。 */
 @media (max-width: 768px) {
-  td[data-label='詞彙'] > .cell-flex {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5em;
-    width: auto;
-    max-width: none;
-    margin: 0;
+  #category-table td[data-label]::before {
+    display: none;
   }
-  td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {
-    position: relative; /* 漣漪偽元素以按鈕自己為定位基準，毋可用 static */
-    top: auto;
-    right: auto;
-    flex: none;
+  td[data-label='詞彙'] > .cell-flex {
+    position: static; /* 按鈕以 td（卡片式已經 position: relative）做定位基準 */
+    display: block;
+    width: auto;
     margin: 0;
   }
   td[data-label='詞彙'] > .cell-flex > .cell-text {
     text-align: left;
+  }
+  td[data-label='詞彙'] > .cell-flex > .cell-audio-btn,
+  td[data-label='例句'] > .cell-audio-btn {
+    position: absolute;
+    float: none;
+    top: 0.5em;
+    right: auto;
+    left: max(4px, calc(15% - 34px - 0.5em));
+    margin: 0;
   }
 }
 /* flex 是區塊，後背原本分隔詞目摎詞義个 <br> 毋使再斷一行（<br> 留著，供其他模組切詞目用） */

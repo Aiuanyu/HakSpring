@@ -731,26 +731,16 @@ function adjustRubyFontSize(targetElement) {
     availableWidth = tdElement.clientWidth - buffer;
   }
 
-  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：
-  // - 寬螢幕（按鈕掛在詞目左外側）：CSS 已經用 td 左右 padding 預留按鈕位置，詞目真正个可用寬度＝td 內容區（扣 padding）。
-  // - 窄螢幕（按鈕在詞目左邊並排）：照原本卡片算法，再扣掉按鈕寬摎間隙（蝸牛隱藏時毋使扣）。
+  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：兩種版面按鈕都掛在文字區左外側（絕對定位），位置由 td 左右 padding 預留。
+  // - 寬螢幕：詞目真正个可用寬度＝td 內容區（扣左右 padding）。
+  // - 窄螢幕（卡片式）：照原本卡片算法（已經扣 padding-left），毋使再扣。
   const cellFlexBox = rubyElement.closest('.cell-flex');
-  if (cellFlexBox) {
-    const mark = cellFlexBox.querySelector(':scope > .cell-audio-btn');
-    if (mark) {
-      const markStyle = window.getComputedStyle(mark);
-      if (markStyle.position === 'absolute') {
-        availableWidth =
-          tdElement.clientWidth -
-          (parseFloat(computedTdStyle.paddingLeft) || 0) -
-          (parseFloat(computedTdStyle.paddingRight) || 0) -
-          buffer;
-      } else if (markStyle.display !== 'none') {
-        availableWidth -=
-          (parseFloat(markStyle.width) || 0) +
-          (parseFloat(window.getComputedStyle(cellFlexBox).columnGap) || 0);
-      }
-    }
+  if (cellFlexBox && !isCardMode) {
+    availableWidth =
+      tdElement.clientWidth -
+      (parseFloat(computedTdStyle.paddingLeft) || 0) -
+      (parseFloat(computedTdStyle.paddingRight) || 0) -
+      buffer;
   }
 
   // 地區變體（.variant）：ruby 左爿有 badge 標籤摎 gap，愛先扣掉
