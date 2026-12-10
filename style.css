@@ -1056,16 +1056,27 @@ tr.paused-playback .cell-audio-btn.playing::after,
   animation: none;
   opacity: 0;
 }
+tr.paused-playback .cell-speaker-btn.playing .spk-wave-long {
+  animation: none;
+  opacity: 1;
+}
 tr.paused-playback .cell-transition-btn.playing .cell-audio-icon,
 .cell-transition-btn.transition-paused .cell-audio-icon {
   animation-play-state: paused;
 }
 /* 詞格：容器縮到詞目（ruby）寬度並置中；按鈕絕對定位掛在詞目左外側，毋占寬度、毋影響置中。
-   max-width 左右各預留按鈕摎間隙，長詞目寧可早折行，也毋會讓按鈕跑出 td 去壓著隔壁格。 */
+   按鈕位置由 td 左右 padding 預留（td.cell-audio-host），容器毋用百分比 max-width（Firefox 表格欄位个固有寬度計算會忽略，造成溢出）；
+   width: fit-content 本身就會被限制在 td 內容區寬度內，長詞目自然折行。 */
+@media (min-width: 769px) {
+  td.cell-audio-host {
+    padding-left: calc(2em + 34px);
+    padding-right: calc(2em + 34px);
+  }
+}
 td[data-label='詞彙'] > .cell-flex {
   position: relative;
+  width: -moz-fit-content;
   width: fit-content;
-  max-width: calc(100% - 2 * (34px + 1em));
   margin: 0 auto;
 }
 td[data-label='詞彙'] > .cell-flex > .cell-audio-btn {

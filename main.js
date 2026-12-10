@@ -731,20 +731,24 @@ function adjustRubyFontSize(targetElement) {
     availableWidth = tdElement.clientWidth - buffer;
   }
 
-  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：寬螢幕掛在詞目左外側，CSS 左右各預留「鈕寬＋間隙」，
-  // 窄螢幕則在詞目左邊並排佔一份。實際可用寬度愛扣掉這兜，毋才會判斷著 ruby 超出（Firefox 尤其會溢出 td）。
+  // 詞格按鈕（.cell-flex 內个喇叭／蝸牛鈕）：
+  // - 寬螢幕（按鈕掛在詞目左外側）：CSS 已經用 td 左右 padding 預留按鈕位置，詞目真正个可用寬度＝td 內容區（扣 padding）。
+  // - 窄螢幕（按鈕在詞目左邊並排）：照原本卡片算法，再扣掉按鈕寬摎間隙（蝸牛隱藏時毋使扣）。
   const cellFlexBox = rubyElement.closest('.cell-flex');
   if (cellFlexBox) {
     const mark = cellFlexBox.querySelector(':scope > .cell-audio-btn');
     if (mark) {
       const markStyle = window.getComputedStyle(mark);
-      const hanging = markStyle.position === 'absolute';
-      if (hanging || markStyle.display !== 'none') {
-        const markWidth = parseFloat(markStyle.width) || 0;
-        const markGap = hanging
-          ? parseFloat(markStyle.marginRight) || 0
-          : parseFloat(window.getComputedStyle(cellFlexBox).columnGap) || 0;
-        availableWidth -= (markWidth + markGap) * (hanging ? 2 : 1);
+      if (markStyle.position === 'absolute') {
+        availableWidth =
+          tdElement.clientWidth -
+          (parseFloat(computedTdStyle.paddingLeft) || 0) -
+          (parseFloat(computedTdStyle.paddingRight) || 0) -
+          buffer;
+      } else if (markStyle.display !== 'none') {
+        availableWidth -=
+          (parseFloat(markStyle.width) || 0) +
+          (parseFloat(window.getComputedStyle(cellFlexBox).columnGap) || 0);
       }
     }
   }
@@ -8575,6 +8579,15 @@ function initializeAppUI() {
     const nowPlaying = document.getElementById('nowPlaying');
     if (nowPlaying) {
       nowPlaying.removeAttribute('id');
+      // 放送中途暫停時留著个按鈕填色／td 色條，換列抑係停止放送就愛清掉
+      nowPlaying.classList.remove('paused-playback');
+      nowPlaying.querySelectorAll('.cell-speaker-btn.playing').forEach((b) => {
+        b.classList.remove('playing');
+        b.setAttribute('aria-pressed', 'false');
+      });
+      nowPlaying.querySelectorAll('td.cell-playing-audio').forEach((td) => {
+        td.classList.remove('cell-playing-audio');
+      });
     }
   }
 
@@ -8819,6 +8832,21 @@ function initializeAppUI() {
             fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
 
+  /**
+   * 放送中正在放个列（tr#nowPlaying），透過音檔自家（喇叭鈕、原生）暫停時，
+   * 也共整個放送暫停仝款套用 `paused-playback`（暫停呼吸動畫）；繼續放就移除。
+   * 自然播完（ended）、放送已停止（isPlaying 為 false）毋算暫停。
+   */
+  function syncRowPausedState(td, audio, isPlayingNow) {
+    const row = td.closest('tr');
+    if (!row || row.id !== 'nowPlaying') return;
+    if (isPlayingNow) {
+      row.classList.remove('paused-playback');
+    } else if (isPlaying && audio.paused && !audio.ended) {
+      row.classList.add('paused-playback');
+    }
+  }
+
   function makeCellAudioButton(extraClass, svg, label) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -8835,9 +8863,16 @@ function initializeAppUI() {
     const btn = makeCellAudioButton('cell-speaker-btn', CELL_SPEAKER_SVG, label);
     const sync = () => {
       const on = !audio.paused && !audio.ended;
-      btn.classList.toggle('playing', on);
+      const row = td.closest('tr');
+      // 放送中途暫停（整個放送暫停抑係音檔自家暫停）：按鈕動畫停，但 td 左邊色條摎填色維持，看得出停在佗一格
+      const pausedMid =
+        !on && audio.paused && !audio.ended && audio.currentTime > 0 &&
+        isPlaying && Boolean(row) && row.id === 'nowPlaying';
+      const lit = on || pausedMid;
+      btn.classList.toggle('playing', lit);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      td.classList.toggle('cell-playing-audio', on); // 整格標示：放詞抑句
+      td.classList.toggle('cell-playing-audio', lit); // 整格標示：放詞抑句
+      syncRowPausedState(td, audio, on);
     };
     ['play', 'playing', 'pause', 'ended', 'emptied', 'error', 'abort'].forEach((ev) =>
       audio.addEventListener(ev, sync),
@@ -8880,14 +8915,20 @@ function initializeAppUI() {
           ? singleLoopingAudio.transition
           : null;
       if (!clip || clip.dataset.keepNormalSpeed !== 'true') return;
+      const row = btn.closest('tr');
       if (clip.paused) {
         clip.play().catch((err) => console.error('繼續過渡音失敗', err));
         btn.classList.remove('transition-paused');
+        if (row) row.classList.remove('paused-playback');
       } else {
         clip.pause();
         btn.classList.add('transition-paused');
+        if (row) row.classList.add('paused-playback'); // 共音檔暫停仝款：該列暫停呼吸動畫
         // 若之後由整個放送个繼續鈕接手放，亦愛還原外觀
-        clip.addEventListener('play', () => btn.classList.remove('transition-paused'), { once: true });
+        clip.addEventListener('play', () => {
+          btn.classList.remove('transition-paused');
+          if (row) row.classList.remove('paused-playback');
+        }, { once: true });
       }
     });
     td.insertBefore(btn, td.firstChild);
@@ -8910,6 +8951,7 @@ function initializeAppUI() {
     }
     flex.appendChild(mark);
     flex.appendChild(text);
+    td.classList.add('cell-audio-host'); // 寬螢幕左右 padding 預留按鈕位置（見 style.css）
     td.insertBefore(flex, td.querySelector(':scope > br'));
   }
 
