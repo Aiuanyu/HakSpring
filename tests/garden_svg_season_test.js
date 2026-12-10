@@ -64,6 +64,8 @@ assert.ok(luan9.includes('--hg-flower') && !luan9.includes('--hg-lantern'), '9 �
 assert.ok(luan10.includes('--hg-flower') && luan10.includes('--hg-lantern'), '10 月金黃花序兼粉紅蒴果');
 assert.ok(luan11.includes('--hg-lantern') && !luan11.includes('--hg-flower') && !luan11.includes('--hg-lantern-dry'), '11 月粉紅氣囊蒴果');
 assert.ok(luan12.includes('--hg-leaf-luan-winter') && luan12.includes('--hg-lantern-dry'), '12 月冬葉黃褐＋乾燥褐果');
+const luan12Lod = HG.__treeSvg(3, true, 'luan', false, 12);
+assert.ok(luan12Lod.includes('M82.0 100.0') && luan12Lod.includes('M118.0 98.0'), 'lod 模式應保留左右對稱主羽葉');
 console.log('  ✅ 2. 臺灣欒樹 4 色季節變化 PASS');
 
 // 3. 柿樹季節變化＋大粒果實斷言
