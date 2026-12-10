@@ -1111,7 +1111,7 @@ td[data-label='詞彙'] > .cell-flex > .cell-text {
     float: none;
     top: 0.5em;
     right: auto;
-    left: max(4px, calc(15% - 34px - 0.5em));
+    left: 6px; /* 靠邊（避開播放中 4px 色條）；td 15% padding 夠放 34px 按鈕再留間隙 */
     margin: 0;
   }
 }
