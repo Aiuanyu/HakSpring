@@ -1033,12 +1033,14 @@ audio[data-skip='true'] {
   0% { opacity: 0; }
   50% { opacity: 1; }
 }
-/* 蝸牛鈕平常毋顯示，淨在自動放送排程中（含暫停）顯示；停止就隱藏。body.autoplay-session 由 main.js 个 updateNewAudioControlsVisibility 切換 */
+/* 蝸牛鈕平常毋顯示，淨在自動放送排程中（含暫停）顯示；停止就隱藏。body.autoplay-session 由 main.js 个 updateNewAudioControlsVisibility 切換。
+   查詞結果表無全表自動放送，蝸牛淨在單詞循環該列（tr.looping-row）顯示 */
 .cell-audio-btn.cell-transition-btn {
   display: none;
 }
-body.autoplay-session .cell-audio-btn.cell-transition-btn {
-  display: inline-flex;
+body.autoplay-session #category-table .cell-audio-btn.cell-transition-btn,
+tr.looping-row .cell-audio-btn.cell-transition-btn {
+  display: inline-flex; /* 主表：放送排程中全部顯示；查詞結果表：淨循環中該列顯示 */
 }
 /* 蝸牛播放中：殼紋本身 7 相旋轉（原創意，保留）；外圍另有共用个漣漪 */
 .cell-transition-btn.playing .cell-audio-icon {
@@ -1093,7 +1095,8 @@ td[data-label='詞彙'] > .cell-flex > .cell-text {
 /* 窄螢幕（卡片式）：主表个 data-label 標籤（詞彙／例句）毋再顯示，原本留畀標籤个左邊空位（td 15% padding）
    轉畀按鈕：按鈕絕對定位，掛在文字區左外側（超出文字區、還在 td 內），詞目摎例句个文字起點對齊。 */
 @media (max-width: 768px) {
-  #category-table td[data-label]::before {
+  #generated td[data-label='詞彙']::before,
+  #generated td[data-label='例句']::before {
     display: none;
   }
   td[data-label='詞彙'] > .cell-flex {
