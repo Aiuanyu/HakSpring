@@ -9067,6 +9067,7 @@ function initializeAppUI() {
       applyPlaybackSpeedAndPitch(clip);
 
       if (tickTimer) clearInterval(tickTimer);
+      let lastProgressAt = 0; // 進度條上擺更新時間
       tickTimer = setInterval(() => {
         if (finished || (signal && signal.aborted) || !activeAudio) return;
         const speed = Number.isFinite(g_playbackSpeed) && g_playbackSpeed > 0 ? g_playbackSpeed : 1.0;
@@ -9074,7 +9075,12 @@ function initializeAppUI() {
         const effectiveFadeSec = Math.min(fadeSec, effectiveTargetSec * 0.5);
         const elapsed = playedBefore + (activeAudio.currentTime || 0);
         const remaining = effectiveTargetSec - elapsed;
-        setAudioProgress(elapsed / effectiveTargetSec); // 過渡音：照換算後个時長走進度
+        // 音量淡出照 50ms 行；進度條淨約 250ms 畫一擺，省 GPU
+        const now = performance.now();
+        if (now - lastProgressAt >= 250) {
+          lastProgressAt = now;
+          setAudioProgress(elapsed / effectiveTargetSec); // 過渡音：照換算後个時長走進度
+        }
         // debugBadge.update(speed, remaining);
         if (remaining <= 0) {
           finishSuccess();

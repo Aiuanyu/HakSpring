@@ -11,42 +11,6 @@
   font-weight: 700 !important;
 }
 
-@keyframes pulse-yellow-effect {
-  0% {
-    /* 開始同結束時个顏色 (用變數定義个暫停黃色) */
-    background-color: var(--paused-yellow);
-  }
-
-  50% {
-    /* 動畫中間點个顏色 (做得調整 alpha 值分佢較透明) */
-    background-color: rgba(var(--paused-yellow-rgb, 255, 250, 205), 0.3);
-    /* 預設用 LemonChiffon RGB */
-  }
-
-  100% {
-    /* 回到開始个顏色 */
-    background-color: var(--paused-yellow);
-  }
-}
-
-/* 暗夜模式个動畫 (用不同个基礎顏色) */
-@keyframes pulse-dark-yellow-effect {
-  0% {
-    background-color: var(--dark-paused-yellow);
-    /* 暗夜模式个黃色 */
-  }
-
-  50% {
-    /* 暗夜模式下，做得調整 alpha 值分佢較暗或較透明 */
-    background-color: rgba(var(--dark-paused-yellow-rgb, 255, 255, 150), 0.3);
-    /* 預設用暗夜黃色 RGB */
-  }
-
-  100% {
-    background-color: var(--dark-paused-yellow);
-  }
-}
-
 /* --- Loading Indicator Styles --- */
 #loading-indicator {
   position: fixed;
@@ -935,9 +899,9 @@ tr.focus-row-flash {
 }
 
 tr.looping-row {
-  background-color: rgba(255, 105, 180, 0.4);
+  /* 靜態底色，理由同 tr#nowPlaying.paused-playback */
+  background-color: rgba(255, 105, 180, 0.4) !important;
   /* 粉紅色背景 */
-  animation: pulse-pink-effect 2s infinite ease-in-out;
 }
 
 @keyframes pulse-pink-effect {
@@ -1033,7 +997,8 @@ audio[data-skip='true'] {
 .cell-audio-btn.playing::before,
 .cell-audio-btn.playing::after {
   will-change: transform, opacity;
-  animation: cell-ripple 1.4s ease-out infinite;
+  /* 分格跳動（毋用連續擴散）：連續動畫會逐幀合成，面板毛玻璃跈等逐幀重算，放送中 GPU 偏高 */
+  animation: cell-ripple 1.4s steps(4, end) infinite;
 }
 .cell-audio-btn.playing::after {
   animation-delay: 0.45s;
@@ -1252,9 +1217,9 @@ tr#nowPlaying {
 
 /* --- 新增暫停狀態个樣式 --- */
 tr#nowPlaying.paused-playback {
-  /* background-color: var(--paused-yellow); <-- 這行做得註解掉或拿掉，因為動畫會處理 */
-  animation: pulse-yellow-effect 3s infinite ease-in-out;
-  /* 應用動畫 */
+  /* 靜態底色，毋用無限動畫：background-color 動畫會逐幀重畫，加上毛玻璃層，暫停時 GPU 降毋下來。
+     !important 係為著像原本个動畫恁樣，蓋過偶數列、窄螢幕卡片等个底色 */
+  background-color: var(--paused-yellow) !important;
 }
 
 /* 學習進度下拉擇單 */
@@ -2300,7 +2265,7 @@ input:checked+.slider:before {
   }
 
   tr.looping-row {
-    animation: pulse-dark-pink-effect 2s infinite ease-in-out;
+    background-color: rgba(231, 76, 60, 0.4) !important;
   }
 
   tr.focus-row-flash {
@@ -2374,9 +2339,8 @@ input:checked+.slider:before {
 
   /* --- 暗夜模式下个暫停狀態樣式 --- */
   tr#nowPlaying.paused-playback {
-    /* background-color: var(--dark-paused-yellow); <-- 這行做得註解掉或拿掉 */
-    animation: pulse-dark-yellow-effect 3s infinite ease-in-out;
-    /* 應用暗夜模式个動畫 */
+    /* 淨用 0.2：0.5 時淺色字對比淨 2.55:1 */
+    background-color: rgba(var(--dark-paused-yellow-rgb), 0.2) !important;
   }
 
   /* --- 暗夜模式下个選詞 Popup 樣式 --- */
@@ -2709,15 +2673,6 @@ input:checked+.slider:before {
     /* <-- 也重新設定過渡效果 */
   }
 
-  #generated tr#nowPlaying.paused-playback,
-  #sandhi-showcase tr#nowPlaying.paused-playback,
-  #comparison-table tr#nowPlaying.paused-playback {
-    /* background-color: transparent !important; */
-    /* 動畫會處理背景 */
-    animation: pulse-yellow-effect 3s infinite ease-in-out;
-    /* <-- 拿忒 !important */
-  }
-
   /* 窄螢幕搜尋框已於上方 #header @media 區統一撐滿可用寬度，不再縮為 50px */
 
 
@@ -2759,14 +2714,6 @@ input:checked+.slider:before {
       /* <-- 明確重新設定暗夜背景色，加 !important */
       transition: background-color 0.4s ease;
       /* <-- 也重新設定過渡效果 */
-    }
-
-    #generated tr#nowPlaying.paused-playback,
-    #sandhi-showcase tr#nowPlaying.paused-playback,
-    #comparison-table tr#nowPlaying.paused-playback {
-      /* background-color: transparent !important; */
-      animation: pulse-dark-yellow-effect 3s infinite ease-in-out;
-      /* <-- 拿忒 !important */
     }
 
   }
@@ -6986,12 +6933,7 @@ mark {
 #newAudioControlsPanel::after {
   transform: scaleX(var(--audio-progress, 0));
   transform-origin: left center;
-  transition: transform 0.25s linear;
-}
-@media (prefers-reduced-motion: reduce) {
-  #newAudioControlsPanel::after {
-    transition: none;
-  }
+  /* 毋加 transition 補間：補間等於放送中進度條一直在動，GPU 休息毋得 */
 }
 
 #newAudioControlsPanel .controls-container {
