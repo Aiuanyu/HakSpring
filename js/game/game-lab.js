@@ -325,7 +325,7 @@
       return `${head}｜${TYPE_NAMES[q.type]}｜正解：${correct}｜選項：${q.options.join('、')}`;
     }
     if (q.compose) {
-      const parts = ['i', 'n', 'c', 't'].map(c => `${CAT_NAMES[c]} ${q.compose.parts[c].map(v => (v === '' ? '無' : v) + (v === q.compose.correct[c] ? '✓' : '')).join('／')}`);
+      const parts = (q.compose.cats || ['i', 'n', 'c', 't']).map(c => `${CAT_NAMES[c]} ${q.compose.parts[c].map(v => (c === 't' ? `${(q.compose.toneGlyphs || {})[v] || ''}${v}` : v) + (v === q.compose.correct[c] ? '✓' : '')).join('／')}`);
       return `${head}｜組音節題｜考「${q.targetChar}」${q.isLiterary ? '（文讀）' : ''}｜正解 ${q.targetSyllable}｜組：${lastPick || ''}｜${parts.join('｜')}`;
     }
     const opts = q.options.map(o => {

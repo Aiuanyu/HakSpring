@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.10.0';
+const QUESTION_GEN_VERSION = '4.10.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -1320,30 +1320,59 @@ function buildSyllableDistractors(syllable, category, applicableCats, syllableIn
 // =====================================================================
 
 const COMPOSE_CATS = ['i', 'n', 'c', 't'];
+const COMPOSE_MAX_PARTS = 6; // 頭、腹、尾逐組最多 6 張卡（2×3，平哥 20261212 R2）
 
 function syllablePartOf(parsed, cat) {
-  return cat === 'i' ? parsed.onset : cat === 'n' ? parsed.nucleus : cat === 'c' ? parsed.coda : parsed.tone;
+  return { i: parsed.onset, n: parsed.nucleus, c: parsed.coda, t: parsed.tone }[cat];
+}
+
+// 調符（HPP）對應个獨立字元：卡面用；無調符个調（55、5…）用空心圓
+const TONE_GLYPH_BY_COMBINING = { '́': 'ˊ', '̌': 'ˇ', '̀': 'ˋ', '̂': 'ˆ', '̄': 'ˉ' };
+const TONE_COMBINING_BY_GLYPH = { 'ˊ': '́', 'ˇ': '̌', 'ˋ': '̀', 'ˆ': '̂', 'ˉ': '̄' };
+const TONE_GLYPH_NONE = '○';
+
+function toneGlyphOf(tone, dialectChar) {
+  const hpp = numericSyllableToHpp(`a${tone}`, dialectChar).normalize('NFD');
+  const mark = [...hpp].find(ch => TONE_GLYPH_BY_COMBINING[ch]);
+  return mark ? TONE_GLYPH_BY_COMBINING[mark] : TONE_GLYPH_NONE;
 }
 
 /**
- * 組音節題个卡組：每類（聲母、韻腹、韻尾、聲調）一張正解卡加最多 perCat 張干擾卡。
- * - 干擾卡先用「淨換這一類、該腔拼得出來」个音節拆出來；無夠正用易混淆表補。
- * - 塞音尾淨跟塞音尾、舒聲調淨跟舒聲調，入聲調淨兩個。
- * - 任何一種組法若拼出這隻字（抑係同詞條）个其他合法讀音，或者顯示出來摎正解共樣，就拿掉造成這種組法个干擾卡。
- * @returns {{correct: Object<string,string>, parts: Object<string,string[]>} | null} 干擾卡總共無 2 張就回傳 null
+ * 組音節題个卡組。框照答案个音節結構出：無聲母就無頭框、無韻尾就無尾框，聲調框一定有。
+ * 頭、腹、尾逐組最多 6 張（正解＋干擾），聲調卡係這隻調類（舒聲／入聲）全部个調符。
+ * 任何錯个組法都毋會組出這隻字別个合法讀音，也毋會顯示摎正解共樣。
+ * @returns {{cats: string[], correct: Object, parts: Object, toneGlyphs: Object}|null}
+ *   cats：有框个類（i 頭、n 腹、c 尾、t 調）；toneGlyphs：調值→卡面調符
  */
-function buildSyllableComposeBank(syllable, syllableIndex, excludedSyllables = new Set(), perCat = 2) {
+function buildSyllableComposeBank(syllable, syllableIndex, excludedSyllables = new Set(), perCat = COMPOSE_MAX_PARTS - 1) {
   const target = parseSyllable(syllable);
   if (!target.tone) return null;
+  const dChar = syllableIndex.dialectChar;
+  const cats = COMPOSE_CATS.filter(cat => cat === 't' || syllablePartOf(target, cat) !== '');
   const correct = {};
-  for (const cat of COMPOSE_CATS) correct[cat] = syllablePartOf(target, cat);
-  const extra = { i: [], n: [], c: [], t: [] };
-  // 塞音尾淨跟塞音尾、入聲調淨跟入聲調，毋會一看就知哪張係錯个
-  const tonePool = (isStopCoda(target.coda) ? syllableIndex.rushengTones : syllableIndex.shushengTones) || [];
+  for (const cat of cats) correct[cat] = syllablePartOf(target, cat);
+  const stop = isStopCoda(target.coda);
+  const syllabicNasal = target.nucleus === '';
+
+  // 聲調卡：這隻調類全部个調，同調符个淨留一隻（正解優先）
+  const tonePool = ((stop ? syllableIndex.rushengTones : syllableIndex.shushengTones) || []).slice();
+  if (!tonePool.includes(target.tone)) tonePool.unshift(target.tone);
+  const toneGlyphs = {};
+  const usedGlyph = new Set([toneGlyphOf(target.tone, dChar)]);
+  toneGlyphs[target.tone] = toneGlyphOf(target.tone, dChar);
+  for (const t of tonePool) {
+    const g = toneGlyphOf(t, dChar);
+    if (t === target.tone || usedGlyph.has(g)) continue;
+    usedGlyph.add(g);
+    toneGlyphs[t] = g;
+  }
+
+  const extra = { i: [], n: [], c: [], t: Object.keys(toneGlyphs).filter(t => t !== target.tone) };
   const add = (cat, val) => {
-    if (val == null || val === correct[cat] || extra[cat].includes(val) || extra[cat].length >= perCat) return;
-    if (cat === 'c' && isStopCoda(val) !== isStopCoda(target.coda)) return;
-    if (cat === 't' && !tonePool.includes(val)) return;
+    if (!cats.includes(cat) || cat === 't') return;
+    if (val == null || val === '' || val === correct[cat] || extra[cat].includes(val) || extra[cat].length >= perCat) return;
+    if (cat === 'c' && isStopCoda(val) !== stop) return; // 塞音尾淨跟塞音尾
+    if (cat === 'i' && syllabicNasal && !['m', 'n', 'ng'].includes(val)) return; // 成音節鼻音淨換鼻音
     extra[cat].push(val);
   };
 
@@ -1355,47 +1384,75 @@ function buildSyllableComposeBank(syllable, syllableIndex, excludedSyllables = n
     const p = parseSyllable(raw);
     if (p.nucleus === target.nucleus) add('c', p.coda);
   }
-  // 2. 無夠就用易混淆表補
+  // 2. 易混淆表
   for (const o of getPrimaryOnsets(target)) {
     if (isLegalSyllable({ ...target, onset: o })) add('i', o);
   }
-  if (target.nucleus) {
-    for (const n of getPrimaryNuclei(target)) add('n', n);
+  if (target.nucleus) for (const n of getPrimaryNuclei(target)) add('n', n);
+  // 3. 換這類後（毋管調）該腔拼得出來个，再來係該腔有个
+  const toneless = new Map(); // 無調音節 -> parsed
+  for (const raw of syllableIndex.syllableSet) {
+    const p = (syllableIndex.parsedByRaw && syllableIndex.parsedByRaw.get(raw)) || parseSyllable(raw);
+    toneless.set(p.onset + p.nucleus + p.coda, p);
   }
-  const codaPool = isStopCoda(target.coda) ? ['b', 'd', 'g'] : (target.coda ? ['ng', 'n', 'm', ''] : ['n', 'ng', 'm']);
-  for (const c of codaPool) add('c', c);
-  for (const t of getRandomItems(tonePool, tonePool.length)) add('t', t);
+  const seenParts = { i: new Set(), n: new Set(), c: new Set() };
+  const fits = { i: [], n: [], c: [] };
+  for (const p of toneless.values()) {
+    for (const cat of ['i', 'n', 'c']) {
+      const v = syllablePartOf(p, cat);
+      if (!v || seenParts[cat].has(v)) continue;
+      const others = ['i', 'n', 'c'].filter(x => x !== cat);
+      if (others.every(x => syllablePartOf(p, x) === syllablePartOf(target, x))) {
+        seenParts[cat].add(v);
+        fits[cat].push(v);
+      }
+    }
+  }
+  const anyPart = { i: new Set(), n: new Set(), c: new Set() };
+  for (const p of toneless.values()) for (const cat of ['i', 'n', 'c']) if (syllablePartOf(p, cat)) anyPart[cat].add(syllablePartOf(p, cat));
+  for (const cat of ['i', 'n', 'c']) {
+    for (const v of getRandomItems(fits[cat], fits[cat].length)) add(cat, v);
+    const rest = [...anyPart[cat]];
+    for (const v of getRandomItems(rest, rest.length)) add(cat, v);
+  }
 
-  // 3. 拿掉會組出其他合法讀音、抑係顯示共樣个干擾卡
-  const correctHpp = numericSyllableToHpp(syllable, syllableIndex.dialectChar);
+  // 4. 拿掉會組出其他合法讀音、抑係顯示共樣个干擾卡
+  const correctHpp = numericSyllableToHpp(syllable, dChar);
   const findBadCombo = () => {
-    const lists = COMPOSE_CATS.map(cat => [correct[cat], ...extra[cat]]);
+    const lists = COMPOSE_CATS.map(cat => (cats.includes(cat) ? [correct[cat], ...extra[cat]] : ['']));
     for (const i of lists[0]) for (const n of lists[1]) for (const c of lists[2]) for (const t of lists[3]) {
       const raw = i + n + c + t;
       if (raw === syllable) continue;
-      if (excludedSyllables.has(raw) || numericSyllableToHpp(raw, syllableIndex.dialectChar) === correctHpp) {
+      if (excludedSyllables.has(raw) || numericSyllableToHpp(raw, dChar) === correctHpp) {
         return { i, n, c, t };
       }
     }
     return null;
   };
-  for (let guard = 0; guard < 40; guard++) {
+  for (let guard = 0; guard < 60; guard++) {
     const bad = findBadCombo();
     if (!bad) break;
-    const cats = COMPOSE_CATS.filter(cat => bad[cat] !== correct[cat]).sort((a, b) => extra[b].length - extra[a].length);
-    if (cats.length === 0) return null;
-    extra[cats[0]] = extra[cats[0]].filter(v => v !== bad[cats[0]]);
+    const wrongCats = cats.filter(cat => bad[cat] !== correct[cat]).sort((a, b) => extra[b].length - extra[a].length);
+    if (wrongCats.length === 0) return null;
+    extra[wrongCats[0]] = extra[wrongCats[0]].filter(v => v !== bad[wrongCats[0]]);
   }
   if (findBadCombo()) return null;
 
-  const total = COMPOSE_CATS.reduce((sum, cat) => sum + extra[cat].length, 0);
+  const total = cats.reduce((sum, cat) => sum + extra[cat].length, 0);
   if (total < 2) return null;
   const parts = {};
-  for (const cat of COMPOSE_CATS) {
-    const list = [correct[cat], ...extra[cat]];
-    parts[cat] = getRandomItems(list, list.length);
+  for (const cat of cats) {
+    if (cat === 't') {
+      // 聲調卡照固定次序排（像鍵盤），毋洗牌
+      const order = ['ˊ', 'ˇ', 'ˋ', 'ˆ', 'ˉ', TONE_GLYPH_NONE];
+      parts.t = [correct.t, ...extra.t].sort((a, b) => order.indexOf(toneGlyphs[a]) - order.indexOf(toneGlyphs[b]));
+    } else {
+      const list = [correct[cat], ...extra[cat]];
+      parts[cat] = getRandomItems(list, list.length);
+    }
   }
-  return { correct, parts };
+  for (const t of Object.keys(toneGlyphs)) if (!parts.t.includes(t)) delete toneGlyphs[t];
+  return { cats, correct, parts, toneGlyphs };
 }
 
 // =====================================================================
@@ -1435,46 +1492,97 @@ function getAcceptedSpellings(word) {
   return out;
 }
 
+const SPELLING_SEPARATORS = /[\s\-‐‑‒–—―_,，、.。]+/;
+const SPELLING_TONE_GLYPH_ALIASES = { '´': 'ˊ', '`': 'ˋ', '^': 'ˆ', 'ˉ': 'ˉ', '¯': 'ˉ', 'ˊ': 'ˊ', 'ˇ': 'ˇ', 'ˋ': 'ˋ', 'ˆ': 'ˆ' };
+
 /**
  * 把使用者打个拼音拆做音節：全形轉半形、大寫轉細寫，空格、連字號、逗號都當分隔。
- * 逐個音節都愛有數字調，有其他字元就回傳 null（毋算分數，請使用者改）。
+ * 一隻音節做得用數字調（fad2）、調符（fàd、fadˋ）抑係無標（55 調、5 調這兜無調符个調）。
+ * 有其他字元就回傳 null（毋算分數，請使用者改）。
+ * @returns {string[]|null} 逐隻音節（NFC），像 ['fad2', 'séu']
  */
 function parseTypedSpelling(input) {
-  const s = String(input || '').normalize('NFKC').toLowerCase().trim();
+  const halfWidth = String(input || '').replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ');
+  const s = halfWidth.toLowerCase().normalize('NFD').trim();
   if (!s) return null;
-  const compact = s.replace(/[\s\-‐‑‒–—―_,，、.。]+/g, '');
-  const tokens = s.match(/[a-z]+\d+/g) || [];
-  if (tokens.length === 0 || tokens.join('') !== compact) return null;
-  return tokens;
+  const tokens = [];
+  for (const chunk of s.split(SPELLING_SEPARATORS)) {
+    if (!chunk) continue;
+    const re = /([a-z][a-z̀-ͯ]*)(\d+|[´`^¯ˊˇˋˆˉ])?/g;
+    let covered = '';
+    let m;
+    while ((m = re.exec(chunk)) !== null) {
+      covered += m[0];
+      const glyph = m[2] && !/\d/.test(m[2]) ? SPELLING_TONE_GLYPH_ALIASES[m[2]] : '';
+      tokens.push((m[1] + (glyph ? '' : (m[2] || ''))).normalize('NFD') + (glyph ? `\u0000${glyph}` : ''));
+    }
+    if (covered !== chunk) return null;
+  }
+  if (tokens.length === 0) return null;
+  // 調符字元（ˋ）摎組合調符（̀）統一做組合調符，放後背比對時毋管位所
+  return tokens.map(t => {
+    const [body, glyph] = t.split('\u0000');
+    return (glyph ? body + TONE_COMBINING_BY_GLYPH[glyph] : body).normalize('NFC');
+  });
+}
+
+function splitSpellingToken(token) {
+  const nfd = token.normalize('NFD');
+  const digits = (nfd.match(/\d+$/) || [''])[0];
+  const marks = [...nfd].filter(ch => /[̀-ͯ]/.test(ch));
+  const base = nfd.replace(/\d+$/, '').replace(/[̀-ͯ]/g, '');
+  return { base, digits, marks };
+}
+
+/** 打个一隻音節（數字調抑係調符）摎標準答案个數字調音節對毋對得著 */
+function spellingTokenMatches(token, numericSyllable, dialectChar) {
+  const t = splitSpellingToken(token);
+  if (t.digits) return t.marks.length === 0 && t.base + t.digits === numericSyllable;
+  if (t.marks.length > 1) return false;
+  const want = splitSpellingToken(numericSyllableToHpp(numericSyllable, dialectChar).toLowerCase());
+  return t.base === want.base && (t.marks[0] || '') === (want.marks[0] || '');
+}
+
+/** 調符卡／調符按鈕愛顯示个調：這腔舒聲摎入聲全部調个調符，同符个淨留一隻，照鍵盤次序 */
+function getDialectToneGlyphs(dialectChar, syllableIndex) {
+  const idx = syllableIndex || buildDialectSyllableIndex(dialectChar);
+  const glyphs = new Set();
+  let tones = [...(idx.shushengTones || []), ...(idx.rushengTones || [])];
+  if (tones.length === 0) tones = ['24', '11', '31', '53', '55', '33', '35', '113', '21', '2', '5', '54', '43']; // 資料還吂載入
+  for (const t of tones) glyphs.add(toneGlyphOf(t, dialectChar));
+  return ['ˊ', 'ˇ', 'ˋ', 'ˆ', 'ˉ', TONE_GLYPH_NONE].filter(g => glyphs.has(g));
 }
 
 /**
  * 改打拼音題。
  * @returns {{ok: boolean, malformed: boolean, typed: string, matched: string|null, main: string,
  *   accepted: string[], isAlternate: boolean, closest: string, wrongIdx: number[]}}
+ *   matched／main／closest 全部係數字調（a b c），顯示時再轉調符
  */
 function checkSpellingAnswer(word, input) {
   const accepted = getAcceptedSpellings(word);
   const main = accepted[0] || '';
+  const dialectChar = getDialectCharForWord(word);
   const tokens = parseTypedSpelling(input);
   if (!tokens) {
     return { ok: false, malformed: true, typed: String(input || '').trim(), matched: null, main, accepted, isAlternate: false, closest: main, wrongIdx: [] };
   }
   const typed = tokens.join(' ');
-  const matched = accepted.find(a => a === typed) || null;
+  const hitsOf = a => {
+    const at = a.split(' ');
+    if (at.length !== tokens.length) return null;
+    return at.map((syl, i) => spellingTokenMatches(tokens[i], syl, dialectChar));
+  };
+  const matched = accepted.find(a => { const h = hitsOf(a); return h && h.every(Boolean); }) || null;
   // 答毋著：揀音節數共樣、對著最多音節个讀法來比對
   let closest = main;
-  let bestHits = -1;
+  let closestHits = null;
   for (const a of accepted) {
-    const at = a.split(' ');
-    if (at.length !== tokens.length) continue;
-    const hits = at.filter((t, i) => t === tokens[i]).length;
-    if (hits > bestHits) { bestHits = hits; closest = a; }
+    const h = hitsOf(a);
+    if (!h) continue;
+    if (!closestHits || h.filter(Boolean).length > closestHits.filter(Boolean).length) { closest = a; closestHits = h; }
   }
-  const closeTokens = closest.split(' ');
-  const wrongIdx = closeTokens.length === tokens.length
-    ? tokens.map((t, i) => (t === closeTokens[i] ? -1 : i)).filter(i => i >= 0)
-    : tokens.map((t, i) => i);
+  const wrongIdx = closestHits ? closestHits.map((ok, i) => (ok ? -1 : i)).filter(i => i >= 0) : tokens.map((t, i) => i);
   return { ok: !!matched, malformed: false, typed, matched, main, accepted, isAlternate: !!matched && matched !== main, closest: matched || closest, wrongIdx: matched ? [] : wrongIdx };
 }
 
@@ -1641,6 +1749,9 @@ if (typeof module !== 'undefined' && module.exports) {
     getAcceptedSpellings,
     parseTypedSpelling,
     checkSpellingAnswer,
+    spellingTokenMatches,
+    getDialectToneGlyphs,
+    toneGlyphOf,
     generateGameSession
   };
 }

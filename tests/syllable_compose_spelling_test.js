@@ -58,8 +58,10 @@ const isStop = c => ['b', 'd', 'g'].includes(c);
 assert.deepStrictEqual(qg.parseTypedSpelling('Fad2  Seu24'), ['fad2', 'seu24']);
 assert.deepStrictEqual(qg.parseTypedSpelling('fad2seu24'), ['fad2', 'seu24']);
 assert.deepStrictEqual(qg.parseTypedSpelling('ｆａｄ２-ｓｅｕ２４'), ['fad2', 'seu24']); // 全形
-assert.strictEqual(qg.parseTypedSpelling('fad seu24'), null, '無數字調愛請使用者改');
-assert.strictEqual(qg.parseTypedSpelling('fàd2 seu24'), null);
+assert.deepStrictEqual(qg.parseTypedSpelling('fad seu24'), ['fad', 'seu24']); // 無標＝無調符个調
+assert.deepStrictEqual(qg.parseTypedSpelling('fàd séu'), ['fàd', 'séu']);
+assert.deepStrictEqual(qg.parseTypedSpelling('fadˋ seuˊ'), ['fad\u0300'.normalize('NFC'), 'seu\u0301'.normalize('NFC')]);
+assert.strictEqual(qg.parseTypedSpelling('fad? seu24'), null);
 assert.strictEqual(qg.parseTypedSpelling(''), null);
 
 const fadseu = find('四基', '發燒');
@@ -68,7 +70,16 @@ assert.ok(qg.checkSpellingAnswer(fadseu, 'fad2 seu24').ok);
 const wrongTone = qg.checkSpellingAnswer(fadseu, 'fad5 seu24');
 assert.ok(!wrongTone.ok && !wrongTone.malformed);
 assert.deepStrictEqual(wrongTone.wrongIdx, [0]);
-assert.ok(qg.checkSpellingAnswer(fadseu, 'fad seu').malformed);
+// 調符拼法（打字標調、調符按鈕）也算著；四縣 55 調無調符
+assert.ok(qg.checkSpellingAnswer(fadseu, 'fàd séu').ok);
+assert.ok(qg.checkSpellingAnswer(fadseu, 'FADˋ SEUˊ').ok);
+assert.ok(qg.checkSpellingAnswer(fadseu, 'fàd seu24').ok, '數字調摎調符做得混');
+const noMark = qg.checkSpellingAnswer(fadseu, 'fad séu');
+assert.ok(!noMark.ok && !noMark.malformed);
+assert.deepStrictEqual(noMark.wrongIdx, [0]);
+assert.ok(qg.checkSpellingAnswer(fadseu, 'fad? seu').malformed);
+assert.ok(qg.checkSpellingAnswer(find('四基', '醫院'), 'í ien').ok, '55 調無標');
+assert.deepStrictEqual(qg.getDialectToneGlyphs('四'), ['ˊ', 'ˇ', 'ˋ', '○']);
 
 // 【】變體摎斜線異讀都算著
 const ien = find('四基', '醫院');
@@ -118,19 +129,27 @@ for (const d of DIALECTS) {
         if (!bank) { fallback++; continue; }
         banks++;
         const target = pr.parseSyllable(item.syllable);
-        assert.strictEqual(bank.correct.i + bank.correct.n + bank.correct.c + bank.correct.t, item.syllable, where);
+        // 框照音節結構：有聲母／韻腹／韻尾正有該框，聲調框一定有
+        const wantCats = ['i', 'n', 'c'].filter(c => ({ i: target.onset, n: target.nucleus, c: target.coda })[c]).concat('t');
+        assert.deepStrictEqual(bank.cats, wantCats, where);
+        assert.strictEqual(bank.cats.map(c => bank.correct[c]).join(''), item.syllable, where);
         const correctHpp = pr.numericSyllableToHpp(item.syllable, d);
-        for (const cat of ['i', 'n', 'c', 't']) {
+        for (const cat of bank.cats) {
           assert.ok(bank.parts[cat].includes(bank.correct[cat]), `${where} ${cat} 無正解卡`);
           assert.strictEqual(new Set(bank.parts[cat]).size, bank.parts[cat].length, `${where} ${cat} 卡重複`);
-          assert.ok(bank.parts[cat].length <= 3, `${where} ${cat} 卡忒多`);
+          assert.ok(bank.parts[cat].length <= 6, `${where} ${cat} 卡忒多`);
+          assert.ok(bank.parts[cat].every(v => v !== ''), `${where} ${cat} 有空卡`);
         }
+        // 調卡个調符毋重複
+        const glyphs = bank.parts.t.map(t => bank.toneGlyphs[t]);
+        assert.ok(glyphs.every(Boolean) && new Set(glyphs).size === glyphs.length, `${where} 調符 ${glyphs}`);
         // 塞音尾淨跟塞音尾、入聲調淨跟入聲調
-        assert.ok(bank.parts.c.every(c => isStop(c) === isStop(target.coda)), `${where} 韻尾混著 ${bank.parts.c}`);
+        if (bank.parts.c) assert.ok(bank.parts.c.every(c => isStop(c) === isStop(target.coda)), `${where} 韻尾混著 ${bank.parts.c}`);
         const tonePool = isStop(target.coda) ? idx.rushengTones : idx.shushengTones;
-        assert.ok(bank.parts.t.every(t => tonePool.includes(t)), `${where} 調類混著 ${bank.parts.t}`);
+        assert.ok(bank.parts.t.every(t => tonePool.includes(t) || t === target.tone), `${where} 調類混著 ${bank.parts.t}`);
         // 任何錯个組法都毋做得拼出合法異讀、抑係顯示摎正解共樣
-        for (const i of bank.parts.i) for (const n of bank.parts.n) for (const c of bank.parts.c) for (const t of bank.parts.t) {
+        const P = c => bank.parts[c] || [''];
+        for (const i of P('i')) for (const n of P('n')) for (const c of P('c')) for (const t of P('t')) {
           const raw = i + n + c + t;
           if (raw === item.syllable) continue;
           assert.ok(!excluded.has(raw), `${where} 組得出異讀 ${raw}`);

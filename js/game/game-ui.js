@@ -915,25 +915,31 @@ function renderQuestion() {
 // =====================================================================
 // 組音節題（音節卡混合題 x，看板 C1 階段 1）：點（抑係拖）聲母、韻腹、韻尾、聲調卡入框
 // =====================================================================
-const COMPOSE_LABELS = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調' };
+// 框仔無印專業名稱（平哥 20261212 R2），淨報讀器用
+const COMPOSE_ARIA = { i: '頭框', n: '腹框', c: '尾框', t: '調框' };
 
-function composePartText(val) {
-  return val === '' ? '無' : val;
+function composePartText(question, cat, val) {
+  if (val === null || val === undefined) return '';
+  return cat === 't' ? ((question.compose.toneGlyphs || {})[val] || val) : val;
 }
 
+/**
+ * 組音節題：框仔照答案个音節結構出（頭、腹、尾），聲調框扁扁仔擺韻腹頂高；
+ * 頭腹尾个卡仔逐組 2×3 放框仔下背，調符卡一橫排放調框隔壁。
+ * 點卡仔放入框、點框仔拿走，也做得拖；Enter／對答案送出，答案在提示區顯示。
+ */
 function renderComposeBuilder(question, container) {
-  const choice = { i: null, n: null, c: null, t: null };
+  const cats = question.compose.cats || COMPOSE_CATS;
+  const segCats = cats.filter(cat => cat !== 't');
+  const choice = {};
+  for (const cat of cats) choice[cat] = null;
   question.composeChoice = choice;
+
   const wrap = document.createElement('div');
   wrap.className = 'game-compose';
-
-  const slots = document.createElement('div');
-  slots.className = 'game-compose-slots';
-  const preview = document.createElement('div');
-  preview.className = 'game-compose-preview';
-  preview.setAttribute('aria-live', 'polite');
-  const bank = document.createElement('div');
-  bank.className = 'game-compose-bank';
+  const grid = document.createElement('div');
+  grid.className = 'game-compose-grid';
+  grid.style.gridTemplateColumns = `repeat(${segCats.length}, auto) 1fr`;
   const submit = document.createElement('button');
   submit.className = 'game-btn game-compose-submit';
   submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
@@ -942,26 +948,19 @@ function renderComposeBuilder(question, container) {
   const slotEls = {};
   const chipEls = {};
   const refresh = () => {
-    for (const cat of COMPOSE_CATS) {
+    for (const cat of cats) {
       const v = choice[cat];
       const slot = slotEls[cat];
       slot.classList.toggle('filled', v !== null);
-      slot.querySelector('.game-compose-slot-value').textContent = v === null ? '？' : composePartText(v);
-      slot.setAttribute('aria-label', `${COMPOSE_LABELS[cat]}：${v === null ? '還吂揀' : composePartText(v)}`);
+      slot.querySelector('.game-compose-slot-value').textContent = composePartText(question, cat, v);
+      slot.setAttribute('aria-label', `${COMPOSE_ARIA[cat]}：${v === null ? '空个' : composePartText(question, cat, v)}`);
       for (const chip of chipEls[cat]) {
         const on = chip.dataset.val === v;
         chip.classList.toggle('selected', on);
         chip.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
-    const done = COMPOSE_CATS.every(cat => choice[cat] !== null);
-    submit.disabled = !done;
-    if (done) {
-      const unit = syllableOptionUnit(question, numericSyllableToHpp(COMPOSE_CATS.map(cat => choice[cat]).join(''), question.dialectChar));
-      preview.innerHTML = `<span class="pinyin-text">${pinyinUnitHtml(unit.text, unit.tone)}</span>`;
-    } else {
-      preview.innerHTML = '';
-    }
+    submit.disabled = !cats.every(cat => choice[cat] !== null);
   };
   const place = (cat, val) => {
     if (question.answered) return;
@@ -969,12 +968,12 @@ function renderComposeBuilder(question, container) {
     refresh();
   };
 
-  for (const cat of COMPOSE_CATS) {
+  const makeSlot = (cat) => {
     const slot = document.createElement('button');
     slot.type = 'button';
-    slot.className = 'game-compose-slot';
+    slot.className = `game-compose-slot game-compose-slot-${cat}`;
     slot.dataset.cat = cat;
-    slot.innerHTML = `<span class="game-compose-slot-label">${COMPOSE_LABELS[cat]}</span><span class="game-compose-slot-value">？</span>`;
+    slot.innerHTML = '<span class="game-compose-slot-value"></span>';
     slot.onclick = () => place(cat, null); // 點框仔＝拿走
     slot.addEventListener('dragover', (e) => {
       if (slot.disabled) return;
@@ -989,34 +988,54 @@ function renderComposeBuilder(question, container) {
       if (dCat === cat) place(cat, rest.join(':')); // 卡仔淨放得入自家這類个框
     });
     slotEls[cat] = slot;
-    slots.appendChild(slot);
-
-    const row = document.createElement('div');
-    row.className = 'game-compose-row';
-    row.innerHTML = `<span class="game-compose-row-label">${COMPOSE_LABELS[cat]}</span>`;
+    return slot;
+  };
+  const makeChips = (cat, className) => {
+    const box = document.createElement('div');
+    box.className = className;
     chipEls[cat] = [];
     for (const val of question.compose.parts[cat]) {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'game-compose-chip';
+      chip.className = `game-compose-chip game-compose-chip-${cat}`;
       chip.dataset.cat = cat;
       chip.dataset.val = val;
-      chip.textContent = composePartText(val);
+      chip.textContent = composePartText(question, cat, val);
       chip.draggable = true;
       chip.onclick = () => place(cat, choice[cat] === val ? null : val);
       chip.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', `${cat}:${val}`));
       chipEls[cat].push(chip);
-      row.appendChild(chip);
+      box.appendChild(chip);
     }
-    bank.appendChild(row);
-  }
+    return box;
+  };
+
+  // 第 1 行：調框（韻腹頂高；成音節鼻音無韻腹就擺聲母頂高）摎調符卡
+  const toneCol = Math.max(0, segCats.indexOf('n') >= 0 ? segCats.indexOf('n') : segCats.length - 1) + 1;
+  const toneSlot = makeSlot('t');
+  toneSlot.style.gridRow = '1';
+  toneSlot.style.gridColumn = String(toneCol);
+  const toneChips = makeChips('t', 'game-compose-tones');
+  toneChips.style.gridRow = '1';
+  toneChips.style.gridColumn = `${toneCol + 1} / -1`;
+  grid.append(toneSlot, toneChips);
+  // 第 2 行框仔、第 3 行逐框下背 2×3 卡仔
+  segCats.forEach((cat, i) => {
+    const slot = makeSlot(cat);
+    slot.style.gridRow = '2';
+    slot.style.gridColumn = String(i + 1);
+    const chips = makeChips(cat, 'game-compose-cands');
+    chips.style.gridRow = '3';
+    chips.style.gridColumn = String(i + 1);
+    grid.append(slot, chips);
+  });
 
   submit.onclick = () => {
     if (submit.disabled) return;
-    handleAnswer(COMPOSE_CATS.map(cat => choice[cat]).join(''), submit);
+    handleAnswer(cats.map(cat => choice[cat]).join(''), submit);
   };
 
-  wrap.append(slots, preview, bank, submit);
+  wrap.append(grid, submit);
   container.appendChild(wrap);
   refresh();
 }
@@ -1025,7 +1044,7 @@ function renderComposeBuilder(question, container) {
 function markComposeResult(question) {
   const choice = question.composeChoice || {};
   document.querySelectorAll('.game-compose button').forEach(b => { b.disabled = true; });
-  for (const cat of COMPOSE_CATS) {
+  for (const cat of question.compose.cats || COMPOSE_CATS) {
     const slot = document.querySelector(`.game-compose-slot[data-cat="${cat}"]`);
     if (!slot) continue;
     const right = question.compose.correct[cat];
@@ -1033,28 +1052,71 @@ function markComposeResult(question) {
     slot.classList.add(ok ? 'correct' : 'wrong');
     if (!ok) {
       slot.querySelector('.game-compose-slot-value').innerHTML =
-        `<s>${composePartText(choice[cat])}</s> ${composePartText(right)}`;
+        `<s>${composePartText(question, cat, choice[cat])}</s> ${composePartText(question, cat, right)}`;
     }
   }
 }
 
 // =====================================================================
-// 打拼音題（|k，看板 C1 階段 1）：看詞用鍵盤打數字調拼音，合法異讀都算著
+// 打拼音題（|k，看板 C1 階段 1）：看詞打拼音（調符按鈕抑係數字調），合法異讀都算著
 // =====================================================================
+const SPELLING_SEP_RE = /[\s\-‐‑‒–—―_,，、.。]/;
+
+function escapeSpellingHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
+
+// 幫一隻音節標調符：先拿掉舊調符摎數字調，再照 HPP 个母音次序標上（○＝無調符）
+function applyToneGlyphToSyllable(syl, glyph) {
+  const base = syl.normalize('NFD').replace(/[̀-ͯˊˇˋˆˉ´`^¯]/g, '').replace(/\d+$/, '');
+  const lower = base.toLowerCase();
+  const priority = typeof HPP_VOWEL_PRIORITY !== 'undefined' ? HPP_VOWEL_PRIORITY : ['a', 'o', 'e', 'u', 'i', 'n', 'm'];
+  const vowel = priority.find(v => lower.includes(v));
+  if (!vowel) return null; // 還吂打母音
+  if (glyph === TONE_GLYPH_NONE) return base.normalize('NFC');
+  const at = lower.indexOf(vowel);
+  return (base.slice(0, at + 1) + TONE_COMBINING_BY_GLYPH[glyph] + base.slice(at + 1)).normalize('NFC');
+}
+
+// 尋游標所在該隻音節个頭尾；游標停在分隔符後背就揀前一隻
+function spellingSyllableRangeAt(value, caret) {
+  let start = caret;
+  while (start > 0 && !SPELLING_SEP_RE.test(value[start - 1])) start--;
+  let end = caret;
+  while (end < value.length && !SPELLING_SEP_RE.test(value[end])) end++;
+  if (start === end) {
+    let e = caret;
+    while (e > 0 && SPELLING_SEP_RE.test(value[e - 1])) e--;
+    let st = e;
+    while (st > 0 && !SPELLING_SEP_RE.test(value[st - 1])) st--;
+    if (st === e) return null;
+    return { start: st, end: e };
+  }
+  return { start, end };
+}
+
 function renderSpellingInput(question, container) {
   const wrap = document.createElement('div');
   wrap.className = 'game-spelling';
   const n = (getAcceptedSpellings(question.targetWord)[0] || '').split(' ').filter(Boolean).length;
+  const dChar = getDialectCharForWord(question.targetWord);
+  const glyphs = getDialectToneGlyphs(dChar);
   wrap.innerHTML = `
-    <label class="game-spelling-label" for="game-spelling-input">打出拼音（數字標調，音節中間空一格）</label>
+    <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符抑係打數字調，音節中間空一格）</label>
     <div class="game-spelling-row">
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="${g === TONE_GLYPH_NONE ? '無調符' : '調符 ' + g}">${g}</button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');
   const submit = wrap.querySelector('.game-spelling-submit');
+  const hint = wrap.querySelector('.game-spelling-hint');
+  let lastCaret = 0;
+  const rememberCaret = () => { lastCaret = input.selectionEnd ?? input.value.length; };
+  ['input', 'keyup', 'click', 'select', 'focus'].forEach(ev => input.addEventListener(ev, rememberCaret));
+
   const go = () => {
     if (question.answered) return;
     handleAnswer(input.value, submit);
@@ -1066,25 +1128,51 @@ function renderSpellingInput(question, container) {
       go();
     }
   });
-  input.addEventListener('input', () => { wrap.querySelector('.game-spelling-hint').textContent = ''; });
+  input.addEventListener('input', () => { hint.textContent = ''; });
+
+  wrap.querySelectorAll('.game-spelling-tone').forEach(btn => {
+    // 撳調符時毋好搶走輸入框个焦點（手機鍵盤正毋會收起來）
+    btn.addEventListener('pointerdown', e => e.preventDefault());
+    btn.addEventListener('mousedown', e => e.preventDefault());
+    btn.onclick = () => {
+      if (question.answered) return;
+      const caret = document.activeElement === input ? (input.selectionEnd ?? lastCaret) : lastCaret;
+      const range = spellingSyllableRangeAt(input.value, Math.min(caret, input.value.length));
+      const marked = range ? applyToneGlyphToSyllable(input.value.slice(range.start, range.end), btn.dataset.glyph) : null;
+      if (!marked) {
+        hint.textContent = '先打這隻音節个母音，再撳調符。';
+        input.focus({ preventScroll: true });
+        return;
+      }
+      input.value = input.value.slice(0, range.start) + marked + input.value.slice(range.end);
+      lastCaret = range.start + marked.length;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(lastCaret, lastCaret);
+      hint.textContent = '';
+    };
+  });
   setTimeout(() => input.focus({ preventScroll: true }), 0);
 }
 
-// 打拼音答後：對照你打个摎正解（數字調，錯个音節加亮），下背再列顯示模式个拼音
+// 打拼音答後：對照你打个摎正解（調符，後背括號數字調），錯个音節加亮，下背再列顯示模式个拼音
 function spellingFeedbackHtml(question, result) {
+  const dChar = getDialectCharForWord(question.targetWord);
   const typed = result.typed.split(' ');
   const right = result.closest.split(' ');
+  const hppOf = numeric => numeric.split(' ').map(t => numericSyllableToHpp(t, dChar)).join(' ');
+  const codeOf = numeric => `<code class="game-spelling-code">${escapeSpellingHtml(hppOf(numeric))}</code> <span class="game-spelling-numeric">(${escapeSpellingHtml(numeric)})</span>`;
   let html = '';
   if (result.ok) {
-    if (result.isAlternate) html += `<div class="game-spelling-note">你打个係另外一隻讀法，也算著；主讀係 <code class="game-spelling-code">${result.main}</code></div>`;
+    if (result.isAlternate) html += `<div class="game-spelling-note">你打个係另外一隻讀法，也算著；主讀係 ${codeOf(result.main)}</div>`;
   } else {
-    const correctHtml = right.length === typed.length
-      ? right.map((t, i) => (result.wrongIdx.includes(i) ? highlightDiff(typed[i], t) : t)).join(' ')
-      : right.join(' ');
-    html += `<div class="game-spelling-compare">你打个：<code class="game-spelling-code">${result.typed}</code></div>`;
-    html += `<div class="game-spelling-compare">正解：<code class="game-spelling-code">${correctHtml}</code></div>`;
+    const correctHtml = right.map((t, i) => {
+      const hpp = escapeSpellingHtml(numericSyllableToHpp(t, dChar));
+      return right.length === typed.length && !result.wrongIdx.includes(i) ? hpp : `<strong class="diff-highlight">${hpp}</strong>`;
+    }).join(' ');
+    html += `<div class="game-spelling-compare">你打个：<code class="game-spelling-code">${escapeSpellingHtml(result.typed)}</code></div>`;
+    html += `<div class="game-spelling-compare">正解：<code class="game-spelling-code">${correctHtml}</code> <span class="game-spelling-numeric">(${escapeSpellingHtml(result.closest)})</span></div>`;
     const others = result.accepted.filter(a => a !== result.closest).slice(0, 3);
-    if (others.length) html += `<div class="game-spelling-note">也算著：${others.map(a => `<code class="game-spelling-code">${a}</code>`).join('、')}</div>`;
+    if (others.length) html += `<div class="game-spelling-note">也算著：${others.map(codeOf).join('、')}</div>`;
   }
   const dialectName = getQuestionDataVarName(question);
   const rawPhonetic = question.targetWord.客語標音_顯示 || question.targetWord.標音;
@@ -1290,7 +1378,7 @@ async function handleAnswer(selectedOption, btnElement) {
     if (spellResult.malformed) {
       // 格式毋著（無數字調、有別个字元）：毋算分，請佢改
       const hint = document.querySelector('.game-spelling-hint');
-      if (hint) hint.textContent = '每隻音節後背愛有數字調，音節中間空一格，改好再對一擺。';
+      if (hint) hint.textContent = '拼音裡肚有毋係字母、調符抑係數字个字，改好再對一擺。';
       return;
     }
     correctText = spellResult.closest;
