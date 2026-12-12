@@ -14,7 +14,16 @@
   var W = Math.sqrt(3) * HEX;           // 格寬
   var TILT = 0.62;                      // y 壓扁比例
   var ROWH = 1.5 * HEX * TILT;          // 列距
-  var PADX = 8, PADTOP = 62, PADBOT = 16;
+  var PADX = 8, PADTOP = 68, PADBOT = 16;
+  var SPRITE_VER = '0.3.0';
+  var UNIT_BOX = {
+    'player-shield':  { w: 46.5, h: 54 },
+    'player-archer':  { w: 43.6, h: 54 },
+    'player-chariot': { w: 54.4, h: 56 },
+    'enemy-shield':   { w: 46.5, h: 54 },
+    'enemy-archer':   { w: 34.9, h: 54 },
+    'enemy-chariot':  { w: 51.6, h: 56 }
+  };
   // 每種地形的高度（px）：溪最低，寨最高
   var ELEV = { 'w': 4, '.': 12, 'f': 14, 'P': 17, 'E': 17 };
 
@@ -303,58 +312,45 @@
     return g;
   }
 
-  // 寨：後面一段有垛口的石牆、一座小塔、一面會飄的旗
+  // 寨：擬真微縮木寨立體圖＋標字
   function drawFort(c, r, side) {
     var t = topOf(c, r), x = t.x, y = t.y, g = svg('g', { 'class': 'prop' });
-    var stone = '#c9b996', stoneD = '#a39273', stoneT = '#ddd0b2';
-    // 石牆（在格子後半）
-    var wy = y - 9, wh = 11;
-    g.appendChild(svg('rect', { x: x - 24, y: wy - wh, width: 34, height: wh, fill: stone, stroke: 'rgba(60,40,20,.35)', 'stroke-width': .8 }));
-    g.appendChild(svg('rect', { x: x - 24, y: wy - wh - 2.5, width: 34, height: 2.5, fill: stoneT }));
-    for (var i = 0; i < 5; i++) g.appendChild(svg('rect', { x: x - 23 + i * 7, y: wy - wh - 6.5, width: 4, height: 4.5, fill: stone, stroke: 'rgba(60,40,20,.3)', 'stroke-width': .6 }));
-    // 塔：正面＋側面＋頂
-    var tx = x + 12, ty = y - 6, tw = 11, th = 26;
-    g.appendChild(svg('polygon', { points: ptsStr([[tx + tw, ty], [tx + tw + 5, ty - 3], [tx + tw + 5, ty - th - 3], [tx + tw, ty - th]]), fill: stoneD }));
-    g.appendChild(svg('rect', { x: tx, y: ty - th, width: tw, height: th, fill: stone, stroke: 'rgba(60,40,20,.35)', 'stroke-width': .8 }));
-    g.appendChild(svg('polygon', { points: ptsStr([[tx, ty - th], [tx + 5, ty - th - 3], [tx + tw + 5, ty - th - 3], [tx + tw, ty - th]]), fill: stoneT }));
-    g.appendChild(svg('rect', { x: tx + 3.5, y: ty - th + 7, width: 4, height: 6, rx: 2, fill: '#4a3a28' }));
-    // 旗
-    var px = tx + tw / 2 + 2, py = ty - th - 3;
-    g.appendChild(svg('line', { x1: px, y1: py, x2: px, y2: py - 18, stroke: '#5a4630', 'stroke-width': 1.4 }));
-    g.appendChild(svg('path', { 'class': 'flag', d: 'M' + px + ' ' + (py - 18) + 'q7 -2 14 1t0 0l0 9q-7 -3 -14 -1z', fill: TEAM[side].main, stroke: TEAM[side].dark, 'stroke-width': .8 }));
-    // 標字
+    var fw = 64, fh = 59.2;
+    g.appendChild(svg('ellipse', { cx: x + 1, cy: y - 3, rx: 26, ry: 9, fill: 'rgba(0,0,0,.22)' }));
+    g.appendChild(svg('image', {
+      href: 'assets/nation-chess/fort-' + side + '.webp?v=' + SPRITE_VER,
+      x: (x - fw / 2).toFixed(1), y: (y - fh + 11).toFixed(1),
+      width: fw, height: fh.toFixed(1), preserveAspectRatio: 'xMidYMax meet'
+    }));
     g.appendChild(svg('text', { x: x, y: y + HEX * TILT * 0.78, 'font-size': 8.5, 'text-anchor': 'middle', 'font-weight': 'bold',
       fill: '#fff', stroke: TEAM[side].dark, 'stroke-width': 2.2, 'paint-order': 'stroke' }, side === 'player' ? '我方寨' : '敵方寨'));
     return g;
   }
 
-  // 兵：影子＋立體底座＋站著的立牌（有厚度、反光）＋圖示＋血條。座標以底座中心為 (0,0)
+  // 兵：影子＋光環＋擬真立體兵棋微縮模型＋血條。座標以底座中心為 (0,0)
   function drawUnitShape(u, opt) {
     opt = opt || {};
-    var team = TEAM[u.side], t = R.TYPES[u.type];
+    var key = u.side + '-' + u.type;
+    var box = UNIT_BOX[key] || { w: 46, h: 54 };
     var g = svg('g', { 'class': 'unit' + (opt.cls ? ' ' + opt.cls : '') });
     var anim = svg('g', { 'class': 'anim' });
     g.appendChild(anim);
-    anim.appendChild(svg('ellipse', { cx: 2.5, cy: 1.5, rx: 16, ry: 5.5, fill: 'rgba(0,0,0,.3)' }));
-    if (opt.ring) anim.appendChild(svg('ellipse', { 'class': opt.ring.cls, cx: 0, cy: -2, rx: 20, ry: 7.5, fill: 'none',
+    anim.appendChild(svg('ellipse', { cx: 2, cy: 1.5, rx: 16, ry: 5.5, fill: 'rgba(0,0,0,.32)' }));
+    if (opt.ring) anim.appendChild(svg('ellipse', { 'class': opt.ring.cls, cx: 0, cy: -1, rx: 20, ry: 7.5, fill: 'none',
       stroke: opt.ring.color, 'stroke-width': 3, 'stroke-dasharray': opt.ring.dash || null }));
-    // 底座（圓餅）
-    anim.appendChild(svg('ellipse', { cx: 0, cy: 0, rx: 14, ry: 5, fill: team.dark }));
-    anim.appendChild(svg('rect', { x: -14, y: -5, width: 28, height: 5, fill: team.dark }));
-    anim.appendChild(svg('ellipse', { cx: 0, cy: -5, rx: 14, ry: 5, fill: 'url(#nc-base-' + u.side + ')' }));
     var lift = svg('g', { 'class': 'lift' });
     var bob = svg('g', { 'class': 'bob' });
     lift.appendChild(bob); anim.appendChild(lift);
-    var shape = 'M-12 -6L-12 -32Q-12 -45 0 -46Q12 -45 12 -32L12 -6Z';
-    bob.appendChild(svg('path', { d: shape, fill: team.dark, transform: 'translate(2.6,-1.2)' }));   // 厚度
-    bob.appendChild(svg('path', { d: shape, fill: 'url(#nc-fig-' + u.side + ')', stroke: '#fff', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
-    bob.appendChild(svg('path', { d: 'M-8 -12L-8 -31Q-8 -40 -1 -41', fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
-    bob.appendChild(svg('text', { x: 0, y: -19, 'font-size': 17, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, t.icon));
+    bob.appendChild(svg('image', {
+      href: 'assets/nation-chess/unit-' + key + '.webp?v=' + SPRITE_VER,
+      x: (-box.w / 2).toFixed(1), y: (-box.h + 4).toFixed(1),
+      width: box.w.toFixed(1), height: box.h.toFixed(1), preserveAspectRatio: 'xMidYMax meet'
+    }));
     // 血條
     var hp = opt.hp === undefined ? u.hp : opt.hp;
-    var bw = 28, frac = Math.max(0, hp / u.maxHp);
-    bob.appendChild(svg('rect', { x: -bw / 2 - 1, y: -55, width: bw + 2, height: 6, rx: 3, fill: 'rgba(0,0,0,.55)', stroke: 'rgba(255,255,255,.7)', 'stroke-width': .6 }));
-    var fill = svg('rect', { x: -bw / 2, y: -54, width: (bw * frac).toFixed(1), height: 4, rx: 2, fill: hpColor(frac) });
+    var bw = 28, frac = Math.max(0, hp / u.maxHp), hpY = -box.h - 3;
+    bob.appendChild(svg('rect', { x: -bw / 2 - 1, y: hpY, width: bw + 2, height: 6, rx: 3, fill: 'rgba(0,0,0,.62)', stroke: 'rgba(255,255,255,.75)', 'stroke-width': .6 }));
+    var fill = svg('rect', { x: -bw / 2, y: hpY + 1, width: (bw * frac).toFixed(1), height: 4, rx: 2, fill: hpColor(frac) });
     bob.appendChild(fill);
     return { g: g, anim: anim, bob: bob, hpFill: fill, hpW: bw, unit: u };
   }
