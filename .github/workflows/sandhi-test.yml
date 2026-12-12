@@ -61,6 +61,9 @@ on:
       - 'tests/audio_health_test.py'
       - 'scripts/build_char_coverage.py'
       - 'tests/char_coverage_test.js'
+      - 'js/game/**'
+      - 'tests/syllable_card_test.js'
+      - 'tests/syllable_card_real_data_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
   pull_request:
@@ -123,6 +126,9 @@ on:
       - 'tests/audio_health_test.py'
       - 'scripts/build_char_coverage.py'
       - 'tests/char_coverage_test.js'
+      - 'js/game/**'
+      - 'tests/syllable_card_test.js'
+      - 'tests/syllable_card_real_data_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
 
@@ -197,3 +203,7 @@ jobs:
         run: python3 tests/audio_health_test.py
       - name: Char coverage dataset & summary tests
         run: node tests/char_coverage_test.js
+      - name: Syllable card tests
+        run: |
+          node tests/syllable_card_test.js
+          node tests/syllable_card_real_data_test.js

@@ -113,6 +113,7 @@
   --game-type-d: #fbe888; /* 黃（貼近 R 認可的 #fef08a） */
   --game-type-c: #e2d0f7; /* 紫 */
   --game-type-l: #f9cbe0; /* 粉紅 */
+  --game-type-s: #b8ece9; /* 青綠（音節卡） */
 }
 
 /* --- Game Type Background Classes --- */
@@ -128,6 +129,15 @@
 .game-type-c { background-color: var(--game-type-c); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 .radioItem.game-type-l,
 .game-type-l { background-color: var(--game-type-l); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
+.radioItem.game-type-s,
+.game-type-s { background-color: var(--game-type-s); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
+
+.syllable-target-char {
+  background-color: #fde047;
+  color: #111111;
+  padding: 0 4px;
+  border-radius: 4px;
+}
 
 /* radio button style from <https: //webspe.net/tools/en/radio-button/> */
 .radioItem {
@@ -2024,6 +2034,12 @@ input:checked+.slider:before {
     --game-type-d: #6e5c1c; /* 深金黃 */
     --game-type-c: #402a68; /* 深紫 */
     --game-type-l: #6e2c4c; /* 深洋紅 */
+    --game-type-s: #1f5957; /* 深青綠（音節卡） */
+  }
+
+  .syllable-target-char {
+    background-color: #854d0e;
+    color: #fef08a;
   }
 
   /* 暗色的題型色塊不要 border（R：夠深就不需要邊框；壓過 .radioItem 的暗色 border）。 */
@@ -4122,15 +4138,16 @@ mark {
   font-size: 50% !important;
 }
 
+/* 比主表个變調色較深：選項、答對（#d4edda）、答錯（#f8d7da）底色上都愛 ≥ 4.5:1 */
 .game-option-btn ruby.sandhi-t55,
 .game-feedback ruby.sandhi-t55,
 .pinyin-text ruby.sandhi-t55 {
-  color: red !important;
+  color: #b00000 !important;
 }
 .game-option-btn ruby.sandhi-t35,
 .game-feedback ruby.sandhi-t35,
 .pinyin-text ruby.sandhi-t35 {
-  color: darkorchid !important;
+  color: #7d1fa8 !important;
 }
 .game-option-btn ruby.sandhi-t33,
 .game-feedback ruby.sandhi-t33,
@@ -4140,17 +4157,17 @@ mark {
 .game-option-btn ruby.sandhi-t2,
 .game-feedback ruby.sandhi-t2,
 .pinyin-text ruby.sandhi-t2 {
-  color: forestgreen !important;
+  color: #12601a !important;
 }
 .game-option-btn ruby.sandhi-t11,
 .game-feedback ruby.sandhi-t11,
 .pinyin-text ruby.sandhi-t11 {
-  color: darkorange !important;
+  color: #943400 !important;
 }
 .game-option-btn ruby.sandhi-t5,
 .game-feedback ruby.sandhi-t5,
 .pinyin-text ruby.sandhi-t5 {
-  color: teal !important;
+  color: #005757 !important;
 }
 .game-option-btn ruby.sandhi-t3,
 .game-feedback ruby.sandhi-t3,
@@ -4160,7 +4177,7 @@ mark {
 .game-option-btn ruby.sandhi-t53,
 .game-feedback ruby.sandhi-t53,
 .pinyin-text ruby.sandhi-t53 {
-  color: mediumvioletred !important;
+  color: #9c1166 !important;
 }
 
 .page-button {
@@ -4974,6 +4991,7 @@ mark {
 #gameModal .modal-dialog.game-type-d { background-color: color-mix(in srgb, var(--game-type-d) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-c { background-color: color-mix(in srgb, var(--game-type-c) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-l { background-color: color-mix(in srgb, var(--game-type-l) 50%, #fff) !important; }
+#gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 50%, #fff) !important; }
 #gameModal .modal-header {
   display: flex;
   justify-content: space-between;
@@ -5021,6 +5039,7 @@ mark {
   #gameModal .modal-dialog.game-type-d { background-color: color-mix(in srgb, var(--game-type-d) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-c { background-color: color-mix(in srgb, var(--game-type-c) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-l { background-color: color-mix(in srgb, var(--game-type-l) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
+  #gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-header {
     border-bottom-color: rgba(255, 255, 255, 0.15);
   }
@@ -5186,6 +5205,11 @@ mark {
   cursor: default;
   opacity: 0.8;
 }
+/* 正解摎揀著个選項毋好變淡，愛看得清楚 */
+.game-option-btn.correct:disabled,
+.game-option-btn.wrong:disabled {
+  opacity: 1;
+}
 .game-option-btn.correct {
   background-color: #d4edda !important;
   border-color: #c3e6cb !important;
@@ -5276,12 +5300,12 @@ mark {
   .game-option-btn ruby.sandhi-t55,
   .game-feedback ruby.sandhi-t55,
   .pinyin-text ruby.sandhi-t55 {
-    color: #ff6b6b !important;
+    color: #ff9a9a !important;
   }
   .game-option-btn ruby.sandhi-t35,
   .game-feedback ruby.sandhi-t35,
   .pinyin-text ruby.sandhi-t35 {
-    color: #e066ff !important;
+    color: #eb9cff !important;
   }
   .game-option-btn ruby.sandhi-t33,
   .game-feedback ruby.sandhi-t33,
@@ -5301,7 +5325,7 @@ mark {
   .game-option-btn ruby.sandhi-t5,
   .game-feedback ruby.sandhi-t5,
   .pinyin-text ruby.sandhi-t5 {
-    color: #4DB6AC !important;
+    color: #74d3ca !important;
   }
   .game-option-btn ruby.sandhi-t3,
   .game-feedback ruby.sandhi-t3,

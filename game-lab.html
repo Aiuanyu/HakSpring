@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>復習遊戲題型測試頁</title>
+  </head>
+  <body>
+    <p id="lab-boot">測試頁載入中…</p>
+    <script>
+      /*
+       * 復習遊戲題型測試頁（開發工具，毋係正式功能）。
+       * 做法：抓正式个 index.html 過來原地算繪，所以題目畫面摎出題程式就係正式站該份；
+       * 淨在最頭前插一段「localStorage 沙盒」，最後背加 js/game/game-lab.js（無限出題摎控制列）。
+       *
+       * 沙盒：所有 localStorage 讀寫都在記憶體，重新整理就清掉。
+       * 無同步金鑰、無進度、無統計、無庭院，所以絕對毋會動著真實進度，也毋會推上雲端。
+       */
+      (async function () {
+        'use strict';
+        // 淨照抄這兜顯示／播放偏好，其他鍵一律毋帶入沙盒
+        const KEEP = ['hakfaDisplayScript', 'playbackSpeed', 'showMeinungFill', 'romanizerJoiningMode'];
+        const real = window.localStorage;
+        const mem = new Map();
+        for (const k of KEEP) {
+          const v = real.getItem(k);
+          if (v !== null) mem.set(k, v);
+        }
+        mem.set('whatsNewVersion', '999999999999'); // 毋使跳「最新消息」
+        mem.set('hideInfoModal', 'true');
+        mem.set('dontShowInfoModalAgain', 'true');
+
+        const api = {
+          getItem: (k) => (mem.has(String(k)) ? mem.get(String(k)) : null),
+          setItem: (k, v) => { mem.set(String(k), String(v)); },
+          removeItem: (k) => { mem.delete(String(k)); },
+          clear: () => mem.clear(),
+          key: (i) => [...mem.keys()][i] ?? null
+        };
+        const sandbox = new Proxy({}, {
+          get: (_, k) => {
+            if (k === 'length') return mem.size;
+            if (typeof k === 'symbol') return undefined;
+            return k in api ? api[k] : (mem.has(k) ? mem.get(k) : undefined);
+          },
+          set: (_, k, v) => { mem.set(String(k), String(v)); return true; },
+          has: (_, k) => k in api || mem.has(k),
+          deleteProperty: (_, k) => { mem.delete(k); return true; },
+          ownKeys: () => [...mem.keys()],
+          getOwnPropertyDescriptor: (_, k) =>
+            mem.has(k) ? { value: mem.get(k), enumerable: true, configurable: true, writable: true } : undefined
+        });
+
+        const boot = document.getElementById('lab-boot');
+        try {
+          Object.defineProperty(window, 'localStorage', { value: sandbox, configurable: true });
+          // 沙盒無生效就停手，絕對毋好帶著真實進度走下去
+          if (window.localStorage !== sandbox) throw new Error('這個瀏覽器無法隔離 localStorage');
+
+          const res = await fetch('./', { cache: 'no-cache' });
+          if (!res.ok) throw new Error('讀毋著 index.html（' + res.status + '）');
+          let html = await res.text();
+          // 測試頁毋送流量統計
+          html = html.replace(/<script[^>]*googletagmanager[^>]*>\s*<\/script>/gi, '');
+          // 毋使新手導覽（沙盒看起來像新使用者，會跳出來擋著）
+          html = html.replace(/<script[^>]*js\/onboarding\.js[^>]*>\s*<\/script>/gi, '');
+          html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>復習遊戲題型測試頁</title><meta name="robots" content="noindex">');
+          const at = html.lastIndexOf('</body>');
+          if (at < 0) throw new Error('index.html 格式毋著');
+          html = html.slice(0, at) +
+            '<script src="js/game/game-lab.js?v=' + Date.now() + '" defer><\/script>' + html.slice(at);
+
+          document.open();
+          document.write(html);
+          document.close();
+        } catch (err) {
+          boot.textContent = '測試頁開毋起來：' + err.message;
+          console.error(err);
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -50,6 +50,7 @@
 
 - `invalidMediaChecker.html`: 用於檢查音檔連結是否有效。
 - `table-extractor.html`: 用於從應用程式中匯出帶有附加元數據的 CSV 檔案。
+- `game-lab.html`（程式在 `js/game/game-lab.js`）: 復習遊戲題型測試頁。無視到期日一直出題，可隨時切腔級；直接沿用正式 `index.html` 的畫面與出題程式，`localStorage` 換成記憶體沙盒，不會動到真實進度、統計與雲端同步。
 
 ## 字詞代號與用語規範
 - **【鐵律】客語音韻字詞必查真值與讀《客語大補丸》（嚴禁憑記憶推導）**：
@@ -235,7 +236,8 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 | 遊戲上次腔調/級別 | `hakkaGameLastDataVarName` | `preferences` | ✅ | LWW（空字串視為未設定，不覆蓋本地） |
 | 標音顯示模式（HPP／PFS） | `hakfaDisplayScript` | `preferences` | ✅ | LWW（值為 `hpp`／`pfs`／`gip`；舊值 `hagpin` 讀取時視為 `hpp`；雲端拉下新值時會即時更新畫面） |
 | 學習進度 | `hakkaLearningProgress` | `learning_progress` | ✅ | 逐項單調不回退 |
-| 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準） |
+| 音節卡進度（同表） | `hakkaLearningProgress`（`s${腔字}:${音節}\|s`） | `learning_progress` | ✅ | 逐項單調不回退（`arr[7]` 載體字取聯集） |
+| 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準）；第 9 格＝音節卡題數，第 10～13 格＝音節卡答錯个類別（聲母、韻腹、韻尾、聲調） |
 | 每日各腔級統計 | `hakkaDailyStatsByLevel` | `daily_stats_by_level` | ✅ | 逐項相加（delta 基準） |
 | 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone（id：認證 `c四基1-1:頭`、教典 `g四10927:淚淒淒`，摎進度鍵名共樣用腔字、省 `gip-`；舊格式由 `normalizeDailyFavKey` 讀取摎合併時轉換） |
 | 熟悉度 | `hakkaFamiliarity` | `familiarity` | ✅ | LWW per-key |

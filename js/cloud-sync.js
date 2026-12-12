@@ -1015,6 +1015,13 @@ function mergeProgress(localObj, cloudObj) {
     if (earliestSeen !== undefined) {
       merged[key][4] = earliestSeen;
     }
+
+    // arr[7]（音節卡載體字集合）取字元聯集
+    const cChars = typeof cloudItem[7] === 'string' ? cloudItem[7] : '';
+    const lChars = typeof localItem[7] === 'string' ? localItem[7] : '';
+    if (cChars || lChars) {
+      merged[key][7] = Array.from(new Set([...lChars, ...cChars])).join('');
+    }
   }
 
   return merged;

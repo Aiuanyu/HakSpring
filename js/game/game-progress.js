@@ -44,7 +44,8 @@ async function getProgress(progressKey) {
       due: arr[3],
       firstSeenDay: arr[4] ?? null,
       typeReps: arr[5] ?? null,
-      typeLastGrade: arr[6] ?? null
+      typeLastGrade: arr[6] ?? null,
+      seenChars: typeof arr[7] === 'string' ? arr[7] : ''
     };
   } catch (error) {
     console.error('Error getting progress from localStorage:', error);
@@ -79,8 +80,12 @@ async function putProgress(progressKey, progressObj) {
     const prevTypeLastGrade = Array.isArray(existing) ? existing[6] : undefined;
     const typeLastGrade = progressObj.typeLastGrade ?? prevTypeLastGrade ?? null;
 
-    // Store as fixed length array: [ef, interval, reps, due, firstSeenDay, typeReps, typeLastGrade]
-    progressData[progressKey] = [
+    // seenChars (arr[7])：音節卡出過的載體字（字串），append-only
+    const prevSeenChars = Array.isArray(existing) ? existing[7] : undefined;
+    const seenChars = progressObj.seenChars ?? prevSeenChars ?? null;
+
+    // Store as fixed length array: [ef, interval, reps, due, firstSeenDay, typeReps, typeLastGrade, seenChars?]
+    const nextArr = [
       progressObj.ef ?? 250,
       progressObj.interval ?? 0,
       progressObj.reps ?? 0,
@@ -89,6 +94,10 @@ async function putProgress(progressKey, progressObj) {
       typeReps,
       typeLastGrade
     ];
+    if (typeof seenChars === 'string' && seenChars.length > 0) {
+      nextArr[7] = seenChars;
+    }
+    progressData[progressKey] = nextArr;
 
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressData));
 
