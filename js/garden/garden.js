@@ -1773,7 +1773,8 @@
     if (cnt) cnt.textContent = state.audio;
     if (gained > 0) {
       if (dock.refresh) dock.refresh();
-      if (typeof window.showGardenDropHint === 'function') window.showGardenDropHint(gained);
+      if (window.guardenShell && typeof window.guardenShell.queueReward === 'function') window.guardenShell.queueReward('💧 水滴', gained);
+      else if (typeof window.showGardenDropHint === 'function') window.showGardenDropHint(gained);
     }
   }
   // 按腔記學習次數（名產碎片用）：音檔播完、答題事件帶腔碼，各腔記 1 擺；毋影響水滴入帳
@@ -1789,7 +1790,10 @@
     else if (ev.type === 'answer') noteLearnDialects(ev);
     else if (ev.type === 'stats') {
       var gained = sync();
-      if (gained > 0 && dock.refresh) dock.refresh();
+      if (gained > 0) {
+        if (dock.refresh) dock.refresh();
+        if (window.guardenShell && typeof window.guardenShell.queueReward === 'function') window.guardenShell.queueReward('💧 水滴', gained);
+      }
       lastGained = gained;
     }
   });

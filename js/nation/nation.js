@@ -180,6 +180,25 @@
     persist(true);
     return true;
   }
+  function recruit() {
+    if (newerFlag || pending || !ND.recruit(S, local.dev)) return false;
+    persist(true);
+    return true;
+  }
+  function buyPalisade() {
+    if (newerFlag || pending || !ND.buyPalisade(S, local.dev)) return false;
+    persist(true);
+    return true;
+  }
+  function placePalisade(pos) {
+    if (newerFlag || pending) return false;
+    local.seq++;
+    var id = 'p_' + local.dev + '_' + local.seq;
+    if (!ND.placePalisade(S, id, Math.floor(Date.now() / 1000), pos)) { local.seq--; return false; }
+    saveLocal();
+    persist(true);
+    return true;
+  }
   function placeTrophy(pos) {
     if (newerFlag || pending) return false;
     local.seq++;
@@ -211,7 +230,7 @@
     if (!rec) { local.seq--; return null; }
     saveLocal();
     persist(true);
-    return rec;
+    return Object.assign({ id: rid }, rec);
   }
   // 不定期敵襲檢查：久未上線不毀建築、不扣資源
   function maybeRandomRaid() {
@@ -348,6 +367,70 @@
       '<polygon points="0,-16 12,-12 0,-8" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="1" stroke-linejoin="round"/></g>';
   }
 
+  function palisadeSvg(sx, sy, sc) {
+    return '<g transform="translate(' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ') scale(' + sc.toFixed(3) + ')">' +
+      '<ellipse cx="0" cy="3" rx="14" ry="4.5" fill="' + V('shadow') + '"/>' +
+      '<polygon points="-10,2 -10,-16 -7,-22 -4,-16 -4,2" fill="' + V('roof') + '" stroke="' + V('line') + '" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<polygon points="-3,3 -3,-18 0,-24 3,-18 3,3" fill="' + V('rammed-dark') + '" stroke="' + V('line') + '" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<polygon points="4,2 4,-15 7,-21 10,-15 10,2" fill="' + V('roof') + '" stroke="' + V('line') + '" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<rect x="-11" y="-10" width="22" height="3" rx="1" fill="' + V('door') + '" stroke="' + V('line') + '" stroke-width="0.9"/>' +
+      '</g>';
+  }
+
+  function personSvg(sx, sy, sc, role, variant) {
+    var tunic = role === 'guard' ? V('bronze') : (variant % 2 === 0 ? V('thatch') : V('rammed'));
+    var g = '<g transform="translate(' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ') scale(' + sc.toFixed(3) + ')">';
+    g += '<ellipse cx="0" cy="2" rx="6" ry="2.2" fill="' + V('shadow') + '"/>';
+    g += '<line x1="-2" y1="-2" x2="-2.5" y2="2" stroke="' + V('line') + '" stroke-width="1.5" stroke-linecap="round"/>';
+    g += '<line x1="2" y1="-2" x2="2.5" y2="2" stroke="' + V('line') + '" stroke-width="1.5" stroke-linecap="round"/>';
+    g += '<path d="M-4.5,-2 L-3.5,-11 L3.5,-11 L4.5,-2 Z" fill="' + tunic + '" stroke="' + V('line') + '" stroke-width="1.1" stroke-linejoin="round"/>';
+    g += '<circle cx="0" cy="-14.5" r="3.4" fill="' + V('wall') + '" stroke="' + V('line') + '" stroke-width="1.1"/>';
+    if (role === 'guard') {
+      g += '<path d="M-3.5,-15 C-3.5,-19 3.5,-19 3.5,-15 Z" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="1"/>';
+      g += '<line x1="5.5" y1="1" x2="6.5" y2="-21" stroke="' + V('line') + '" stroke-width="1.3" stroke-linecap="round"/>';
+      g += '<polygon points="6.5,-24 4.8,-19.5 8.2,-19.5" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="0.8"/>';
+      g += '<ellipse cx="-4.5" cy="-6" rx="2.8" ry="4" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="1"/>';
+    } else if (variant % 3 === 0) {
+      g += '<rect x="3.5" y="-9" width="4" height="4.5" rx="0.8" fill="' + V('thatch-old') + '" stroke="' + V('line') + '" stroke-width="0.9"/>';
+    }
+    return g + '</g>';
+  }
+
+  function battleSceneHtml(raid, animate) {
+    var win = !!raid.victory;
+    var cls = 'hs-battle' + (animate ? ' hs-battle-anim' : '');
+    return '<div class="' + cls + '" aria-hidden="true">' +
+      '<svg viewBox="0 0 220 62" role="presentation">' +
+        '<rect x="0" y="48" width="220" height="14" fill="' + V('ground') + '" opacity=".65"/>' +
+        '<g class="hs-b-left">' +
+          '<polygon points="18,48 18,22 22,16 26,22 26,48" fill="' + V('roof') + '" stroke="' + V('line') + '" stroke-width="1.2"/>' +
+          '<polygon points="28,48 28,24 32,18 36,24 36,48" fill="' + V('rammed-dark') + '" stroke="' + V('line') + '" stroke-width="1.2"/>' +
+          '<g transform="translate(58 46) scale(1.25)">' +
+            '<path d="M-4.5,-2 L-3.5,-11 L3.5,-11 L4.5,-2 Z" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+            '<circle cx="0" cy="-14.5" r="3.4" fill="' + V('wall') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+            '<path d="M-3.5,-15 C-3.5,-19 3.5,-19 3.5,-15 Z" fill="' + V('bronze') + '" stroke="' + V('line') + '" stroke-width="1"/>' +
+            '<line x1="5" y1="-4" x2="18" y2="-16" stroke="' + V('line') + '" stroke-width="1.4" stroke-linecap="round"/>' +
+          '</g>' +
+        '</g>' +
+        '<g class="hs-b-spark">' +
+          '<path d="M104,22 L110,27 L116,21 M103,31 L110,27 L117,32" stroke="' + (win ? V('bronze') : V('danger')) + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="110" cy="27" r="3.5" fill="' + (win ? V('ok') : V('danger')) + '" opacity=".8"/>' +
+        '</g>' +
+        '<g class="hs-b-right">' +
+          '<g transform="translate(162 46) scale(1.25)">' +
+            '<path d="M-4.5,-2 L-3.5,-11 L3.5,-11 L4.5,-2 Z" fill="' + V('danger') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+            '<circle cx="0" cy="-14.5" r="3.4" fill="' + V('wall') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+            '<line x1="-5" y1="-4" x2="-18" y2="-16" stroke="' + V('line') + '" stroke-width="1.4" stroke-linecap="round"/>' +
+          '</g>' +
+          '<g transform="translate(184 47) scale(1.1)">' +
+            '<path d="M-4.5,-2 L-3.5,-11 L3.5,-11 L4.5,-2 Z" fill="' + V('thatch-old') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+            '<circle cx="0" cy="-14.5" r="3.4" fill="' + V('wall') + '" stroke="' + V('line') + '" stroke-width="1.1"/>' +
+          '</g>' +
+        '</g>' +
+      '</svg>' +
+    '</div>';
+  }
+
   function injectStyle() {
     if (document.getElementById('guarden-nation-style')) return;
     var st = document.createElement('style');
@@ -370,8 +453,19 @@
         '--hs-shell:#f5b041;--hs-on-shell:#1b1409;--hs-soft:#d6c3a5;--hs-pane-bg:#2c2c2c;--hs-pane-text:#e0e0e0;--hs-pane-border:rgba(255,255,255,.2);--hs-danger:#fca5a5;--hs-ok:#86efac}}' +
       '.hs-card h6{margin:0 0 8px;padding-right:38px;font-size:1.05rem}' +
       '.hs-map{position:relative;border-radius:12px;overflow:hidden;background:linear-gradient(var(--hs-sky-top),var(--hs-sky-bot))}' +
-      '.hs-map svg{display:block;width:100%;height:auto;aspect-ratio:16/10;max-height:46vh}' +
+      '.hs-map svg{display:block;width:100%;height:auto;aspect-ratio:16/10;max-height:56vh}' +
       '.hs-map.hs-placing svg{cursor:crosshair}' +
+      '.hs-progress{margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(128,128,128,.08);font-size:.78rem;color:var(--hs-soft);text-align:center}' +
+      '.hs-progress b{color:var(--hs-shell)}' +
+      '.hs-battle{margin-bottom:6px;border-radius:8px;overflow:hidden;background:linear-gradient(var(--hs-sky-top),var(--hs-sky-bot))}' +
+      '.hs-battle svg{display:block;width:100%;max-width:240px;height:auto;margin:0 auto}' +
+      '@keyframes hs-clash-l{0%{transform:translateX(-14px)}55%{transform:translateX(8px)}100%{transform:translateX(0)}}' +
+      '@keyframes hs-clash-r{0%{transform:translateX(14px)}55%{transform:translateX(-8px)}100%{transform:translateX(0)}}' +
+      '@keyframes hs-clash-spark{0%,35%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.25)}100%{opacity:.85;transform:scale(1)}}' +
+      '.hs-battle-anim .hs-b-left{animation:hs-clash-l 1.3s ease-out 1}' +
+      '.hs-battle-anim .hs-b-right{animation:hs-clash-r 1.3s ease-out 1}' +
+      '.hs-battle-anim .hs-b-spark{transform-origin:110px 27px;animation:hs-clash-spark 1.3s ease-out 1}' +
+      '@media (prefers-reduced-motion: reduce){.hs-battle-anim .hs-b-left,.hs-battle-anim .hs-b-right,.hs-battle-anim .hs-b-spark{animation:none!important}}' +
       '.hs-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center;font-size:.82rem}' +
       '@media (max-width:420px){.hs-stats{grid-template-columns:repeat(2,1fr)}}' +
       '.hs-stat{padding:6px 4px;border-radius:8px;background:rgba(128,128,128,.1)}' +
@@ -436,13 +530,44 @@
     });
     out += '</g>';
 
-    var items = state.houses.map(function (h) {
+    var drawList = [];
+    state.houses.forEach(function (h) {
       var nx = (h.x - 5000) / 5000, ny = (h.y - 5000) / 5000;
       var sx = 320 + nx * 190, sy = 258 + ny * 84;
       var variant = h.s ? (state.renovated ? (state.eraStage >= 2 ? 'rammed' : 'tidy') : 'broken') : (h.k === 'rammed' ? 'rammed' : 'tidy');
-      return { sx: sx, sy: sy, sc: 0.78 + ((h.y / 10000) * 0.25), variant: variant };
-    }).sort(function (a, b) { return a.sy - b.sy; });
-    items.forEach(function (it) { out += houseSvg(it.sx, it.sy, it.sc, it.variant); });
+      drawList.push({ sy: sy, svg: houseSvg(sx, sy, 0.78 + ((h.y / 10000) * 0.25), variant) });
+    });
+    state.palisades.forEach(function (p) {
+      var nx = (p.x - 5000) / 5000, ny = (p.y - 5000) / 5000;
+      var sx = 320 + nx * 190, sy = 258 + ny * 84;
+      drawList.push({ sy: sy, svg: palisadeSvg(sx, sy, 0.8 + ((p.y / 10000) * 0.24)) });
+    });
+
+    // 青銅器時代村民摎守衛（上限 18 人，依人口摎堅固度配比，無常駐動畫）
+    var totalPeople = Math.min(18, Math.max(1, state.population | 0));
+    var guardCount = Math.min(totalPeople, Math.min(8, Math.floor((state.sturdiness | 0) / 2) + (wins > 0 ? 1 : 0)));
+    var villagerCount = totalPeople - guardCount;
+    for (var vi = 0; vi < villagerCount; vi++) {
+      var hRef = state.houses[vi % state.houses.length];
+      var ang = ((vi * 2.39996) + (S.seed % 100) * 0.03) % (Math.PI * 2);
+      var vx = Math.max(85, Math.min(555, 320 + ((hRef.x - 5000) / 5000) * 190 + Math.cos(ang) * (28 + (vi % 3) * 14)));
+      var vy = Math.max(190, Math.min(345, 258 + ((hRef.y - 5000) / 5000) * 84 + Math.sin(ang) * (12 + (vi % 2) * 8)));
+      drawList.push({ sy: vy, svg: personSvg(vx, vy, 0.78 + ((vy - 180) / 180) * 0.22, 'villager', vi) });
+    }
+    for (var gi2 = 0; gi2 < guardCount; gi2++) {
+      var gSpot;
+      if (state.palisades.length > 0 && gi2 < state.palisades.length) {
+        var pRef = state.palisades[gi2];
+        gSpot = [320 + ((pRef.x - 5000) / 5000) * 190 + (gi2 % 2 ? 12 : -12), 258 + ((pRef.y - 5000) / 5000) * 84 + 6];
+      } else {
+        var gAng = (gi2 / Math.max(1, guardCount)) * Math.PI * 2 + 0.5;
+        gSpot = [320 + Math.cos(gAng) * (rxExp * 0.62), 265 + Math.sin(gAng) * (ryExp * 0.62)];
+      }
+      drawList.push({ sy: gSpot[1], svg: personSvg(gSpot[0], gSpot[1], 0.85 + ((gSpot[1] - 180) / 200) * 0.2, 'guard', gi2) });
+    }
+
+    drawList.sort(function (a, b) { return a.sy - b.sy; });
+    drawList.forEach(function (it) { out += it.svg; });
 
     return '<svg class="hs-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(nationTitle()) + '，青銅器時代斜角 2D 聚落">' + out + '</svg>';
   }
@@ -456,10 +581,19 @@
     if (starterAmount > 0) ensureStarterQuota(starterAmount);
     sync();
     maybeRandomRaid();
-    var placing = null; // 'house' | 'trophy' | null
+    var placing = null; // 'house' | 'palisade' | 'trophy' | null
+    var animRaidId = null;
     var msg = !state.renovated
       ? '破草屋裡肚住著 3 個手足，先用 5 🐚 翻修屋仔！'
       : '聚落平穩發展中，隨時強化人口抑係堅固度。';
+
+    function nextShellProgressHtml() {
+      var t = todayStr(), c = statsCounts(t), b = S.base[t] || [0, 0];
+      var rev = Math.max(0, c[0] - b[0]) % CFG.REVIEW_PER_SHELL;
+      var nw = Math.max(0, c[1] - b[1]) % CFG.NEW_PER_SHELL;
+      var aud = ND.audioTotal(S, t) % CFG.AUDIO_PER_SHELL;
+      return '<div class="hs-progress">距下顆 🐚：復習 <b>' + rev + '/' + CFG.REVIEW_PER_SHELL + '</b>・新詞 <b>' + nw + '/' + CFG.NEW_PER_SHELL + '</b>・音檔 <b>' + aud + '/' + CFG.AUDIO_PER_SHELL + '</b></div>';
+    }
 
     function devPanelHtml() {
       return '<details class="hs-dev" open><summary>🛠 開發者面板</summary>' +
@@ -480,8 +614,11 @@
         return;
       }
       var latestRaid = state.raids[0];
+      var animateNow = !!(latestRaid && animRaidId && latestRaid.id === animRaidId);
+      animRaidId = null;
       var raidHtml = latestRaid
-        ? '<div class="hs-report"><span class="' + (latestRaid.victory ? 'hs-report-win' : 'hs-report-loss') + '">' +
+        ? '<div class="hs-report">' + battleSceneHtml(latestRaid, animateNow) +
+          '<span class="' + (latestRaid.victory ? 'hs-report-win' : 'hs-report-loss') + '">' +
           (latestRaid.type === 'expedition' ? '⚔️ 主動出征' : '🛡️ 守城戰報') + '（' + esc(latestRaid.enemy) + '）</span>：' +
           '來犯 <b>' + latestRaid.enemyPow + '</b>，擊退 <b>' + latestRaid.repelled + '</b>，傷亡 <b>' + latestRaid.casualties + '</b>（自然恢復，不扣人口）。' +
           '<br><small>靠你聽了 ' + latestRaid.audioCnt + ' 擺音檔、復習 ' + latestRaid.reviewCnt + ' 題、新詞 ' + latestRaid.newCnt + ' 題</small></div>'
@@ -496,12 +633,16 @@
         placeBtns += '<button class="hs-btn' + (placing === 'house' ? ' on' : '') + '" data-hs="place-house">' +
           (placing === 'house' ? '點地圖選址…（再點自動選址）' : '待建新房 ×' + state.unplacedHouses + '：選址建造') + '</button>';
       }
+      if (state.unplacedPalisades > 0) {
+        placeBtns += ' <button class="hs-btn' + (placing === 'palisade' ? ' on' : '') + '" data-hs="place-palisade">' +
+          (placing === 'palisade' ? '點地圖擺木柵…（再點自動選址）' : '🪵 待擺木柵 ×' + state.unplacedPalisades + '：選址') + '</button>';
+      }
       if (state.unplacedHelmets > 0) {
         placeBtns += ' <button class="hs-btn' + (placing === 'trophy' ? ' on' : '') + '" data-hs="place-trophy">' +
           (placing === 'trophy' ? '點戰利品牆擺放…' : '🪖 擺放青銅頭盔 ×' + state.unplacedHelmets) + '</button>';
       }
 
-      var lowShellsCta = state.bank < CFG.EXPEDITION_PRICE
+      var lowShellsCta = state.bank < 1
         ? (starterAmount > 0
           ? '<div class="hs-cta">🐚 <b>體驗貝殼用完矣！</b><br>正式串接客源翠主頁後，每復習 ' + CFG.REVIEW_PER_SHELL + ' 題、學 ' + CFG.NEW_PER_SHELL + ' 個新詞、抑係完整播完 ' + CFG.AUDIO_PER_SHELL + ' 擺音檔就會繼續入帳 🐚，這下建好个聚落都會保留。</div>'
           : '<div class="hs-cta">🐚 <b>貝殼毋夠啦！</b><br>在客源翠每復習 ' + CFG.REVIEW_PER_SHELL + ' 題、學 ' + CFG.NEW_PER_SHELL + ' 個新詞、抑係完整播完 ' + CFG.AUDIO_PER_SHELL + ' 擺音檔，就會自動入帳 🐚！</div>')
@@ -511,6 +652,7 @@
         '<div class="hs-card">' +
           '<h6>🐚 ' + esc(nationTitle()) + ' <small>' + ERA_NAMES[state.eraStage] + '</small></h6>' +
           '<div class="hs-map' + (placing ? ' hs-placing' : '') + '">' + mapSvgHtml() + '</div>' +
+          nextShellProgressHtml() +
           '<div class="hs-msg" aria-live="polite">' + esc(msg) + '</div>' +
           '<div class="hs-stats">' +
             '<div class="hs-stat"><small>🐚 貝殼倉</small><b>' + state.bank + '</b></div>' +
@@ -521,6 +663,10 @@
           '<div class="hs-row">' + buildBtn +
             '<button class="hs-btn ghost" data-hs="expedition"' + (state.bank < CFG.EXPEDITION_PRICE ? ' disabled' : '') + '>⚔️ 主動出征 (' + CFG.EXPEDITION_PRICE + ' 🐚)</button></div>' +
           (placeBtns ? '<div class="hs-row">' + placeBtns + '</div>' : '') +
+          '<div class="hs-row">' +
+            '<button class="hs-btn ghost" data-hs="recruit"' + (state.bank < (CFG.RECRUIT_PRICE || 1) ? ' disabled' : '') + '>👥 募 1 人 (' + (CFG.RECRUIT_PRICE || 1) + ' 🐚)</button>' +
+            '<button class="hs-btn ghost" data-hs="buy-palisade"' + (state.bank < (CFG.PALISADE_PRICE || 1) || state.palisades.length + state.unplacedPalisades >= ND.MAX_PALISADES ? ' disabled' : '') + '>🪵 築木柵 +1 堅固 (' + (CFG.PALISADE_PRICE || 1) + ' 🐚)</button>' +
+          '</div>' +
           '<div class="hs-row">' +
             '<button class="hs-btn ghost" data-hs="invest-pop"' + (state.bank < CFG.INVEST_POP_PRICE ? ' disabled' : '') + '>👥 ＋' + CFG.INVEST_POP_GAIN + ' 人口 (' + CFG.INVEST_POP_PRICE + ' 🐚)</button>' +
             '<button class="hs-btn ghost" data-hs="invest-fort"' + (state.bank < CFG.INVEST_FORT_PRICE ? ' disabled' : '') + '>🛡️ ＋' + CFG.INVEST_FORT_GAIN + ' 堅固度 (' + CFG.INVEST_FORT_PRICE + ' 🐚)</button>' +
@@ -546,6 +692,17 @@
           if (placing === 'house') { if (placeHouse(null)) { placing = null; msg = '新房落成！人口 +3'; } }
           else { placing = 'house'; msg = '點村落斜角平台建造新房'; }
           draw();
+        } else if (act === 'buy-palisade') {
+          if (buyPalisade()) { placing = 'palisade'; msg = '已備好木柵，點地圖選址擺放（或再點按鈕自動選址）'; }
+          else msg = '貝殼毋夠抑係木柵滿矣';
+          draw();
+        } else if (act === 'place-palisade') {
+          if (placing === 'palisade') { if (placePalisade(null)) { placing = null; msg = '木柵築好矣！堅固度 +1'; } }
+          else { placing = 'palisade'; msg = '點村落周邊擺放木柵（或再點按鈕自動選址）'; }
+          draw();
+        } else if (act === 'recruit') {
+          msg = recruit() ? '募得 1 位手足！聚落人丁更旺' : '貝殼毋夠';
+          draw();
         } else if (act === 'place-trophy') {
           if (placing === 'trophy') { if (placeTrophy(null)) { placing = null; msg = '已擺上青銅頭盔！'; } }
           else { placing = 'trophy'; msg = '點左上方戰利品牆擺放頭盔（或再點一次按鈕自動擺放）'; }
@@ -554,12 +711,14 @@
         else if (act === 'invest-fort') { msg = investFort() ? '防禦工事強化！守城更穩' : '貝殼毋夠'; draw(); }
         else if (act === 'expedition') {
           var rec = triggerRaid('expedition');
+          if (rec) animRaidId = rec.id;
           msg = rec ? (rec.victory ? '出征大捷！擊退 ' + rec.repelled + '，領土擴張至 ' + (1 + state.victories) + ' 塊！' : '苦戰歸來，擊退 ' + rec.repelled) : '貝殼毋夠';
           draw();
         } else if (act === 'dev-add' && devOn) { dev.addShells(parseInt(b.getAttribute('data-n'), 10) || 1); msg = '（開發）加貝殼'; draw(); }
         else if (act === 'dev-clear' && devOn) { dev.clearShells(); msg = '（開發）貝殼歸零'; draw(); }
         else if (act === 'dev-raid' && devOn) {
           var dr = dev.triggerRaid('defend');
+          if (dr) animRaidId = dr.id;
           msg = dr && dr.victory ? '（開發）守城獲勝！領土擴張至 ' + (1 + state.victories) + ' 塊！' : '（開發）觸發一次敵襲戰報';
           draw();
         }
@@ -584,6 +743,12 @@
           if (placeHouse({ x: gx, y: gy })) { placing = null; msg = '新房落成！人口 +3'; }
           else msg = '這塊地忒近別間屋仔抑係出界矣，換一塊試看覓';
           draw();
+        } else if (placing === 'palisade') {
+          var px = Math.round(5000 + ((sx - 320) / 190) * 5000);
+          var py = Math.round(5000 + ((sy - 258) / 84) * 5000);
+          if (placePalisade({ x: px, y: py })) { placing = null; msg = '木柵築好矣！堅固度 +1'; }
+          else msg = '這塊地忒近別支木柵抑係出界矣，換一塊試看覓';
+          draw();
         } else if (placing === 'trophy') {
           var tx = Math.round(((sx - 74) / 65) * 10000);
           var ty = 5000;
@@ -603,14 +768,20 @@
     ND.addAudio(S, todayStr(), local.dev);
     var gained = Math.max(0, (sync(), ND.derive(S).earnedTotal - before));
     persist(true);
-    if (gained > 0 && window.guardenShell) window.guardenShell.refresh('nation');
+    if (gained > 0 && window.guardenShell) {
+      if (typeof window.guardenShell.queueReward === 'function') window.guardenShell.queueReward('🐚 貝殼', gained);
+      window.guardenShell.refresh('nation');
+    }
   }
   if (LE && typeof LE.subscribe === 'function') {
     LE.subscribe(function (ev) {
       if (ev.type === 'audio') onAudioPlayed();
       else if (ev.type === 'stats') {
         var gained = sync();
-        if (gained > 0 && window.guardenShell) window.guardenShell.refresh('nation');
+        if (gained > 0 && window.guardenShell) {
+          if (typeof window.guardenShell.queueReward === 'function') window.guardenShell.queueReward('🐚 貝殼', gained);
+          window.guardenShell.refresh('nation');
+        }
       }
     });
   }
@@ -625,6 +796,9 @@
     placeHouse: placeHouse,
     investPop: investPop,
     investFort: investFort,
+    recruit: recruit,
+    buyPalisade: buyPalisade,
+    placePalisade: placePalisade,
     triggerRaid: triggerRaid,
     placeTrophy: placeTrophy,
     getState: function () { return JSON.parse(JSON.stringify(state)); },
@@ -653,9 +827,9 @@
         };
       },
       panelWidth: function (vw) {
-        var t = Math.max(0, Math.min(1, state.victories / 6));
-        var max = Math.max(360, Math.min(540, Math.floor(vw * 0.45)));
-        return 360 + t * (max - 360);
+        var prog = Math.min(1, (state.victories * 2 + (state.houses.length - 1) + state.palisades.length * 0.25) / 10);
+        var max = Math.max(380, Math.floor(vw * 0.78));
+        return Math.round(380 + prog * (max - 380));
       }
     });
   }

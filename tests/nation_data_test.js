@@ -169,4 +169,28 @@ test('瀏覽器載入（無 module）：catalog 先、data 後，掛在 window',
   assert.strictEqual(ctx.guardenNationData.derive(ctx.guardenNationData.emptyState('2026-11-28', 1)).population, 3);
 });
 
+test('小成就（1 🐚 募人、1 🐚 築木柵選址）與跨裝置合併', () => {
+  const a = ND.emptyState('2026-11-28', 1);
+  ND.adjust(a, 'd1', 10, 0);
+  assert.strictEqual(ND.recruit(a, 'd1'), true);
+  assert.strictEqual(ND.derive(a).population, 4);
+  assert.strictEqual(ND.derive(a).bank, 9);
+
+  assert.strictEqual(ND.buyPalisade(a, 'd1'), true);
+  assert.strictEqual(ND.derive(a).unplacedPalisades, 1);
+  assert.strictEqual(ND.derive(a).sturdiness, 2);
+  assert.strictEqual(ND.canPlacePalisadeAt(a, 50, 50), false);
+  assert.strictEqual(ND.placePalisade(a, 'p1', 1, { x: 2500, y: 4000 }), true);
+  assert.strictEqual(ND.derive(a).palisades.length, 1);
+  assert.strictEqual(ND.derive(a).unplacedPalisades, 0);
+
+  const b = ND.emptyState('2026-11-28', 2);
+  ND.adjust(b, 'd2', 10, 0);
+  ND.buyPalisade(b, 'd2');
+  ND.placePalisade(b, 'p2', 2, null);
+  const merged = ND.merge(a, b);
+  assert.strictEqual(ND.derive(merged).palisades.length, 2);
+  assert.strictEqual(ND.derive(merged).sturdiness, 3);
+});
+
 console.log('✅ nation_data_test 全部通過');

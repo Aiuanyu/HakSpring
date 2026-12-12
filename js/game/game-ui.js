@@ -994,11 +994,13 @@ async function handleAnswer(selectedOption, btnElement) {
   if (window.guardenLearnEvents && typeof window.guardenLearnEvents.noteAnswer === 'function') {
     try { window.guardenLearnEvents.noteAnswer(getQuestionDialects(question)); } catch (e) { console.warn('guarden answer event failed', e); }
   }
-  // 庭院：答題換水滴（由 hakkaDailyStats 推算，冪等）；有新水滴就在回饋區提示
+  // 庭院／政略線：答題換水滴與貝殼（由 hakkaDailyStats 推算，冪等）；有新資源就在畫面提示
   if (window.hakfaGarden) {
     try {
       const gainedDrops = window.hakfaGarden.onStatsChanged();
-      if (gainedDrops > 0) showGardenDropHint(gainedDrops);
+      if (gainedDrops > 0 && !(window.guardenShell && typeof window.guardenShell.queueReward === 'function')) {
+        showGardenDropHint(gainedDrops);
+      }
     } catch (e) { console.warn('garden sync failed', e); }
   }
   

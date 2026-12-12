@@ -27,6 +27,7 @@
   var STARTER = 'b0';
   var MAX_HOUSES = CAT.LIMITS.MAX_HOUSES;
   var MAX_TROPHIES = CAT.LIMITS.MAX_TROPHIES;
+  var MAX_PALISADES = CAT.LIMITS.MAX_PALISADES || 24;
   var MAX_KEYS = 600;
   var ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   var DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -70,6 +71,7 @@
       audio: {},
       invests: {},
       houses: houses,
+      palisades: {},
       raids: {},
       trophies: {},
       adj: {},
@@ -123,6 +125,15 @@
         audioCnt: num(r.audioCnt),
         reviewCnt: num(r.reviewCnt),
         newCnt: num(r.newCnt),
+      };
+    });
+    keysOf(raw.palisades).slice(0, MAX_PALISADES * 4).forEach(function (pid) {
+      var p = raw.palisades[pid];
+      if (!ID_RE.test(pid) || !isObj(p)) return;
+      s.palisades[pid] = {
+        o: num(p.o),
+        x: Math.min(10000, num(p.x)),
+        y: Math.min(10000, num(p.y)),
       };
     });
     keysOf(raw.trophies).forEach(function (tid) {
@@ -190,6 +201,8 @@
     var hou = routeTotals(s, 'house');
     var popInv = routeTotals(s, 'pop');
     var fortInv = routeTotals(s, 'fort');
+    var recInv = routeTotals(s, 'recruit');
+    var palInv = routeTotals(s, 'palisade');
     var expInv = routeTotals(s, 'expedition');
 
     var renovated = ren.count > 0;
@@ -200,8 +213,14 @@
     var extraPlaced = housesList.filter(function (h) { return !h.s; }).length;
     var unplacedHouses = Math.max(0, hou.count - extraPlaced);
 
-    var population = BASE.POPULATION + hou.count * CONFIG.HOUSE_POP + popInv.count * CONFIG.INVEST_POP_GAIN;
-    var sturdiness = BASE.STURDINESS + (renovated ? BASE.RENOVATE_STURDINESS : 0) + hou.count * BASE.HOUSE_STURDINESS + fortInv.count * CONFIG.INVEST_FORT_GAIN;
+    var palisadesList = keysOf(s.palisades).map(function (id) {
+      var p = s.palisades[id];
+      return { id: id, o: p.o, x: p.x, y: p.y };
+    }).sort(function (a, b) { return a.o - b.o || (a.id < b.id ? -1 : 1); });
+    var unplacedPalisades = Math.max(0, palInv.count - palisadesList.length);
+
+    var population = BASE.POPULATION + hou.count * CONFIG.HOUSE_POP + popInv.count * CONFIG.INVEST_POP_GAIN + recInv.count * (CONFIG.RECRUIT_POP_GAIN || 1);
+    var sturdiness = BASE.STURDINESS + (renovated ? BASE.RENOVATE_STURDINESS : 0) + hou.count * BASE.HOUSE_STURDINESS + fortInv.count * CONFIG.INVEST_FORT_GAIN + palInv.count * (CONFIG.PALISADE_FORT_GAIN || 1);
     var readiness = population + sturdiness * POWER.READINESS_STURDINESS;
     var defPower = sturdiness * POWER.DEF_PER_STURDINESS + Math.floor(population * POWER.DEF_PER_POPULATION);
     var atkPower = population * POWER.ATK_PER_POPULATION + Math.floor(sturdiness * POWER.ATK_PER_STURDINESS);
@@ -239,6 +258,10 @@
       housesBought: hou.count,
       houses: housesList,
       unplacedHouses: unplacedHouses,
+      palisadesBought: palInv.count,
+      palisades: palisadesList,
+      unplacedPalisades: unplacedPalisades,
+      recruitCount: recInv.count,
       popInvestCount: popInv.count,
       fortInvestCount: fortInv.count,
       expeditionCount: expInv.count,
@@ -305,6 +328,14 @@
     [a.raids, b.raids].forEach(function (m) {
       keysOf(m).forEach(function (rid) {
         if (!s.raids[rid]) s.raids[rid] = JSON.parse(JSON.stringify(m[rid]));
+      });
+    });
+    s.palisades = {};
+    [a.palisades, b.palisades].forEach(function (m) {
+      keysOf(m).forEach(function (pid) {
+        var p = m[pid], cur = s.palisades[pid];
+        if (!cur) { s.palisades[pid] = JSON.parse(JSON.stringify(p)); }
+        else if (p.x < cur.x || (p.x === cur.x && p.y < cur.y)) { cur.x = p.x; cur.y = p.y; }
       });
     });
     s.trophies = {};
@@ -385,6 +416,47 @@
   }
   function investPop(s, dev) { return invest(s, 'pop', CONFIG.INVEST_POP_PRICE, dev); }
   function investFort(s, dev) { return invest(s, 'fort', CONFIG.INVEST_FORT_PRICE, dev); }
+  function recruit(s, dev) { return invest(s, 'recruit', CONFIG.RECRUIT_PRICE || 1, dev); }
+  function buyPalisade(s, dev) {
+    var d = derive(s);
+    if (d.palisades.length + d.unplacedPalisades >= MAX_PALISADES) return false;
+    return invest(s, 'palisade', CONFIG.PALISADE_PRICE || 1, dev);
+  }
+  function canPlacePalisadeAt(s, x, y) {
+    x = Number(x); y = Number(y);
+    if (!isFinite(x) || !isFinite(y) || x < 200 || y < 1400 || x > 9800 || y > 9600) return false;
+    var ids = keysOf(s.palisades);
+    for (var i = 0; i < ids.length; i++) {
+      var p = s.palisades[ids[i]];
+      var dx = p.x - x, dy = p.y - y;
+      if (dx * dx + dy * dy < 320 * 320) return false;
+    }
+    return true;
+  }
+  function placePalisade(s, id, o, pos) {
+    var d = derive(s);
+    if (!ID_RE.test(id) || s.palisades[id] || d.unplacedPalisades < 1 || d.palisades.length >= MAX_PALISADES) return false;
+    var p;
+    if (pos) {
+      if (!canPlacePalisadeAt(s, pos.x, pos.y)) return false;
+      p = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    } else {
+      var idx = d.palisades.length;
+      var ang = (idx / Math.max(8, MAX_PALISADES)) * Math.PI * 2 + 0.35;
+      p = {
+        x: Math.round(5000 + Math.cos(ang) * 3400),
+        y: Math.round(5200 + Math.sin(ang) * 3000)
+      };
+      var tries = 0;
+      while (!canPlacePalisadeAt(s, p.x, p.y) && tries < 16) {
+        tries++;
+        ang += 0.32;
+        p = { x: Math.round(5000 + Math.cos(ang) * (3200 + (tries % 3) * 450)), y: Math.round(5200 + Math.sin(ang) * (2800 + (tries % 3) * 400)) };
+      }
+    }
+    s.palisades[id] = { o: num(o), x: p.x, y: p.y };
+    return true;
+  }
 
   function placeTrophy(s, id, o, pos) {
     var d = derive(s);
@@ -446,13 +518,14 @@
   function equal(a, b) { return stableStringify(a) === stableStringify(b); }
 
   return {
-    SCHEMA: SCHEMA, STARTER: STARTER, MAX_HOUSES: MAX_HOUSES, MAX_TROPHIES: MAX_TROPHIES,
+    SCHEMA: SCHEMA, STARTER: STARTER, MAX_HOUSES: MAX_HOUSES, MAX_TROPHIES: MAX_TROPHIES, MAX_PALISADES: MAX_PALISADES,
     CONFIG: CONFIG, CATALOG: CAT, MIGRATIONS: MIGRATIONS, START_POS: START_POS, TOO_CLOSE: TOO_CLOSE,
-    placeAt: placeAt, canPlaceHouseAt: canPlaceHouseAt,
+    placeAt: placeAt, canPlaceHouseAt: canPlaceHouseAt, canPlacePalisadeAt: canPlacePalisadeAt,
     emptyState: emptyState, normalize: normalize, clean: clean, derive: derive, merge: merge, equal: equal,
     addAudio: addAudio, audioTotal: audioTotal, totalAudioAllDays: totalAudioAllDays,
     setEarned: setEarned,
     renovate: renovate, buyHouse: buyHouse, placeHouse: placeHouse, investPop: investPop, investFort: investFort,
+    recruit: recruit, buyPalisade: buyPalisade, placePalisade: placePalisade,
     invest: invest, placeTrophy: placeTrophy, resolveRaid: resolveRaid,
     adjust: adjust, newEpoch: newEpoch,
   };

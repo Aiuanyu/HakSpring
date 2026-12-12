@@ -192,9 +192,37 @@
   }
   window.addEventListener('guarden-games-change', onGamesChange);
 
+  var rewardQueue = {}, rewardTimer = 0, rewardHideTimer = 0;
+  function flushRewardHint() {
+    rewardTimer = 0;
+    var items = Object.keys(rewardQueue).filter(function (k) { return rewardQueue[k] > 0; }).map(function (k) {
+      return k + ' ' + rewardQueue[k];
+    });
+    rewardQueue = {};
+    if (!items.length || typeof document === 'undefined' || !document.body) return;
+    var old = document.getElementById('garden-drop-hint');
+    if (old) old.remove();
+    if (rewardHideTimer) { clearTimeout(rewardHideTimer); rewardHideTimer = 0; }
+    var el = document.createElement('div');
+    el.id = 'garden-drop-hint';
+    el.setAttribute('role', 'status');
+    el.textContent = '得到 ' + items.join('、');
+    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;' +
+      'padding:8px 14px;border-radius:999px;background:#1f5f99;color:#fff;font-size:.9rem;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;';
+    document.body.appendChild(el);
+    rewardHideTimer = setTimeout(function () { if (el.parentNode) el.remove(); }, 2800);
+  }
+  function queueReward(label, n) {
+    n = n | 0;
+    if (!label || n <= 0) return;
+    rewardQueue[label] = (rewardQueue[label] || 0) + n;
+    if (!rewardTimer) rewardTimer = setTimeout(flushRewardHint, 0);
+  }
+
   window.guardenShell = {
     refresh: refresh,
     refreshBadge: function () { if (inited) updateBadge(); },
+    queueReward: queueReward,
     select: select,
     open: function () { if (inited) setOpen(true); },
     close: function () { if (inited) setOpen(false); },
