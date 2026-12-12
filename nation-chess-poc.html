@@ -17,11 +17,27 @@
   button.primary { background: #2f6fbf; color: #fff; border-color: #2f6fbf; font-weight: bold; }
   button.link { border: none; background: none; text-decoration: underline; padding: 0; font-size: .85rem; }
   .topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .shells, .lands { font-weight: bold; }
+  .shells, .lands { font-weight: bold; display: inline-block; }
+  .mute { padding: 4px 8px; }
   .fake { margin-left: auto; font-size: .85rem; }
   .status { margin: 8px 0 4px; font-weight: bold; }
-  .board { width: 100%; height: auto; display: block; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .board { width: 100%; height: auto; display: block; user-select: none; -webkit-tap-highlight-color: transparent;
+    border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); }
+  .board text { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Noto Sans TC', sans-serif; }
   .board .hex, .board .unit { cursor: pointer; }
+  .board .prop, .board .fx { pointer-events: none; }
+  .board .hex:hover .top { opacity: .9; }
+  .board .unit.done { opacity: .62; }
+  .board .unit.sel .lift { transform: translateY(-5px); }
+  .board .unit.ready .bob { animation: nc-bob 1.8s ease-in-out infinite; }
+  .board .reach, .board .selring { animation: nc-pulse 1.3s ease-in-out infinite; }
+  .board .wave { animation: nc-wave 2.6s ease-in-out infinite alternate; }
+  .board .flag { animation: nc-flag 1.1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
+  @keyframes nc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+  @keyframes nc-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes nc-wave { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+  @keyframes nc-flag { from { transform: skewY(-5deg) scaleX(1); } to { transform: skewY(5deg) scaleX(.88); } }
+  @media (prefers-reduced-motion: reduce) { .board * { animation: none !important; } }
   .info { min-height: 3.4em; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--panel); }
   .info:empty { display: none; }
   .info .hint { font-size: .9rem; opacity: .85; }
@@ -50,8 +66,9 @@
     <a href="nation-poc.html">Nation 聚落 PoC</a>
   </div>
 </main>
-<script src="js/nation-chess/chess-rules.js?v=0.1.0"></script>
-<script src="js/nation-chess/chess-ui.js?v=0.1.0"></script>
+<script src="js/nation-chess/chess-rules.js?v=0.2.0"></script>
+<script src="js/nation-chess/chess-sfx.js?v=0.2.0"></script>
+<script src="js/nation-chess/chess-ui.js?v=0.2.0"></script>
 <script>nationChess.mount(document.getElementById('nation-chess'));</script>
 </body>
 </html>

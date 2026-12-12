@@ -100,7 +100,8 @@
       return { id: i, side: u.side, type: u.type, c: u.c, r: u.r, hp: s.hp, maxHp: s.hp,
         atk: s.atk, move: s.move, range: s.range, moved: false, attacked: false };
     });
-    return { units: units, turn: 1, phase: 'player', extraUsed: 0, shellsSpent: 0, winner: null, log: [] };
+    // events：給畫面播動畫、音效用（畫面讀完會清掉）；規則本身不看它
+    return { units: units, turn: 1, phase: 'player', extraUsed: 0, shellsSpent: 0, winner: null, log: [], events: [] };
   }
 
   function unitAt(state, c, r) {
@@ -119,9 +120,10 @@
     if (t.noChariot && u.type === 'chariot') return false;
     return true;
   }
-  function reachable(state, u) {
-    if (u.moved || u.attacked) return [];
-    var best = {}, key = function (c, r) { return c + ',' + r; };
+  function emit(state, ev) { if (state.events) state.events.push(ev); }
+  // 最短路（Dijkstra）：best＝到每格的花費，prev＝從哪一格來（畫面用來一格一格跳）
+  function search(state, u) {
+    var best = {}, prev = {}, key = function (c, r) { return c + ',' + r; };
     var queue = [{ c: u.c, r: u.r, cost: 0 }];
     best[key(u.c, u.r)] = 0;
     while (queue.length) {
@@ -138,9 +140,26 @@
         var k = key(n.c, n.r);
         if (best[k] !== undefined && best[k] <= cost) continue;
         best[k] = cost;
+        prev[k] = key(cur.c, cur.r);
         queue.push({ c: n.c, r: n.r, cost: cost });
       }
     }
+    return { best: best, prev: prev };
+  }
+  // 走到 (c, r) 要經過的格子（不含起點、含終點）
+  function pathTo(state, u, c, r) {
+    var sr = search(state, u), k = c + ',' + r, out = [];
+    if (sr.best[k] === undefined) return [];
+    while (k && k !== u.c + ',' + u.r) {
+      var p = k.split(',').map(Number);
+      out.unshift({ c: p[0], r: p[1] });
+      k = sr.prev[k];
+    }
+    return out;
+  }
+  function reachable(state, u) {
+    if (u.moved || u.attacked) return [];
+    var best = search(state, u).best;
     var out = [];
     Object.keys(best).forEach(function (k) {
       var p = k.split(',').map(Number);
@@ -183,6 +202,7 @@
   function moveUnit(state, u, c, r) {
     var ok = reachable(state, u).some(function (p) { return p.c === c && p.r === r; });
     if (!ok) return false;
+    emit(state, { type: 'move', id: u.id, from: { c: u.c, r: u.r }, path: pathTo(state, u, c, r) });
     u.c = c; u.r = r; u.moved = true;
     noteSiege(state, u);
     checkWinner(state);
@@ -191,6 +211,7 @@
   function attack(state, att, def) {
     if (att.attacked || def.hp <= 0 || def.side === att.side || distance(att, def) > att.range) return null;
     var p = preview(state, att, def);
+    var ev = { type: 'attack', a: att.id, d: def.id, dealt: p.dealt, back: 0, aHp: att.hp, dHp: def.hp };
     def.hp = Math.max(0, def.hp - p.dealt);
     att.attacked = true;
     var who = att.side === 'player' ? '我方' : '敵方';
@@ -198,8 +219,11 @@
     if (def.hp === 0) text += '，打倒了！';
     else if (p.back) {
       att.hp = Math.max(0, att.hp - p.back);
+      ev.back = p.back;
       text += '，被反擊 ' + p.back + ' 點' + (att.hp === 0 ? '，倒下了' : '');
     }
+    ev.aLeft = att.hp; ev.dLeft = def.hp;
+    emit(state, ev);
     log(state, text);
     checkWinner(state);
     return p;
@@ -215,6 +239,7 @@
     u.moved = false; u.attacked = false;
     state.extraUsed += 1;
     state.shellsSpent += CONFIG.EXTRA_ACTION_PRICE;
+    emit(state, { type: 'extra', id: u.id });
     log(state, '🐚 ' + TYPES[u.type].name + '再動一次');
   }
 
@@ -233,6 +258,7 @@
   function noteSiege(state, u) {
     var code = u.side === 'player' ? 'E' : 'P';
     if (terrainCode(u.c, u.r) !== code) return;
+    emit(state, { type: 'siege', side: u.side, id: u.id });
     if (u.side === 'enemy') log(state, '⚠️ 敵方' + TYPES[u.type].name + '衝進我方寨！你這回合要把它打倒，不然寨就丟了');
     else log(state, '🚩 我方' + TYPES[u.type].name + '衝進敵方寨！撐過敵方這一回合就佔領');
   }
@@ -318,7 +344,7 @@
   return {
     CONFIG: CONFIG, TYPES: TYPES, UPGRADES: UPGRADES, TERRAIN: TERRAIN, MAP: MAP,
     rows: rows, cols: cols, terrainAt: terrainAt, terrainCode: terrainCode, neighbors: neighbors, distance: distance,
-    newBattle: newBattle, unitAt: unitAt, alive: alive, reachable: reachable, targets: targets,
+    newBattle: newBattle, unitAt: unitAt, alive: alive, reachable: reachable, pathTo: pathTo, targets: targets,
     damage: damage, preview: preview, moveUnit: moveUnit, attack: attack,
     canExtra: canExtra, useExtra: useExtra, checkWinner: checkWinner, sieger: sieger,
     endPlayerTurn: endPlayerTurn, endEnemyTurn: endEnemyTurn, nextEnemy: nextEnemy, stepEnemy: stepEnemy,

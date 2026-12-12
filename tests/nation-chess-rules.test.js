@@ -92,4 +92,33 @@ function mirrorPlay() {
 var m = mirrorPlay();
 assert.ok(m.winner, '應該分出勝負');
 console.log('鏡像對打：' + m.winner + ' 在第 ' + m.turn + ' 回合贏');
+// 路徑與事件：戰車從 (4,6) 走 4 步，路徑每一步都相鄰、不經過溪或樹林、終點正確
+(function () {
+  var st = R.newBattle({});
+  var ch = st.units.filter(function (u) { return u.side === 'player' && u.type === 'chariot'; })[0];
+  R.reachable(st, ch).forEach(function (q) {
+    var path = R.pathTo(st, ch, q.c, q.r), prev = { c: ch.c, r: ch.r };
+    assert.ok(path.length >= 1);
+    path.forEach(function (h) {
+      assert.strictEqual(R.distance(prev, h), 1);
+      assert.ok(['w', 'f'].indexOf(R.terrainCode(h.c, h.r)) < 0);
+      prev = h;
+    });
+    assert.deepStrictEqual(prev, { c: q.c, r: q.r });
+  });
+  var dest = R.reachable(st, ch)[0];
+  R.moveUnit(st, ch, dest.c, dest.r);
+  var ev = st.events[st.events.length - 1];
+  assert.strictEqual(ev.type, 'move');
+  assert.strictEqual(ev.id, ch.id);
+  assert.deepStrictEqual(ev.path[ev.path.length - 1], { c: dest.c, r: dest.r });
+  // 攻擊事件記下打前打後的血量
+  var a = st.units.filter(function (u) { return u.side === 'player' && u.type === 'archer'; })[0];
+  var d = st.units.filter(function (u) { return u.side === 'enemy' && u.type === 'shield'; })[0];
+  a.c = 2; a.r = 3; d.c = 2; d.r = 1; // 硬放到射程 2 內測事件
+  R.attack(st, a, d);
+  var at = st.events[st.events.length - 1];
+  assert.strictEqual(at.type, 'attack');
+  assert.strictEqual(at.dHp - at.dLeft, at.dealt);
+})();
 console.log('全部通過');
