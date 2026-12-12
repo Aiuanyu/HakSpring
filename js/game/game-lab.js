@@ -3,7 +3,8 @@
 //
 // 出題流程（模擬「一直到期、一直復習」）：
 //   隨機抽一批新詞 → 認識新詞（|m）→ 這批詞个詞音題（|p）＋所有音節卡，
-//   一輪一輪出到逐張音節卡个聲母／韻腹／韻尾／聲調都答對過、混合題也答對 → 正抽下一批新詞。
+//   一輪一輪出到逐張音節卡个聲母／韻腹／韻尾／聲調都答對過、組音節題（混合題位）也答對 → 正抽下一批新詞。
+//   「打拼音題」勾起來，這批詞也會考一擺打拼音（|k）；「直接組音節」勾起來，音節卡毋使先過四類，直接出組音節題。
 // 音節題直接用正式个 selectSyllableQuestionsForSession 出，作答、記錄也係正式流程，淨「到期日」改做永遠今天。
 (function () {
   'use strict';
@@ -13,7 +14,7 @@
   const DIALECTS = [['四', '四縣'], ['南', '南四縣'], ['海', '海陸'], ['大', '大埔'], ['平', '饒平'], ['安', '詔安']];
   const LEVELS = [['基', '基礎'], ['初', '初級'], ['中', '中級'], ['中高', '中高'], ['高', '高級'], ['教典', '教典']];
   const CAT_NAMES = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調', x: '混合' };
-  const TYPE_NAMES = { m: '新詞', p: '詞音題', s: '音節題' };
+  const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題' };
   const NOTE_KEY = 'gameLabNotes';   // sessionStorage：記下个問題題
   const STATE_KEY = 'gameLabState';  // sessionStorage：上擺个腔級摎選項
   const FAR_DUE = 9999999;
@@ -29,7 +30,8 @@
   const ui = {
     dialect: saved.dialect || '四',
     level: saved.level || '基',
-    types: saved.types || { m: true, p: true, s: true },
+    types: { m: true, p: true, k: true, s: true, ...(saved.types || {}) },
+    forceCompose: !!saved.forceCompose,
     batch: saved.batch || 3
   };
   let notes = readSession(NOTE_KEY, []);
@@ -132,14 +134,16 @@
     const b = addToggle(row('level'), name, () => (ui.dialect === '南' ? '教典' : ui.level) === code, () => { ui.level = code; start(); });
     b._isDisabled = () => ui.dialect === '南' && code !== '教典'; // 南四縣淨有教典
   }
-  for (const code of ['m', 'p', 's']) {
+  for (const code of ['m', 'p', 'k', 's']) {
     addToggle(row('types'), TYPE_NAMES[code], () => ui.types[code], () => {
       const next = { ...ui.types, [code]: !ui.types[code] };
-      if (!next.p && !next.s && !next.m) return; // 至少留一種
+      if (!next.p && !next.s && !next.m && !next.k) return; // 至少留一種
       ui.types = next;
       start();
     });
   }
+  addToggle(row('types'), '直接組音節', () => ui.forceCompose, () => { ui.forceCompose = !ui.forceCompose; start(); })
+    ._isDisabled = () => !ui.types.s;
   for (const [code, name] of [['hpp', 'HPP'], ['pfs', 'PFS'], ['gip', 'GIP']]) {
     addToggle(row('script'), name, () => pfsConverter.normalizeDisplayScript(localStorage.getItem('hakfaDisplayScript')) === code, () => {
       localStorage.setItem('hakfaDisplayScript', code);
@@ -176,7 +180,7 @@
     const all = await getWordsForDialectAndLevel(gameActiveDialect, varName);
     if (run !== runId) return;
     if (!all.length) { setInfo(`${varName} 沒有資料`); return; }
-    lab = { run, varName, all, rest: shuffled(all), learned: [], pending: new Set(), pendingP: [], batches: 0, answered: 0 };
+    lab = { run, varName, all, rest: shuffled(all), learned: [], pending: new Set(), pendingP: [], pendingK: [], batches: 0, answered: 0 };
     currentSession = [];
     currentQuestionIndex = 0;
     score = 0;
@@ -213,6 +217,7 @@
       }
     }
     me.pendingP = ui.types.p ? words.filter(w => isEligibleForType(w, 'p')) : [];
+    me.pendingK = ui.types.k ? words.filter(w => isEligibleForType(w, 'k')) : [];
     if (ui.types.m) {
       pushQuestions(words.map(w => ({ targetWord: w, type: 'm', isNew: true, options: buildOptionsForType(w, 'm', me.all) })));
     }
@@ -227,11 +232,13 @@
     const me = lab;
     for (let guard = 0; guard < 200 && currentQuestionIndex >= currentSession.length; guard++) {
       const round = me.pendingP.map(w => ({ targetWord: w, type: 'p', isNew: false, options: buildOptionsForType(w, 'p', me.all) }));
+      round.push(...me.pendingK.map(w => ({ targetWord: w, type: 'k', isNew: false, options: [] })));
       me.pendingP = [];
+      me.pendingK = [];
       if (me.pending.size > 0) {
         // 淨交有關个詞分正式出題函式（載體字也包含前背學過个同音字）
         const related = me.learned.filter(w => syllableKeysOf(w).some(x => me.pending.has(x.key)));
-        const qs = (await selectSyllableQuestionsForSession(related.map(word => ({ word })), me.all, todayEpoch(), 999))
+        const qs = (await selectSyllableQuestionsForSession(related.map(word => ({ word })), me.all, todayEpoch(), 999, { forceCompose: ui.forceCompose }))
           .filter(q => me.pending.has(q.progressKey));
         const produced = new Set(qs.map(q => q.progressKey));
         for (const key of [...me.pending]) if (!produced.has(key)) me.pending.delete(key); // 產毋出題个音節
@@ -245,6 +252,8 @@
   }
 
   const isAnswered = () => {
+    const q = currentSession[currentQuestionIndex];
+    if (q && q.answered) return true;
     const btn = document.querySelector('.game-option-btn');
     return !!(btn && btn.disabled);
   };
@@ -278,6 +287,7 @@
       const q = currentSession[currentQuestionIndex];
       lastPick = selected;
       const result = origAnswer(selected, btn);
+      if (!q.answered) return result; // 打拼音格式毋著：毋算作答
       if (lab) lab.answered++;
       showDetail(q);
       return result;
@@ -307,9 +317,16 @@
   function describe(q) {
     const w = q.targetWord;
     const head = `${w.dataVarName} ${w.編號}｜${w.客家語}｜${w.客語標音_顯示 || w.標音}`;
+    if (q.type === 'k') {
+      return `${head}｜${TYPE_NAMES.k}｜打：${lastPick || ''}｜算著：${getAcceptedSpellings(w).join('、')}`;
+    }
     if (q.type !== 's') {
       const correct = q.type === 'p' ? (w.客語標音_顯示 || w.標音) : w.華語詞義;
       return `${head}｜${TYPE_NAMES[q.type]}｜正解：${correct}｜選項：${q.options.join('、')}`;
+    }
+    if (q.compose) {
+      const parts = ['i', 'n', 'c', 't'].map(c => `${CAT_NAMES[c]} ${q.compose.parts[c].map(v => (v === '' ? '無' : v) + (v === q.compose.correct[c] ? '✓' : '')).join('／')}`);
+      return `${head}｜組音節題｜考「${q.targetChar}」${q.isLiterary ? '（文讀）' : ''}｜正解 ${q.targetSyllable}｜組：${lastPick || ''}｜${parts.join('｜')}`;
     }
     const opts = q.options.map(o => {
       const syl = q.optionSyllables[o];

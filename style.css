@@ -114,6 +114,7 @@
   --game-type-c: #e2d0f7; /* 紫 */
   --game-type-l: #f9cbe0; /* 粉紅 */
   --game-type-s: #b8ece9; /* 青綠（音節卡） */
+  --game-type-k: #fcd9b8; /* 杏仁橙（打拼音）；#333 字 9.48:1 */
 }
 
 /* --- Game Type Background Classes --- */
@@ -131,6 +132,8 @@
 .game-type-l { background-color: var(--game-type-l); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 .radioItem.game-type-s,
 .game-type-s { background-color: var(--game-type-s); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
+.radioItem.game-type-k,
+.game-type-k { background-color: var(--game-type-k); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 
 .syllable-target-char {
   background-color: #fde047;
@@ -2035,6 +2038,7 @@ input:checked+.slider:before {
     --game-type-c: #402a68; /* 深紫 */
     --game-type-l: #6e2c4c; /* 深洋紅 */
     --game-type-s: #1f5957; /* 深青綠（音節卡） */
+    --game-type-k: #7a3e12; /* 深橙（打拼音）；#eee 字 7.17:1 */
   }
 
   .syllable-target-char {
@@ -2047,7 +2051,8 @@ input:checked+.slider:before {
   .radioItem.game-type-p,
   .radioItem.game-type-d,
   .radioItem.game-type-c,
-  .radioItem.game-type-l {
+  .radioItem.game-type-l,
+  .radioItem.game-type-k {
     border-color: transparent;
   }
 
@@ -4992,6 +4997,7 @@ mark {
 #gameModal .modal-dialog.game-type-c { background-color: color-mix(in srgb, var(--game-type-c) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-l { background-color: color-mix(in srgb, var(--game-type-l) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 50%, #fff) !important; }
+#gameModal .modal-dialog.game-type-k { background-color: color-mix(in srgb, var(--game-type-k) 50%, #fff) !important; }
 #gameModal .modal-header {
   display: flex;
   justify-content: space-between;
@@ -5040,6 +5046,7 @@ mark {
   #gameModal .modal-dialog.game-type-c { background-color: color-mix(in srgb, var(--game-type-c) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-l { background-color: color-mix(in srgb, var(--game-type-l) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
+  #gameModal .modal-dialog.game-type-k { background-color: color-mix(in srgb, var(--game-type-k) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-header {
     border-bottom-color: rgba(255, 255, 255, 0.15);
   }
@@ -5244,6 +5251,135 @@ mark {
   color: #000 !important;
   border-radius: 3px;
   font-weight: bold;
+}
+
+/* ── 組音節題（音節卡混合題）摎打拼音題（看板「Game 參考 Duolingo 題型」C1 階段 1）──
+   對比（WCAG，皆 ≥ 4.5:1；框線屬非文字元件 ≥ 3:1）：
+   亮色：框內字 #222/#fff 15.91、框標 #555/#fff 7.46、卡 #222/#f5f5f5 14.59、揀著卡 #fff/#1f5f99 6.66、
+         對 #155724/#d4edda 6.99、錯 #721c24/#f8d7da 8.25、輸入 #111/#fff 18.88、
+         說明 #444 / 打拼音底 #feecdc 8.46、提醒 #8a4b00 / #feecdc 5.91、虛線框 #767676 / #feecdc 3.95、對答案鈕 #fff/#1f5f99 6.66
+   暗色：框內字 #eee/#2d2d2d 11.87、框標 #bbb/#2d2d2d 7.17、揀著卡 #111/#8cc4ff 10.30、
+         對 #c3e6cb/#1e4620 7.94、錯 #ea868f/#5a1920 5.21、輸入 #eee/#1f1f1f 14.21、
+         說明 #ccc / 打拼音底 #3c3027 7.95、提醒 #ffcc80 / #3c3027 8.64、虛線框 #8a8a8a / #3c3027 3.70、對答案鈕 #fff/#285e92 6.76 */
+.game-compose,
+.game-spelling {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.game-compose-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.game-compose-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 6px 4px;
+  border: 2px dashed #767676;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #222;
+  cursor: pointer;
+  font: inherit;
+}
+.game-compose-slot.filled { border-style: solid; border-color: #1f5f99; }
+.game-compose-slot.drag-over { border-color: #1f5f99; background-color: #eef5fc; }
+.game-compose-slot-label { font-size: 0.75em; color: #555; }
+.game-compose-slot-value { font-family: var(--roman-font); font-size: 1.3em; line-height: 1.3; }
+.game-compose-slot.correct { background-color: #d4edda; border: 2px solid #c3e6cb; color: #155724; }
+.game-compose-slot.wrong { background-color: #f8d7da; border: 2px solid #f5c6cb; color: #721c24; }
+.game-compose-slot.correct .game-compose-slot-label,
+.game-compose-slot.wrong .game-compose-slot-label { color: inherit; }
+.game-compose-slot:disabled { cursor: default; }
+.game-compose-preview {
+  min-height: 1.6em;
+  text-align: center;
+  font-size: 1.6em;
+  font-family: var(--roman-font);
+}
+.game-compose-bank { display: flex; flex-direction: column; gap: 8px; }
+.game-compose-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-compose-row-label { width: 3em; flex-shrink: 0; font-size: 0.85em; color: #444; }
+.game-compose-chip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid #bbb;
+  border-radius: 999px;
+  background-color: #f5f5f5;
+  color: #222;
+  font-family: var(--roman-font);
+  font-size: 1.1em;
+  cursor: grab;
+}
+.game-compose-chip:hover:not(:disabled) { border-color: #1f5f99; }
+.game-compose-chip.selected { background-color: #1f5f99; border-color: #1f5f99; color: #fff; }
+.game-compose-chip:disabled { cursor: default; opacity: 0.75; }
+.game-compose-chip.selected:disabled { opacity: 1; }
+.game-compose-slot:focus-visible,
+.game-compose-chip:focus-visible,
+.game-spelling-input:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.game-btn.game-compose-submit,
+.game-btn.game-spelling-submit { background-color: #1f5f99; color: #fff; align-self: center; margin-top: 0; }
+.game-btn.game-compose-submit:hover:not(:disabled),
+.game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #174a78; }
+.game-btn.game-compose-submit:disabled,
+.game-btn.game-spelling-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.game-btn.game-compose-submit .kbd-shortcut { margin-left: 4px; margin-right: 0; padding: 1px 4px; font-size: 0.8em; opacity: 0.8; }
+.game-spelling-label { font-size: 0.9em; color: #444; }
+.game-spelling-row { display: flex; gap: 8px; align-items: stretch; }
+.game-spelling-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--roman-font);
+  font-size: 18px; /* ≥16px，iOS 毋會自動放大 */
+  padding: 10px 12px;
+  border: 2px solid #767676;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #111;
+}
+.game-spelling-input.correct { border-color: #28a745; background-color: #d4edda; color: #155724; }
+.game-spelling-input.wrong { border-color: #dc3545; background-color: #f8d7da; color: #721c24; }
+.game-spelling-hint { min-height: 1.2em; font-size: 0.9em; color: #8a4b00; }
+.game-spelling-compare,
+.game-spelling-note,
+.game-spelling-display { margin-top: 8px; font-size: 0.92em; font-weight: normal; }
+.game-spelling-code {
+  font-family: var(--roman-font);
+  font-size: 1.05em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.06);
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  .game-compose-slot { background-color: #2d2d2d; color: #eee; border-color: #8a8a8a; }
+  .game-compose-slot.filled { border-color: #8cc4ff; }
+  .game-compose-slot.drag-over { border-color: #8cc4ff; background-color: #23384d; }
+  .game-compose-slot-label { color: #bbb; }
+  .game-compose-slot.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
+  .game-compose-slot.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
+  .game-compose-row-label,
+  .game-spelling-label { color: #ccc; }
+  .game-compose-chip { background-color: #2d2d2d; border-color: #555; color: #eee; }
+  .game-compose-chip:hover:not(:disabled) { border-color: #8cc4ff; }
+  .game-compose-chip.selected { background-color: #8cc4ff; border-color: #8cc4ff; color: #111; }
+  .game-btn.game-compose-submit,
+  .game-btn.game-spelling-submit { background-color: #285e92; color: #fff; }
+  .game-btn.game-compose-submit:hover:not(:disabled),
+  .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #1f4c78; }
+  .game-spelling-input { background-color: #1f1f1f; color: #eee; border-color: #8a8a8a; }
+  .game-spelling-input.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
+  .game-spelling-input.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
+  .game-spelling-hint { color: #ffcc80; }
+  .game-spelling-code { background-color: rgba(255, 255, 255, 0.1); }
 }
 
 @media (prefers-color-scheme: dark) {

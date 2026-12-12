@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.9.10';
+const QUESTION_GEN_VERSION = '4.10.0';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -564,7 +564,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // 連發題標 isPlanting：答對時不推進 SM-2（只記 typeReps），避免同日雙重加速排程；答錯照樣 again。
   const MAX_PLANTING = 5; // 一局最多加開 5 題，避免全新詞時局長爆到 20
   const PLANTING_GAP = 3; // 與 |m 題至少隔幾題
-  const otherTypes = (types || ['m']).filter(t => t !== 'm');
+  // 打拼音（k）愛記得歸隻詞个音，頭擺看著个詞毋好同局就考，留後擺復習正出
+  const otherTypes = (types || ['m']).filter(t => t !== 'm' && t !== 'k');
   if (otherTypes.length > 0) {
     let planted = 0;
     for (let i = 0; i < session.length && planted < MAX_PLANTING; i++) {
@@ -684,6 +685,11 @@ function isEligibleForType(targetWord, type) {
     if (missing && missing.word === false) return false;
     return true;
   }
+  if (type === 'k') {
+    // 打拼音題：讀音愛對得齊（才知哪兜拼法算著），主讀最多 3 個音節
+    const accepted = getAcceptedSpellings(targetWord);
+    return accepted.length > 0 && accepted[0].split(' ').length <= MAX_SPELLING_SYLLABLES;
+  }
   return true; // 其他題型預設符合
 }
 
@@ -755,6 +761,9 @@ function buildOptionsForType(target, type, allWords) {
       }
     }
     options = [cleanTarget, ...distractors];
+  } else if (type === 'k') {
+    // 打拼音題無選項，使用者自家用鍵盤打
+    options = [];
   } else if (type === 'l') {
     // 聽力題：傳回整個 word 物件，且干擾項要是音節相同、拼音最相似的字
     // 20260724：改用「客家語」（漢字）計算音節數，避開拼音欄位中
@@ -1306,7 +1315,170 @@ function buildSyllableDistractors(syllable, category, applicableCats, syllableIn
   return buildSingleCategoryDistractors(syllable, category, syllableIndex, excludedSyllables);
 }
 
-async function selectSyllableQuestionsForSession(learnedEntries, allWords, todayEpochDay, maxCount = 3) {
+// =====================================================================
+// 組音節題（看板 C1 階段 1）：混合題个新形式
+// =====================================================================
+
+const COMPOSE_CATS = ['i', 'n', 'c', 't'];
+
+function syllablePartOf(parsed, cat) {
+  return cat === 'i' ? parsed.onset : cat === 'n' ? parsed.nucleus : cat === 'c' ? parsed.coda : parsed.tone;
+}
+
+/**
+ * 組音節題个卡組：每類（聲母、韻腹、韻尾、聲調）一張正解卡加最多 perCat 張干擾卡。
+ * - 干擾卡先用「淨換這一類、該腔拼得出來」个音節拆出來；無夠正用易混淆表補。
+ * - 塞音尾淨跟塞音尾、舒聲調淨跟舒聲調，入聲調淨兩個。
+ * - 任何一種組法若拼出這隻字（抑係同詞條）个其他合法讀音，或者顯示出來摎正解共樣，就拿掉造成這種組法个干擾卡。
+ * @returns {{correct: Object<string,string>, parts: Object<string,string[]>} | null} 干擾卡總共無 2 張就回傳 null
+ */
+function buildSyllableComposeBank(syllable, syllableIndex, excludedSyllables = new Set(), perCat = 2) {
+  const target = parseSyllable(syllable);
+  if (!target.tone) return null;
+  const correct = {};
+  for (const cat of COMPOSE_CATS) correct[cat] = syllablePartOf(target, cat);
+  const extra = { i: [], n: [], c: [], t: [] };
+  // 塞音尾淨跟塞音尾、入聲調淨跟入聲調，毋會一看就知哪張係錯个
+  const tonePool = (isStopCoda(target.coda) ? syllableIndex.rushengTones : syllableIndex.shushengTones) || [];
+  const add = (cat, val) => {
+    if (val == null || val === correct[cat] || extra[cat].includes(val) || extra[cat].length >= perCat) return;
+    if (cat === 'c' && isStopCoda(val) !== isStopCoda(target.coda)) return;
+    if (cat === 't' && !tonePool.includes(val)) return;
+    extra[cat].push(val);
+  };
+
+  // 1. 淨換一類、該腔拼得出來个音節
+  for (const c of shuffleByScore(listSyllableCandidates(syllable, syllableIndex, excludedSyllables, 1))) {
+    add(c.cats[0], syllablePartOf(parseSyllable(c.raw), c.cats[0]));
+  }
+  for (const raw of buildCodaDistractors(syllable, syllableIndex, excludedSyllables)) {
+    const p = parseSyllable(raw);
+    if (p.nucleus === target.nucleus) add('c', p.coda);
+  }
+  // 2. 無夠就用易混淆表補
+  for (const o of getPrimaryOnsets(target)) {
+    if (isLegalSyllable({ ...target, onset: o })) add('i', o);
+  }
+  if (target.nucleus) {
+    for (const n of getPrimaryNuclei(target)) add('n', n);
+  }
+  const codaPool = isStopCoda(target.coda) ? ['b', 'd', 'g'] : (target.coda ? ['ng', 'n', 'm', ''] : ['n', 'ng', 'm']);
+  for (const c of codaPool) add('c', c);
+  for (const t of getRandomItems(tonePool, tonePool.length)) add('t', t);
+
+  // 3. 拿掉會組出其他合法讀音、抑係顯示共樣个干擾卡
+  const correctHpp = numericSyllableToHpp(syllable, syllableIndex.dialectChar);
+  const findBadCombo = () => {
+    const lists = COMPOSE_CATS.map(cat => [correct[cat], ...extra[cat]]);
+    for (const i of lists[0]) for (const n of lists[1]) for (const c of lists[2]) for (const t of lists[3]) {
+      const raw = i + n + c + t;
+      if (raw === syllable) continue;
+      if (excludedSyllables.has(raw) || numericSyllableToHpp(raw, syllableIndex.dialectChar) === correctHpp) {
+        return { i, n, c, t };
+      }
+    }
+    return null;
+  };
+  for (let guard = 0; guard < 40; guard++) {
+    const bad = findBadCombo();
+    if (!bad) break;
+    const cats = COMPOSE_CATS.filter(cat => bad[cat] !== correct[cat]).sort((a, b) => extra[b].length - extra[a].length);
+    if (cats.length === 0) return null;
+    extra[cats[0]] = extra[cats[0]].filter(v => v !== bad[cats[0]]);
+  }
+  if (findBadCombo()) return null;
+
+  const total = COMPOSE_CATS.reduce((sum, cat) => sum + extra[cat].length, 0);
+  if (total < 2) return null;
+  const parts = {};
+  for (const cat of COMPOSE_CATS) {
+    const list = [correct[cat], ...extra[cat]];
+    parts[cat] = getRandomItems(list, list.length);
+  }
+  return { correct, parts };
+}
+
+// =====================================================================
+// 打拼音題（|k，看板 C1 階段 1）：看詞用鍵盤打數字調拼音
+// =====================================================================
+
+const MAX_SPELLING_SYLLABLES = 3;
+const MAX_ACCEPTED_SPELLINGS = 64;
+
+/**
+ * 這個詞所有算著个數字調拼法（主讀第一個），音節中間一個空格。
+ * 斜線、括號、又讀、文白讀、【】變體都展開；顯示欄摎查詢欄對毋齊个詞回傳 []（毋出打拼音題）。
+ */
+function getAcceptedSpellings(word) {
+  if (!word || !word['客語標音_查詢']) return [];
+  const dialectChar = getDialectCharForWord(word);
+  const segments = alignReadingSegments(word['客語標音_顯示'] || word['標音'], word['客語標音_查詢'], dialectChar);
+  if (segments.length === 0 || segments.some(seg => !seg.matched)) return [];
+  const out = [];
+  for (const seg of segments) {
+    if (seg.slots.length === 0) continue;
+    let acc = [[]];
+    for (const slot of seg.slots) {
+      const next = [];
+      for (const prefix of acc) {
+        for (const alt of slot) {
+          if (next.length < MAX_ACCEPTED_SPELLINGS) next.push([...prefix, alt.toLowerCase()]);
+        }
+      }
+      acc = next;
+    }
+    for (const tokens of acc) {
+      const s = tokens.join(' ');
+      if (!out.includes(s)) out.push(s);
+    }
+  }
+  return out;
+}
+
+/**
+ * 把使用者打个拼音拆做音節：全形轉半形、大寫轉細寫，空格、連字號、逗號都當分隔。
+ * 逐個音節都愛有數字調，有其他字元就回傳 null（毋算分數，請使用者改）。
+ */
+function parseTypedSpelling(input) {
+  const s = String(input || '').normalize('NFKC').toLowerCase().trim();
+  if (!s) return null;
+  const compact = s.replace(/[\s\-‐‑‒–—―_,，、.。]+/g, '');
+  const tokens = s.match(/[a-z]+\d+/g) || [];
+  if (tokens.length === 0 || tokens.join('') !== compact) return null;
+  return tokens;
+}
+
+/**
+ * 改打拼音題。
+ * @returns {{ok: boolean, malformed: boolean, typed: string, matched: string|null, main: string,
+ *   accepted: string[], isAlternate: boolean, closest: string, wrongIdx: number[]}}
+ */
+function checkSpellingAnswer(word, input) {
+  const accepted = getAcceptedSpellings(word);
+  const main = accepted[0] || '';
+  const tokens = parseTypedSpelling(input);
+  if (!tokens) {
+    return { ok: false, malformed: true, typed: String(input || '').trim(), matched: null, main, accepted, isAlternate: false, closest: main, wrongIdx: [] };
+  }
+  const typed = tokens.join(' ');
+  const matched = accepted.find(a => a === typed) || null;
+  // 答毋著：揀音節數共樣、對著最多音節个讀法來比對
+  let closest = main;
+  let bestHits = -1;
+  for (const a of accepted) {
+    const at = a.split(' ');
+    if (at.length !== tokens.length) continue;
+    const hits = at.filter((t, i) => t === tokens[i]).length;
+    if (hits > bestHits) { bestHits = hits; closest = a; }
+  }
+  const closeTokens = closest.split(' ');
+  const wrongIdx = closeTokens.length === tokens.length
+    ? tokens.map((t, i) => (t === closeTokens[i] ? -1 : i)).filter(i => i >= 0)
+    : tokens.map((t, i) => i);
+  return { ok: !!matched, malformed: false, typed, matched, main, accepted, isAlternate: !!matched && matched !== main, closest: matched || closest, wrongIdx: matched ? [] : wrongIdx };
+}
+
+async function selectSyllableQuestionsForSession(learnedEntries, allWords, todayEpochDay, maxCount = 3, { forceCompose = false } = {}) {
   if (!learnedEntries.length || maxCount <= 0) return [];
 
   const indexByDialect = {};
@@ -1377,7 +1549,8 @@ async function selectSyllableQuestionsForSession(learnedEntries, allWords, today
 
     const typeReps = (sProgress && sProgress.typeReps) || {};
     const allLearned = applicableCats.every(cat => (typeReps[cat] || 0) > 0);
-    const chosenCat = allLearned ? 'x' : pickLeastPracticedType(applicableCats, sProgress);
+    // 四類都答著過个音節，改出組音節題（記在混合題 x 个位，舊進度照用；平哥 20261212 R2 定）
+    const chosenCat = (allLearned || forceCompose) ? 'x' : pickLeastPracticedType(applicableCats, sProgress);
 
     // 混合題優先挑這張卡無出過个同音字；分類題挑有這類干擾項个載體
     const unseenCarriers = carriers.filter(c => !seenChars.includes(c.char));
@@ -1390,15 +1563,17 @@ async function selectSyllableQuestionsForSession(learnedEntries, allWords, today
     const carrierCandidates = audioCandidates.length > 0 ? audioCandidates : baseCandidates;
     const carrier = carrierCandidates[Math.floor(Math.random() * carrierCandidates.length)];
 
-    const distractors = buildSyllableDistractors(card.syllable, chosenCat, carrier.cats, idx, carrier.excluded);
-    if (distractors.length === 0) continue;
+    // 組音節題：拿聲母、韻腹、韻尾、聲調卡仔組出這隻字个音；組毋出卡組（干擾卡無夠）就退回選擇式混合題
+    const compose = chosenCat === 'x' ? buildSyllableComposeBank(card.syllable, idx, carrier.excluded) : null;
+    const distractors = compose ? [] : buildSyllableDistractors(card.syllable, chosenCat, carrier.cats, idx, carrier.excluded);
+    if (!compose && distractors.length === 0) continue;
 
     const correctHpp = numericSyllableToHpp(card.syllable, card.dialectChar);
     // 選項（顯示用 HPP）→ 音節，答錯時用來判斷錯在哪一類
     const optionSyllables = { [correctHpp]: card.syllable };
     for (const d of distractors) optionSyllables[numericSyllableToHpp(d, card.dialectChar)] = d;
-    // 去重後洗牌
-    const uniqueOpts = Object.keys(optionSyllables);
+    // 去重後洗牌（組音節題無選項）
+    const uniqueOpts = compose ? [] : Object.keys(optionSyllables);
     for (let i = uniqueOpts.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [uniqueOpts[i], uniqueOpts[j]] = [uniqueOpts[j], uniqueOpts[i]];
@@ -1432,7 +1607,8 @@ async function selectSyllableQuestionsForSession(learnedEntries, allWords, today
       isNewCarrierChar: !seenChars.includes(carrier.char),
       relatedWords: relatedSet,
       options: uniqueOpts,
-      optionSyllables
+      optionSyllables,
+      compose // null＝選擇題；有就係組音節題 { correct, parts }
     });
   }
 
@@ -1461,6 +1637,10 @@ if (typeof module !== 'undefined' && module.exports) {
     getApplicableSyllableCategories,
     buildSyllableDistractors,
     selectSyllableQuestionsForSession,
+    buildSyllableComposeBank,
+    getAcceptedSpellings,
+    parseTypedSpelling,
+    checkSpellingAnswer,
     generateGameSession
   };
 }

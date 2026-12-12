@@ -330,6 +330,12 @@ function initGameUI() {
     }
 
     if (e.key === 'Enter') {
+      const composeSubmit = document.querySelector('.game-compose-submit:not(:disabled)');
+      if (composeSubmit) {
+        e.preventDefault();
+        composeSubmit.click();
+        return;
+      }
       const nextBtn = document.querySelector('.game-next-btn');
       if (nextBtn) {
         e.preventDefault();
@@ -729,7 +735,7 @@ function renderQuestion() {
   // Apply pastel background color to modal dialog
   const gameModalDialog = document.querySelector('#gameModal .modal-dialog');
   if (gameModalDialog) {
-    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s');
+    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s', 'game-type-k');
     gameModalDialog.classList.add(`game-type-${question.type}`);
   }
 
@@ -747,7 +753,7 @@ function renderQuestion() {
   const cleanWord = question.cleanWord || (qVariants ? qVariants.cleanWord : question.targetWord.客家語);
   const cleanPhonetic = question.cleanPhonetic || (qVariants ? qVariants.cleanPhonetic : (question.targetWord.客語標音_顯示 || question.targetWord.標音));
 
-  if (question.type === 'p') {
+  if (question.type === 'p' || question.type === 'k') {
     pinyinElem.style.display = 'none'; // hide pinyin in prompt for pinyin test
     const wordCompact = typeof buildVariantsCompactHTML === 'function'
       ? buildVariantsCompactHTML(question.targetWord.客家語, '', getQuestionDataVarName(question), { part: 'word' })
@@ -766,7 +772,8 @@ function renderQuestion() {
     const literaryBadge = question.isLiterary
       ? ' <span class="phonetic-note-label" style="font-size:0.55em; vertical-align:middle;">文讀</span>'
       : '';
-    targetWordElem.innerHTML = `${highlightedWord}${literaryBadge}<div class="game-mandarin-translation">「${targetChar}」仰般讀？</div>`;
+    const stemText = question.compose ? `拿卡仔拼出「${targetChar}」个音` : `「${targetChar}」仰般讀？`;
+    targetWordElem.innerHTML = `${highlightedWord}${literaryBadge}<div class="game-mandarin-translation">${stemText}</div>`;
   } else if (question.type === 'l') {
     // 聽力題：隱藏目標詞和拼音，只播音檔
     targetWordElem.style.display = 'none';
@@ -884,6 +891,9 @@ function renderQuestion() {
     optionsContainer.appendChild(btn);
   });
   
+  if (question.type === 's' && question.compose) renderComposeBuilder(question, optionsContainer);
+  if (question.type === 'k') renderSpellingInput(question, optionsContainer);
+
   if (question.type === 'c') {
     optionsContainer.insertAdjacentHTML('afterend', '<div class="game-hint" style="margin-top: 15px; font-size: 0.85em; color: #888;">克漏字是以教材例句出題，所以若選項中剛好有適合的詞但非標準答案，還請別介意！</div>');
   }
@@ -900,6 +910,189 @@ function renderQuestion() {
   if (playView) {
     playView.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+}
+
+// =====================================================================
+// 組音節題（音節卡混合題 x，看板 C1 階段 1）：點（抑係拖）聲母、韻腹、韻尾、聲調卡入框
+// =====================================================================
+const COMPOSE_LABELS = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調' };
+
+function composePartText(val) {
+  return val === '' ? '無' : val;
+}
+
+function renderComposeBuilder(question, container) {
+  const choice = { i: null, n: null, c: null, t: null };
+  question.composeChoice = choice;
+  const wrap = document.createElement('div');
+  wrap.className = 'game-compose';
+
+  const slots = document.createElement('div');
+  slots.className = 'game-compose-slots';
+  const preview = document.createElement('div');
+  preview.className = 'game-compose-preview';
+  preview.setAttribute('aria-live', 'polite');
+  const bank = document.createElement('div');
+  bank.className = 'game-compose-bank';
+  const submit = document.createElement('button');
+  submit.className = 'game-btn game-compose-submit';
+  submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
+  submit.disabled = true;
+
+  const slotEls = {};
+  const chipEls = {};
+  const refresh = () => {
+    for (const cat of COMPOSE_CATS) {
+      const v = choice[cat];
+      const slot = slotEls[cat];
+      slot.classList.toggle('filled', v !== null);
+      slot.querySelector('.game-compose-slot-value').textContent = v === null ? '？' : composePartText(v);
+      slot.setAttribute('aria-label', `${COMPOSE_LABELS[cat]}：${v === null ? '還吂揀' : composePartText(v)}`);
+      for (const chip of chipEls[cat]) {
+        const on = chip.dataset.val === v;
+        chip.classList.toggle('selected', on);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    const done = COMPOSE_CATS.every(cat => choice[cat] !== null);
+    submit.disabled = !done;
+    if (done) {
+      const unit = syllableOptionUnit(question, numericSyllableToHpp(COMPOSE_CATS.map(cat => choice[cat]).join(''), question.dialectChar));
+      preview.innerHTML = `<span class="pinyin-text">${pinyinUnitHtml(unit.text, unit.tone)}</span>`;
+    } else {
+      preview.innerHTML = '';
+    }
+  };
+  const place = (cat, val) => {
+    if (question.answered) return;
+    choice[cat] = val;
+    refresh();
+  };
+
+  for (const cat of COMPOSE_CATS) {
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 'game-compose-slot';
+    slot.dataset.cat = cat;
+    slot.innerHTML = `<span class="game-compose-slot-label">${COMPOSE_LABELS[cat]}</span><span class="game-compose-slot-value">？</span>`;
+    slot.onclick = () => place(cat, null); // 點框仔＝拿走
+    slot.addEventListener('dragover', (e) => {
+      if (slot.disabled) return;
+      e.preventDefault();
+      slot.classList.add('drag-over');
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+    slot.addEventListener('drop', (e) => {
+      e.preventDefault();
+      slot.classList.remove('drag-over');
+      const [dCat, ...rest] = (e.dataTransfer.getData('text/plain') || '').split(':');
+      if (dCat === cat) place(cat, rest.join(':')); // 卡仔淨放得入自家這類个框
+    });
+    slotEls[cat] = slot;
+    slots.appendChild(slot);
+
+    const row = document.createElement('div');
+    row.className = 'game-compose-row';
+    row.innerHTML = `<span class="game-compose-row-label">${COMPOSE_LABELS[cat]}</span>`;
+    chipEls[cat] = [];
+    for (const val of question.compose.parts[cat]) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'game-compose-chip';
+      chip.dataset.cat = cat;
+      chip.dataset.val = val;
+      chip.textContent = composePartText(val);
+      chip.draggable = true;
+      chip.onclick = () => place(cat, choice[cat] === val ? null : val);
+      chip.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', `${cat}:${val}`));
+      chipEls[cat].push(chip);
+      row.appendChild(chip);
+    }
+    bank.appendChild(row);
+  }
+
+  submit.onclick = () => {
+    if (submit.disabled) return;
+    handleAnswer(COMPOSE_CATS.map(cat => choice[cat]).join(''), submit);
+  };
+
+  wrap.append(slots, preview, bank, submit);
+  container.appendChild(wrap);
+  refresh();
+}
+
+// 答過後：框仔標對錯，錯个框仔畫掉揀著个、補上正解
+function markComposeResult(question) {
+  const choice = question.composeChoice || {};
+  document.querySelectorAll('.game-compose button').forEach(b => { b.disabled = true; });
+  for (const cat of COMPOSE_CATS) {
+    const slot = document.querySelector(`.game-compose-slot[data-cat="${cat}"]`);
+    if (!slot) continue;
+    const right = question.compose.correct[cat];
+    const ok = choice[cat] === right;
+    slot.classList.add(ok ? 'correct' : 'wrong');
+    if (!ok) {
+      slot.querySelector('.game-compose-slot-value').innerHTML =
+        `<s>${composePartText(choice[cat])}</s> ${composePartText(right)}`;
+    }
+  }
+}
+
+// =====================================================================
+// 打拼音題（|k，看板 C1 階段 1）：看詞用鍵盤打數字調拼音，合法異讀都算著
+// =====================================================================
+function renderSpellingInput(question, container) {
+  const wrap = document.createElement('div');
+  wrap.className = 'game-spelling';
+  const n = (getAcceptedSpellings(question.targetWord)[0] || '').split(' ').filter(Boolean).length;
+  wrap.innerHTML = `
+    <label class="game-spelling-label" for="game-spelling-input">打出拼音（數字標調，音節中間空一格）</label>
+    <div class="game-spelling-row">
+      <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
+      <button type="button" class="game-btn game-spelling-submit">對答案</button>
+    </div>
+    <div class="game-spelling-hint" role="status"></div>`;
+  container.appendChild(wrap);
+  const input = wrap.querySelector('.game-spelling-input');
+  const submit = wrap.querySelector('.game-spelling-submit');
+  const go = () => {
+    if (question.answered) return;
+    handleAnswer(input.value, submit);
+  };
+  submit.onclick = go;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      go();
+    }
+  });
+  input.addEventListener('input', () => { wrap.querySelector('.game-spelling-hint').textContent = ''; });
+  setTimeout(() => input.focus({ preventScroll: true }), 0);
+}
+
+// 打拼音答後：對照你打个摎正解（數字調，錯个音節加亮），下背再列顯示模式个拼音
+function spellingFeedbackHtml(question, result) {
+  const typed = result.typed.split(' ');
+  const right = result.closest.split(' ');
+  let html = '';
+  if (result.ok) {
+    if (result.isAlternate) html += `<div class="game-spelling-note">你打个係另外一隻讀法，也算著；主讀係 <code class="game-spelling-code">${result.main}</code></div>`;
+  } else {
+    const correctHtml = right.length === typed.length
+      ? right.map((t, i) => (result.wrongIdx.includes(i) ? highlightDiff(typed[i], t) : t)).join(' ')
+      : right.join(' ');
+    html += `<div class="game-spelling-compare">你打个：<code class="game-spelling-code">${result.typed}</code></div>`;
+    html += `<div class="game-spelling-compare">正解：<code class="game-spelling-code">${correctHtml}</code></div>`;
+    const others = result.accepted.filter(a => a !== result.closest).slice(0, 3);
+    if (others.length) html += `<div class="game-spelling-note">也算著：${others.map(a => `<code class="game-spelling-code">${a}</code>`).join('、')}</div>`;
+  }
+  const dialectName = getQuestionDataVarName(question);
+  const rawPhonetic = question.targetWord.客語標音_顯示 || question.targetWord.標音;
+  const compact = typeof buildVariantsCompactHTML === 'function'
+    ? buildVariantsCompactHTML(question.targetWord.客家語, rawPhonetic, dialectName, { part: 'phonetic', sandhi: true })
+    : null;
+  html += `<div class="game-spelling-display">${compact || `拼音：<span class="pinyin-text">${formatGamePinyinWithSandhi(rawPhonetic, dialectName)}</span>`}</div>`;
+  return html;
 }
 
 // 音節卡題幹：加亮要考个該隻字。詞裡肚有重複字時照字位（第幾個漢字）揀，毋係一律第一隻。
@@ -1011,7 +1204,7 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
     
     // 1. 原有每日總計
     const statsObj = JSON.parse(localStorage.getItem('hakkaDailyStats') || '{}');
-    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     
     statArr[0] = (statArr[0] ?? 0) + 1;
     if (isCorrect) {
@@ -1023,7 +1216,8 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
       statArr[2] = (statArr[2] ?? 0) + 1;
     }
     
-    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9 };
+    // 第 14 格：打拼音（k）。錯誤類別佔 10～13，所以 k 排在後背
+    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14 };
     const typeIndex = typeIndexMap[qType];
     if (typeIndex !== undefined) {
       statArr[typeIndex] = (statArr[typeIndex] ?? 0) + 1;
@@ -1075,8 +1269,10 @@ function getQuestionDialects(question) {
 
 async function handleAnswer(selectedOption, btnElement) {
   const question = currentSession[currentQuestionIndex];
+  if (question.answered) return;
   let isCorrect = false;
   let correctText = '';
+  let spellResult = null;
   
   const qVariants = (typeof getLineVariants === 'function') ? getLineVariants(question.targetWord) : null;
   const cleanWord = question.cleanWord || (qVariants ? qVariants.cleanWord : question.targetWord.客家語);
@@ -1087,7 +1283,18 @@ async function handleAnswer(selectedOption, btnElement) {
     isCorrect = selectedOption === correctText;
   } else if (question.type === 's') {
     correctText = question.correctHpp;
-    isCorrect = selectedOption === correctText;
+    // 組音節題交來个係組好个數字調音節
+    isCorrect = question.compose ? selectedOption === question.targetSyllable : selectedOption === correctText;
+  } else if (question.type === 'k') {
+    spellResult = checkSpellingAnswer(question.targetWord, selectedOption);
+    if (spellResult.malformed) {
+      // 格式毋著（無數字調、有別个字元）：毋算分，請佢改
+      const hint = document.querySelector('.game-spelling-hint');
+      if (hint) hint.textContent = '每隻音節後背愛有數字調，音節中間空一格，改好再對一擺。';
+      return;
+    }
+    correctText = spellResult.closest;
+    isCorrect = spellResult.ok;
   } else if (question.type === 'd') {
     correctText = question.targetWord.客家語;
     isCorrect = selectedOption === correctText;
@@ -1108,8 +1315,11 @@ async function handleAnswer(selectedOption, btnElement) {
   
   // 音節卡：記下答對無（存進度時用）；答錯就比對揀著个音節，看錯在哪幾類
   question.answeredCorrectly = isCorrect;
+  question.answered = true;
   let errorCats = [];
-  if (question.type === 's' && !isCorrect && question.optionSyllables && question.optionSyllables[selectedOption]) {
+  if (question.type === 's' && question.compose) {
+    if (!isCorrect) errorCats = COMPOSE_CATS.filter(cat => (question.composeChoice || {})[cat] !== question.compose.correct[cat]);
+  } else if (question.type === 's' && !isCorrect && question.optionSyllables && question.optionSyllables[selectedOption]) {
     // 韻尾題个干擾項會連母音、調值一下換，一律記韻尾；其他照揀著个選項判斷
     errorCats = question.syllableType === 'c'
       ? [question.syllableType]
@@ -1132,13 +1342,23 @@ async function handleAnswer(selectedOption, btnElement) {
   
   const options = document.querySelectorAll('.game-option-btn');
   options.forEach(btn => btn.disabled = true); // Disable all options
+  if (question.type === 's' && question.compose) markComposeResult(question);
+  if (question.type === 'k') {
+    const input = document.querySelector('.game-spelling-input');
+    if (input) {
+      input.disabled = true;
+      input.classList.add(isCorrect ? 'correct' : 'wrong');
+      input.blur(); // 放開焦點，Q／W／E、A 快捷鍵正用得
+    }
+    document.querySelectorAll('.game-spelling-submit').forEach(b => { b.disabled = true; });
+  }
 
   const feedback = document.getElementById('game-feedback');
   feedback.style.display = 'block';
   feedback.innerHTML = ''; // clear previous
   
   const replayAudioPromise = currentQuestionAudioPromise.then(() => {
-    if (question.type === 'c' || question.type === 'p' || question.type === 's') {
+    if (question.type === 'c' || question.type === 'p' || question.type === 's' || question.type === 'k') {
       return playCurrentQuestionAudio();
     } else {
       const sentenceAudioUrl = gameSentenceAudioUrl(question.targetWord);
@@ -1170,6 +1390,8 @@ async function handleAnswer(selectedOption, btnElement) {
         const pinyinHtml = formatGamePinyinWithSandhi(rawPhonetic, dialectName);
         msg.innerHTML = `著！（你覺著這題會難無：）<div style="margin-top: 8px; font-size: 0.9em; opacity: 0.9;">拼音：<span class="pinyin-text">${pinyinHtml}</span></div>`;
       }
+    } else if (question.type === 'k') {
+      msg.innerHTML = `著！（你覺著這題會難無：）${spellingFeedbackHtml(question, spellResult)}`;
     } else {
       msg.textContent = '著！（你覺著這題會難無：）';
     }
@@ -1195,7 +1417,7 @@ async function handleAnswer(selectedOption, btnElement) {
     evalContainer.appendChild(createEvalBtn('困難', '#ffc107', 'hard', 'Q'));
     evalContainer.appendChild(createEvalBtn('普通', '#28a745', 'good', 'W'));
     // 音節卡若只有兩個選項，猜中機會太大，答對最多記 good（不給 easy）
-    if (!(question.type === 's' && question.options.length <= 2)) {
+    if (!(question.type === 's' && !question.compose && question.options.length <= 2)) {
       evalContainer.appendChild(createEvalBtn('簡單', '#007bff', 'easy', 'E'));
     }
     
@@ -1227,14 +1449,18 @@ async function handleAnswer(selectedOption, btnElement) {
     });
     
     const msg = document.createElement('div');
-    if (question.type === 'p' || question.type === 's') {
+    if (question.type === 'k') {
+      msg.innerHTML = `毋著。${spellingFeedbackHtml(question, spellResult)}`;
+    } else if (question.type === 'p' || question.type === 's') {
       const pinyinCompact = question.type === 'p' && typeof buildVariantsCompactHTML === 'function'
         ? buildVariantsCompactHTML('', correctText, getQuestionDataVarName(question), { part: 'phonetic', sandhi: true })
         : null;
+      // 組音節題交來个係數字調，先轉做顯示用 HPP 正比對
+      const chosenHpp = question.compose ? numericSyllableToHpp(selectedOption, question.dialectChar) : selectedOption;
       if (pinyinCompact) {
         msg.innerHTML = `毋著。正確答案係：${pinyinCompact}`;
       } else {
-        msg.innerHTML = `毋著。正確答案係：<span class="pinyin-text">${pinyinDiffHtml(question, selectedOption, correctText)}</span>`;
+        msg.innerHTML = `毋著。正確答案係：<span class="pinyin-text">${pinyinDiffHtml(question, chosenHpp, correctText)}</span>`;
       }
     } else if (question.type === 'd' || question.type === 'c') {
       const wordCompact = typeof buildVariantsCompactHTML === 'function'
@@ -1771,10 +1997,10 @@ function aggregateStats(startDateStr, endDateStr) {
   
   const res = { correct: 0, wrong: 0, types: {}, levels: {} };
   
-  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調]
-  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次
-  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9 };
-  ['m', 'p', 'd', 'c', 'l', 's'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
+  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調, k]
+  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次, 14=k（打拼音）次
+  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14 };
+  ['m', 'p', 'd', 'c', 'l', 's', 'k'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
   
   for (const [date, dayStats] of Object.entries(stats)) {
     if ((!startDateStr || date >= startDateStr) && (!endDateStr || date <= endDateStr)) {
@@ -1856,8 +2082,8 @@ function generateStatsHTML(title, data) {
     </div>`;
 
   // 題型分佈：堆疊式橫條，5 段用 5 題型粉彩（§E 同色）＋圖例
-  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音' };
-  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's'];
+  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音', k: '打拼音' };
+  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's', 'k'];
   const typeTotals = typeOrder.map(t => ({ t, n: (data.types[t] ? data.types[t].correct + data.types[t].wrong : 0) }));
   const grandTypeTotal = typeTotals.reduce((s, x) => s + x.n, 0);
   if (grandTypeTotal > 0) {
