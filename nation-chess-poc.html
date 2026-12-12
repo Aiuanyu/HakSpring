@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nation 回合戰棋 PoC</title>
+<script src="js/env-title.js?v=1.0.0"></script>
+<style>
+  :root { --bg-top: #f3e8d2; --bg-bot: #faf5ea; --ink: #3a2a1a; --panel: rgba(255,255,255,.55); --line: #cdbd98; }
+  @media (prefers-color-scheme: dark) { :root { --bg-top: #1c1926; --bg-bot: #272230; --ink: #efe6d5; --panel: rgba(255,255,255,.07); --line: #4a4258; } }
+  body { margin: 0; min-height: 100vh; font-family: 'Noto Sans TC', -apple-system, sans-serif; color: var(--ink);
+    background: linear-gradient(var(--bg-top), var(--bg-bot)); }
+  main { max-width: 560px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 1.15rem; margin: 4px 0 8px; }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: inherit; padding: 6px 10px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #2f6fbf; color: #fff; border-color: #2f6fbf; font-weight: bold; }
+  button.link { border: none; background: none; text-decoration: underline; padding: 0; font-size: .85rem; }
+  .topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .shells, .lands { font-weight: bold; }
+  .fake { margin-left: auto; font-size: .85rem; }
+  .status { margin: 8px 0 4px; font-weight: bold; }
+  .board { width: 100%; height: auto; display: block; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .board .hex, .board .unit { cursor: pointer; }
+  .info { min-height: 3.4em; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--panel); }
+  .info:empty { display: none; }
+  .info .hint { font-size: .9rem; opacity: .85; }
+  .unit-title { font-weight: bold; }
+  .unit-stats, .unit-state { font-size: .9rem; margin: 2px 0 6px; }
+  .end-turn { width: 100%; padding: 10px; font-size: 1.05rem; }
+  .log { margin: 8px 0; font-size: .85rem; line-height: 1.5; padding: 6px 10px; border-left: 3px solid var(--line); }
+  .panel { margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: var(--panel); }
+  .panel h3 { font-size: .95rem; margin: 2px 0 6px; }
+  .panel p { font-size: .9rem; margin: 6px 0; }
+  .shop { display: flex; flex-direction: column; gap: 6px; }
+  .shop button { text-align: left; }
+  .result { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--panel); border: 2px solid #efc27a; text-align: center; }
+  .result .big { font-size: 1.2rem; font-weight: bold; margin-bottom: 4px; }
+  .result button { margin-top: 8px; }
+  .footer-links { display: flex; justify-content: space-between; font-size: .85rem; margin-top: 8px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nation 回合戰棋（試玩版）</h1>
+  <div id="nation-chess"></div>
+  <div class="footer-links">
+    <a href="./">← 回客源翠主頁</a>
+    <a href="nation-poc.html">Nation 聚落 PoC</a>
+  </div>
+</main>
+<script src="js/nation-chess/chess-rules.js?v=0.1.0"></script>
+<script src="js/nation-chess/chess-ui.js?v=0.1.0"></script>
+<script>nationChess.mount(document.getElementById('nation-chess'));</script>
+</body>
+</html>
