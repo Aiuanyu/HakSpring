@@ -918,14 +918,17 @@ function renderQuestion() {
 // 框仔無印專業名稱（平哥 20261212 R2），淨報讀器用
 const COMPOSE_ARIA = { i: '頭框', n: '腹框', c: '尾框', t: '調框' };
 
+// 調卡顯示調符；無調符个調（55、5…）係完全空个卡（平哥 R3）
 function composePartText(question, cat, val) {
   if (val === null || val === undefined) return '';
-  return cat === 't' ? ((question.compose.toneGlyphs || {})[val] || val) : val;
+  if (cat !== 't') return val;
+  const glyph = (question.compose.toneGlyphs || {})[val] || val;
+  return glyph === TONE_GLYPH_NONE ? '' : glyph;
 }
 
 /**
  * 組音節題：框仔照答案个音節結構出（頭、腹、尾），聲調框扁扁仔擺韻腹頂高；
- * 頭腹尾个卡仔逐組 2×3 放框仔下背，調符卡一橫排放調框隔壁。
+ * 頭腹尾个卡仔逐組 2×3 放框仔下背，調符卡一橫排放調框頂高（平哥 R3）。
  * 點卡仔放入框、點框仔拿走，也做得拖；Enter／對答案送出，答案在提示區顯示。
  */
 function renderComposeBuilder(question, container) {
@@ -939,7 +942,7 @@ function renderComposeBuilder(question, container) {
   wrap.className = 'game-compose';
   const grid = document.createElement('div');
   grid.className = 'game-compose-grid';
-  grid.style.gridTemplateColumns = `repeat(${segCats.length}, auto) 1fr`;
+  grid.style.gridTemplateColumns = `repeat(${Math.max(1, segCats.length)}, auto)`;
   const submit = document.createElement('button');
   submit.className = 'game-btn game-compose-submit';
   submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
@@ -1001,6 +1004,7 @@ function renderComposeBuilder(question, container) {
       chip.dataset.cat = cat;
       chip.dataset.val = val;
       chip.textContent = composePartText(question, cat, val);
+      if (chip.textContent === '') chip.setAttribute('aria-label', '無調符');
       chip.draggable = true;
       chip.onclick = () => place(cat, choice[cat] === val ? null : val);
       chip.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', `${cat}:${val}`));
@@ -1010,25 +1014,92 @@ function renderComposeBuilder(question, container) {
     return box;
   };
 
-  // 第 1 行：調框（韻腹頂高；成音節鼻音無韻腹就擺聲母頂高）摎調符卡
+  // 第 1 行調符卡、第 2 行調框（韻腹頂高；成音節鼻音無韻腹就擺聲母頂高）、
+  // 第 3 行頭腹尾框、第 4 行逐框下背 2×3 卡仔
   const toneCol = Math.max(0, segCats.indexOf('n') >= 0 ? segCats.indexOf('n') : segCats.length - 1) + 1;
-  const toneSlot = makeSlot('t');
-  toneSlot.style.gridRow = '1';
-  toneSlot.style.gridColumn = String(toneCol);
   const toneChips = makeChips('t', 'game-compose-tones');
   toneChips.style.gridRow = '1';
-  toneChips.style.gridColumn = `${toneCol + 1} / -1`;
-  grid.append(toneSlot, toneChips);
-  // 第 2 行框仔、第 3 行逐框下背 2×3 卡仔
+  toneChips.style.gridColumn = '1 / -1';
+  const toneSlot = makeSlot('t');
+  toneSlot.style.gridRow = '2';
+  toneSlot.style.gridColumn = String(toneCol);
+  grid.append(toneChips, toneSlot);
   segCats.forEach((cat, i) => {
     const slot = makeSlot(cat);
-    slot.style.gridRow = '2';
+    slot.style.gridRow = '3';
     slot.style.gridColumn = String(i + 1);
     const chips = makeChips(cat, 'game-compose-cands');
-    chips.style.gridRow = '3';
+    chips.style.gridRow = '4';
     chips.style.gridColumn = String(i + 1);
     grid.append(slot, chips);
   });
+
+  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打數字調揀調卡，
+  // 淨一張卡對得著就直接放入（換掉原本揀个）；對著兩張以上就愛用點个。Backspace 拿走上一張。
+  const keyCands = [];
+  for (const cat of cats) for (const val of question.compose.parts[cat]) keyCands.push({ cat, val, key: val });
+  const placedOrder = [];
+  let buffer = '';
+  let bufferTimer = null;
+  const resetBuffer = () => { buffer = ''; clearTimeout(bufferTimer); };
+  const placeByKey = (c) => {
+    place(c.cat, c.val);
+    const at = placedOrder.indexOf(c.cat);
+    if (at >= 0) placedOrder.splice(at, 1);
+    placedOrder.push(c.cat);
+    resetBuffer();
+  };
+  const tryBuffer = (allowPrefixWait) => {
+    const exact = keyCands.filter(c => c.key === buffer);
+    const longer = keyCands.filter(c => c.key !== buffer && c.key.startsWith(buffer));
+    if (exact.length > 1) { resetBuffer(); return true; } // 對著兩張以上：愛用點个
+    if (exact.length === 1 && (longer.length === 0 || !allowPrefixWait)) { placeByKey(exact[0]); return true; }
+    if (exact.length === 0 && longer.length === 0) return false;
+    // 還有較長个卡（像 n 摎 ng）：停一下無再打就放短个
+    clearTimeout(bufferTimer);
+    bufferTimer = setTimeout(() => { if (buffer) tryBuffer(false); resetBuffer(); }, 800);
+    return true;
+  };
+  const onKey = (e) => {
+    if (!wrap.isConnected || question.answered) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    const gameModal = document.getElementById('gameModal');
+    if (gameModal && gameModal.style.display === 'none') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Backspace') {
+      const last = placedOrder.pop();
+      if (last) { e.preventDefault(); e.stopImmediatePropagation(); place(last, null); }
+      resetBuffer();
+      return;
+    }
+    const k = e.key.length === 1 ? e.key.toLowerCase() : '';
+    if (!/^[a-z0-9]$/.test(k)) return;
+    // 字母換數字（抑係數字換字母）就係新个一張卡
+    if (buffer && /\d/.test(buffer) !== /\d/.test(k)) resetBuffer();
+    buffer += k;
+    let handled = tryBuffer(true);
+    if (!handled && buffer.length > 1) {
+      buffer = k;
+      handled = tryBuffer(true);
+    }
+    if (!handled) resetBuffer();
+    if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  // 點个也記入次序，Backspace 正拿得著
+  const syncOrder = (cat) => {
+    const at = placedOrder.indexOf(cat);
+    if (at >= 0) placedOrder.splice(at, 1);
+    if (choice[cat] !== null) placedOrder.push(cat);
+  };
+  for (const cat of cats) {
+    for (const chip of chipEls[cat]) chip.addEventListener('click', () => syncOrder(cat));
+    slotEls[cat].addEventListener('click', () => syncOrder(cat));
+    slotEls[cat].addEventListener('drop', () => syncOrder(cat));
+  }
 
   submit.onclick = () => {
     if (submit.disabled) return;

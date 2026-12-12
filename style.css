@@ -5268,10 +5268,12 @@ mark {
   flex-direction: column;
   gap: 12px;
 }
+.game-compose { align-items: center; text-align: center; } /* 整體置中（平哥 R3） */
 .game-compose-grid {
   display: grid;
   align-items: start;
   justify-content: center;
+  justify-items: center;
   gap: 8px 10px;
 }
 .game-compose-slot {
@@ -5290,9 +5292,9 @@ mark {
 }
 /* 調框：扁扁仔，擺韻腹頂高 */
 .game-compose-slot-t {
+  min-width: 64px;
   min-height: 34px;
   padding: 0 4px;
-  align-self: end;
 }
 .game-compose-slot.filled { border-style: solid; border-color: #1f5f99; }
 .game-compose-slot.drag-over { border-color: #1f5f99; background-color: #eef5fc; }
@@ -5306,14 +5308,23 @@ mark {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
-/* 調符卡：一橫排放調框隔壁 */
+/* 調符卡：一橫排放調框頂高（平哥 R3）；無調符个調係空卡 */
 .game-compose-tones {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 6px;
-  align-self: end;
 }
+.game-compose-chip-t { min-width: 48px; }
+.game-compose-slot-value,
+.game-compose-chip,
+.game-spelling-tone,
+.game-spelling-input,
+.game-spelling-code,
+.game-spelling-numeric,
+.game-spelling-code .diff-highlight,
+.pinyin-text .diff-highlight { font-family: var(--roman-font); } /* 拼音、調符一律羅馬字字型（平哥 R3） */
 .game-compose-chip {
   min-width: 44px;
   min-height: 44px;
@@ -5356,7 +5367,7 @@ mark {
 .game-spelling-input.correct { border-color: #28a745; background-color: #d4edda; color: #155724; }
 .game-spelling-input.wrong { border-color: #dc3545; background-color: #f8d7da; color: #721c24; }
 .game-spelling-hint { min-height: 1.2em; font-size: 0.9em; color: #8a4b00; }
-.game-spelling-tones { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-spelling-tones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .game-spelling-tone {
   min-width: 48px;
   min-height: 44px;
