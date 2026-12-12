@@ -946,7 +946,10 @@ function renderComposeBuilder(question, container) {
   const submit = document.createElement('button');
   submit.className = 'game-btn game-compose-submit';
   submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
-  submit.disabled = true;
+  // 防呆（平哥 R4）：鈕仔毋反灰，還吂填好就撳／Enter 正提醒
+  const notice = document.createElement('div');
+  notice.className = 'game-compose-notice';
+  notice.setAttribute('role', 'status');
 
   const slotEls = {};
   const chipEls = {};
@@ -963,7 +966,8 @@ function renderComposeBuilder(question, container) {
         chip.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
-    submit.disabled = !cats.every(cat => choice[cat] !== null);
+    for (const cat of cats) if (choice[cat] !== null) slotEls[cat].classList.remove('missing');
+    if (cats.every(cat => choice[cat] !== null)) notice.textContent = '';
   };
   const place = (cat, val) => {
     if (question.answered) return;
@@ -1102,11 +1106,17 @@ function renderComposeBuilder(question, container) {
   }
 
   submit.onclick = () => {
-    if (submit.disabled) return;
+    if (submit.disabled || question.answered) return;
+    const missing = cats.filter(cat => choice[cat] === null);
+    if (missing.length) {
+      notice.textContent = '還毋曾全部填好！';
+      for (const cat of missing) slotEls[cat].classList.add('missing');
+      return;
+    }
     handleAnswer(cats.map(cat => choice[cat]).join(''), submit);
   };
 
-  wrap.append(grid, submit);
+  wrap.append(grid, notice, submit);
   container.appendChild(wrap);
   refresh();
 }
@@ -1171,14 +1181,15 @@ function renderSpellingInput(question, container) {
   wrap.className = 'game-spelling';
   const n = (getAcceptedSpellings(question.targetWord)[0] || '').split(' ').filter(Boolean).length;
   const dChar = getDialectCharForWord(question.targetWord);
-  const glyphs = getDialectToneGlyphs(dChar);
+  // 無調符个調毋使鈕仔：打字就好（平哥 R4）
+  const glyphs = getDialectToneGlyphs(dChar).filter(g => g !== TONE_GLYPH_NONE);
   wrap.innerHTML = `
     <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符抑係打數字調，音節中間空一格）</label>
     <div class="game-spelling-row">
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
-    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="${g === TONE_GLYPH_NONE ? '無調符' : '調符 ' + g}">${g}</button>`).join('')}</div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${g}">${g}</button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');

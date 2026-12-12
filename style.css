@@ -5302,6 +5302,9 @@ mark {
 .game-compose-slot.correct { background-color: #d4edda; border: 2px solid #c3e6cb; color: #155724; }
 .game-compose-slot.wrong { background-color: #f8d7da; border: 2px solid #f5c6cb; color: #721c24; }
 .game-compose-slot:disabled { cursor: default; }
+/* 防呆（平哥 R4）：還吂填个框仔標紅、提醒字 #a3191f（亮色底 #b8ece9 5.97、#fff 7.73；暗色 #ffb3b3 / #1f5957 4.71） */
+.game-compose-slot.missing { border-color: #a3191f; border-style: dashed; }
+.game-compose-notice { min-height: 1.2em; font-weight: bold; color: #a3191f; }
 /* 頭腹尾个卡：框仔下背 2×3 */
 .game-compose-cands {
   display: grid;
@@ -5416,6 +5419,8 @@ mark {
   .game-spelling-input.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
   .game-spelling-input.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
   .game-spelling-hint { color: #ffcc80; }
+  .game-compose-slot.missing { border-color: #ffb3b3; }
+  .game-compose-notice { color: #ffb3b3; }
   .game-spelling-code { background-color: rgba(255, 255, 255, 0.1); }
 }
 
