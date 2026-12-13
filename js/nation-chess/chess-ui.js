@@ -1,5 +1,7 @@
 // Nation 回合戰棋原型（feat/nation-chess-poc）：畫面。
 // 規則全部在 chess-rules.js；這裡淨管畫圖、點擊、存檔（localStorage，原型毋接雲端同步）。
+// v0.5：mount(el, { wallet }) 可以接外頭个貝殼倉（客源翠主頁个 Nation 貝殼倉，見 chess-guarden.js）；
+// 無 wallet（試玩頁）就用自家存檔个貝殼摎「假裝聽完」按鈕。
 // v0.2：偽 3D——六角格畫成有厚度的地塊（斜視、壓扁），兵畫成站在底座上的立牌，
 // 走路一格一格跳、攻擊有出手和中招動畫；音效在 chess-sfx.js（Web Audio 現場合成）。
 (function (root) {
@@ -70,6 +72,16 @@
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui.save)); } catch (e) { /* 私密模式存毋得 */ } }
 
   var ui = { save: loadSave(), state: null, selected: null, inspected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0, lastLoot: null, lastLootNew: false };
+
+  // ---- 貝殼：有 wallet 就用外頭个貝殼倉，無就用自家存檔 ----
+  var wallet = null;
+  function shells() { return wallet ? (wallet.get() | 0) : ui.save.shells; }
+  function payShells(n, route) {
+    if (wallet) return !!wallet.spend(route, n);
+    if (ui.save.shells < n) return false;
+    ui.save.shells -= n;
+    return true;
+  }
 
   function el(tag, attrs, text) {
     var e = document.createElement(tag);
@@ -167,7 +179,7 @@
   function afterPlayerAction() {
     var sel = ui.selected;
     // 這隻兵倒下，或打完又無法再動一次，就放開選取
-    if (sel && (sel.hp <= 0 || (sel.attacked && !R.canExtra(ui.state, sel, ui.save.shells)))) {
+    if (sel && (sel.hp <= 0 || (sel.attacked && !R.canExtra(ui.state, sel, shells())))) {
       ui.selected = null;
       ui.inspected = null;
     }
@@ -184,8 +196,8 @@
   }
   function onExtra() {
     var sel = ui.selected;
-    if (ui.busy || !sel || !R.canExtra(ui.state, sel, ui.save.shells)) return;
-    ui.save.shells -= R.CONFIG.EXTRA_ACTION_PRICE;
+    if (ui.busy || !sel || !R.canExtra(ui.state, sel, shells())) return;
+    if (!payShells(R.CONFIG.EXTRA_ACTION_PRICE, 'chessExtra')) return;
     R.useExtra(ui.state, sel);
     save(); render();
     playEvents();
@@ -254,15 +266,15 @@
     popShells();
   }
   function onBuy(type) {
-    if (ui.save.upgrades[type] || ui.save.shells < R.CONFIG.UPGRADE_PRICE) return;
-    ui.save.shells -= R.CONFIG.UPGRADE_PRICE;
+    if (ui.save.upgrades[type] || !payShells(R.CONFIG.UPGRADE_PRICE, 'chessGear')) return;
     ui.save.upgrades[type] = true;
     save(); SFX.play('buy'); render();
   }
   function onReset() {
-    if (!confirm('清掉試玩紀錄（貝殼、裝備、佔到的地、戰利品）重新來過？')) return;
+    if (!confirm(wallet ? '清掉戰棋紀錄（裝備、佔到的地、戰利品）重新來過？貝殼倉不受影響。' :
+      '清掉試玩紀錄（貝殼、裝備、佔到的地、戰利品）重新來過？')) return;
     var muted = !!ui.save.muted;
-    ui.save = { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {}, muted: muted };
+    ui.save = { shells: wallet ? ui.save.shells : 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {}, muted: muted };
     save(); newGame();
   }
   function onMute() {
@@ -292,7 +304,7 @@
     renderResult();
   }
   function renderTop() {
-    ui.el.shells.textContent = '🐚 ' + ui.save.shells;
+    ui.el.shells.textContent = '🐚 ' + shells();
     ui.el.lands.textContent = '🏞️ 佔到 ' + ui.save.lands + ' 塊地';
     ui.el.mute.textContent = ui.save.muted ? '🔇' : '🔊';
     ui.el.mute.setAttribute('aria-label', ui.save.muted ? '打開音效' : '關掉音效');
@@ -670,7 +682,7 @@
       var left = R.CONFIG.EXTRA_ACTIONS_PER_TURN - st.extraUsed;
       var btn = el('button', { 'class': 'extra', onclick: onExtra },
         '🐚 再動一次（' + R.CONFIG.EXTRA_ACTION_PRICE + ' 🐚，這回合還剩 ' + Math.max(0, left) + ' 次）');
-      btn.disabled = !R.canExtra(st, u, ui.save.shells);
+      btn.disabled = !R.canExtra(st, u, shells());
       box.appendChild(btn);
     } else if (u.side === 'enemy' && !st.winner && st.phase === 'player') {
       box.appendChild(el('div', { 'class': 'unit-state' }, '敵方單位（在射程內時可直接點擊攻擊）'));
@@ -684,7 +696,7 @@
       var up = R.UPGRADES[type], owned = !!ui.save.upgrades[type];
       var b = el('button', { onclick: function () { onBuy(type); } },
         (owned ? '✅ ' : '') + R.TYPES[type].icon + ' ' + up.name + '：' + up.desc + (owned ? '' : '（' + R.CONFIG.UPGRADE_PRICE + ' 🐚）'));
-      b.disabled = owned || ui.save.shells < R.CONFIG.UPGRADE_PRICE;
+      b.disabled = owned || shells() < R.CONFIG.UPGRADE_PRICE;
       box.appendChild(b);
     });
   }
@@ -753,7 +765,9 @@
   }
 
   // ---- 掛上去 ----
-  function mount(container) {
+  function mount(container, opts) {
+    opts = opts || {};
+    wallet = (opts.wallet && typeof opts.wallet.get === 'function' && typeof opts.wallet.spend === 'function') ? opts.wallet : null;
     var e = ui.el;
     container.textContent = '';
     SFX.setMuted(!!ui.save.muted);
@@ -762,7 +776,7 @@
     e.lands = el('span', { 'class': 'lands' });
     e.mute = el('button', { 'class': 'mute', onclick: onMute });
     top.appendChild(e.shells); top.appendChild(e.lands);
-    top.appendChild(el('button', { 'class': 'fake', onclick: onFakeListen }, '+1 🐚（假裝聽完 10 個音檔）'));
+    if (!wallet) top.appendChild(el('button', { 'class': 'fake', onclick: onFakeListen }, '+1 🐚（假裝聽完 10 個音檔）'));
     top.appendChild(e.mute);
     container.appendChild(top);
 
@@ -816,14 +830,29 @@
       '🌲 樹林：走進去算 2 步，戰車進不去，站在裡面受傷 −1。站在自家本寨防禦最高（受傷 −2），且回合開始回血 +1；衝進敵方寨防禦與樹林相同（受傷 −1）。溪只能從渡口過。',
       '🐚 再動一次：讓一隻走過或打過的兵重新可以走、可以打。每回合最多 1 次。',
       '右上角 🔊 可以關音效。iPhone 開靜音模式時不會有聲音。',
-      '試玩版的貝殼用按鈕假裝。正式版的貝殼只從客源翠主站的學習來（聽音檔、復習、學新詞）。',
+      (wallet && wallet.hint) || '試玩版的貝殼用按鈕假裝。正式版的貝殼只從客源翠主站的學習來（聽音檔、復習、學新詞）。',
     ].forEach(function (t) { help.appendChild(el('p', null, t)); });
     var reset = el('button', { 'class': 'link', onclick: onReset }, '清掉試玩紀錄');
     help.appendChild(reset);
     container.appendChild(help);
 
-    newGame();
+    // 再掛一擺（主頁面板關忒又打開、切分頁）：仗還無打完就接等打，毋重開局
+    if (ui.state && !ui.state.winner) {
+      ui.unitEls = {}; ui.ghosts = {};
+      render();
+    } else {
+      newGame();
+    }
   }
 
-  root.nationChess = { mount: mount };
+  // 外頭貝殼數目變了（聽完音檔、Nation 聚落花了貝殼）：重畫貝殼摎買得起个按鈕
+  function refresh() {
+    if (!ui.state || !ui.el.shells || !ui.el.shells.isConnected) return;
+    var before = ui.el.shells.textContent;
+    renderTop(); renderInfo(); renderShop();
+    if (ui.el.endTurn) ui.el.endTurn.disabled = !!(ui.busy || ui.state.winner || ui.state.phase !== 'player');
+    if (ui.el.shells.textContent !== before) popShells();
+  }
+
+  root.nationChess = { mount: mount, refresh: refresh };
 })(typeof window !== 'undefined' ? window : this);

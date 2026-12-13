@@ -786,8 +786,19 @@
     });
   }
 
+  // ---- 別个玩法（例：戰棋 js/nation-chess/）用貝殼倉个貝殼 ----
+  // 記入帳本 invests[route]（每部裝置各自累計），摎起屋、招兵共樣跈帳本同步，毋會重複算
+  function spend(route, price) {
+    price = Math.floor(Number(price));
+    if (newerFlag || pending || !(price > 0) || !ND.invest(S, route, price, local.dev)) return false;
+    persist(true);
+    return true;
+  }
+
   window.guardenNation = {
     mount: mount,
+    spend: spend,
+    bank: function () { return state.bank | 0; },
     sync: sync,
     syncSettled: syncSettled,
     dev: dev,
