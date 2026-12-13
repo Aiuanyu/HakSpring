@@ -52,7 +52,11 @@
   .shop button { text-align: left; }
   .result { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--panel); border: 2px solid #efc27a; text-align: center; }
   .result .big { font-size: 1.2rem; font-weight: bold; margin-bottom: 4px; }
+  .result .loot-win { margin: 4px 0 6px; font-weight: bold; color: #9a5b00; }
+  @media (prefers-color-scheme: dark) { .result .loot-win { color: #ffd27d; } }
   .result button { margin-top: 8px; }
+  .loot-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .loot-item { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.35); font-size: .88rem; }
   .footer-links { display: flex; justify-content: space-between; font-size: .85rem; margin-top: 8px; }
   a { color: inherit; }
 </style>
@@ -68,7 +72,7 @@
 </main>
 <script src="js/nation-chess/chess-rules.js?v=0.2.0"></script>
 <script src="js/nation-chess/chess-sfx.js?v=0.2.0"></script>
-<script src="js/nation-chess/chess-ui.js?v=0.3.0"></script>
+<script src="js/nation-chess/chess-ui.js?v=0.3.1"></script>
 <script>nationChess.mount(document.getElementById('nation-chess'));</script>
 </body>
 </html>

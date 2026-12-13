@@ -15,7 +15,7 @@
   var TILT = 0.62;                      // y 壓扁比例
   var ROWH = 1.5 * HEX * TILT;          // 列距
   var PADX = 8, PADTOP = 68, PADBOT = 16;
-  var SPRITE_VER = '0.3.0';
+  var SPRITE_VER = '0.3.1';
   var UNIT_BOX = {
     'player-shield':  { w: 46.5, h: 54 },
     'player-archer':  { w: 43.6, h: 54 },
@@ -45,17 +45,31 @@
     enemy:  { light: '#ec7a60', main: '#b8432f', dark: '#77281b' },
   };
 
-  // ---- 存檔：貝殼、裝備、佔到幾塊地、打幾場、靜音 ----
+  var LOOT_POOL = [
+    { id: 'helmet',  icon: '🪖', name: '青銅頭盔' },
+    { id: 'dagger',  icon: '🗡️', name: '敵酋銅戈' },
+    { id: 'shield',  icon: '🛡️', name: '獸面木盾' },
+    { id: 'vessel',  icon: '🏺', name: '彩陶酒樽' },
+    { id: 'horn',    icon: '🎺', name: '青銅號角' },
+    { id: 'halberd', icon: '🔱', name: '青銅長戟' },
+    { id: 'crown',   icon: '👑', name: '羽冠頭飾' },
+    { id: 'jade',    icon: '📿', name: '玉石項飾' }
+  ];
+
+  // ---- 存檔：貝殼、裝備、佔到幾塊地、打幾場、戰利品、靜音 ----
   function loadSave() {
     try {
       var s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && typeof s.shells === 'number') return s;
+      if (s && typeof s.shells === 'number') {
+        if (!s.loot || typeof s.loot !== 'object') s.loot = {};
+        return s;
+      }
     } catch (e) { /* 壞檔就重開 */ }
-    return { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0 };
+    return { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {} };
   }
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui.save)); } catch (e) { /* 私密模式存毋得 */ } }
 
-  var ui = { save: loadSave(), state: null, selected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0 };
+  var ui = { save: loadSave(), state: null, selected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0, lastLoot: null, lastLootNew: false };
 
   function el(tag, attrs, text) {
     var e = document.createElement(tag);
@@ -100,7 +114,8 @@
   function newGame() {
     ui.state = R.newBattle(ui.save.upgrades);
     ui.selected = null; ui.busy = false; ui.animUntil = 0;
-    ui.state.log.push('第 1 回合：輪到你。點自己的兵（藍色）來走或打。');
+    ui.lastLoot = null; ui.lastLootNew = false;
+    ui.state.log.push('第 1 回合：輪到你。點自己的兵（藍色底座）來走或打。');
     clear(ui.el.layers.fx); ui.ghosts = {};
     render();
   }
@@ -176,13 +191,28 @@
     };
     setTimeout(step, 500);
   }
+  function pickLoot() {
+    var loot = ui.save.loot || {};
+    var unowned = LOOT_POOL.filter(function (item) { return !(loot[item.id] > 0); });
+    var pool = unowned.length ? unowned : LOOT_POOL;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   var recorded = null;
   function finishIfOver() {
     var st = ui.state;
     if (!st.winner || recorded === st) return !!st.winner;
     recorded = st;
     ui.save.battles += 1;
-    if (st.winner === 'player') { ui.save.wins += 1; ui.save.lands += 1; }
+    if (st.winner === 'player') {
+      ui.save.wins += 1;
+      ui.save.lands += 1;
+      var picked = pickLoot();
+      ui.save.loot[picked.id] = (ui.save.loot[picked.id] || 0) + 1;
+      ui.lastLoot = picked;
+      ui.lastLootNew = ui.save.loot[picked.id] === 1;
+      st.log.push('🏆 從敵方寨起出戰利品：' + picked.icon + ' ' + picked.name);
+      renderLoot();
+    }
     save();
     var wait = Math.max(0, ui.animUntil - Date.now()) + 150;
     SFX.play(st.winner === 'player' ? 'win' : 'lose', wait);
@@ -201,9 +231,9 @@
     save(); SFX.play('buy'); render();
   }
   function onReset() {
-    if (!confirm('清掉試玩紀錄（貝殼、裝備、佔到的地）重新來過？')) return;
+    if (!confirm('清掉試玩紀錄（貝殼、裝備、佔到的地、戰利品）重新來過？')) return;
     var muted = !!ui.save.muted;
-    ui.save = { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0, muted: muted };
+    ui.save = { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {}, muted: muted };
     save(); newGame();
   }
   function onMute() {
@@ -228,6 +258,7 @@
     renderBoard();
     renderInfo();
     renderShop();
+    renderLoot();
     renderLog();
     renderResult();
   }
@@ -327,16 +358,20 @@
     return g;
   }
 
-  // 兵：影子＋光環＋擬真立體兵棋微縮模型＋血條。座標以底座中心為 (0,0)
+  // 兵：影子＋陣營底環＋選取／目標光環＋擬真立體兵棋微縮模型＋血條（含陣營徽記）。座標以底座中心為 (0,0)
   function drawUnitShape(u, opt) {
     opt = opt || {};
     var key = u.side + '-' + u.type;
     var box = UNIT_BOX[key] || { w: 46, h: 54 };
+    var isPlayer = u.side === 'player';
+    var teamRing = isPlayer ? '#3b82f6' : '#ef4444';
+    var teamGlow = isPlayer ? 'rgba(59,130,246,.24)' : 'rgba(239,68,68,.26)';
     var g = svg('g', { 'class': 'unit' + (opt.cls ? ' ' + opt.cls : '') });
     var anim = svg('g', { 'class': 'anim' });
     g.appendChild(anim);
-    anim.appendChild(svg('ellipse', { cx: 2, cy: 1.5, rx: 16, ry: 5.5, fill: 'rgba(0,0,0,.32)' }));
-    if (opt.ring) anim.appendChild(svg('ellipse', { 'class': opt.ring.cls, cx: 0, cy: -1, rx: 20, ry: 7.5, fill: 'none',
+    anim.appendChild(svg('ellipse', { cx: 2, cy: 1.5, rx: 16.5, ry: 5.8, fill: 'rgba(0,0,0,.32)' }));
+    anim.appendChild(svg('ellipse', { 'class': 'team-ring', cx: 0, cy: 0, rx: 16.5, ry: 6, fill: teamGlow, stroke: teamRing, 'stroke-width': 2.2 }));
+    if (opt.ring) anim.appendChild(svg('ellipse', { 'class': opt.ring.cls, cx: 0, cy: -0.5, rx: 21.5, ry: 8, fill: 'none',
       stroke: opt.ring.color, 'stroke-width': 3, 'stroke-dasharray': opt.ring.dash || null }));
     var lift = svg('g', { 'class': 'lift' });
     var bob = svg('g', { 'class': 'bob' });
@@ -346,12 +381,13 @@
       x: (-box.w / 2).toFixed(1), y: (-box.h + 4).toFixed(1),
       width: box.w.toFixed(1), height: box.h.toFixed(1), preserveAspectRatio: 'xMidYMax meet'
     }));
-    // 血條
+    // 血條＋左側陣營圓點
     var hp = opt.hp === undefined ? u.hp : opt.hp;
     var bw = 28, frac = Math.max(0, hp / u.maxHp), hpY = -box.h - 3;
-    bob.appendChild(svg('rect', { x: -bw / 2 - 1, y: hpY, width: bw + 2, height: 6, rx: 3, fill: 'rgba(0,0,0,.62)', stroke: 'rgba(255,255,255,.75)', 'stroke-width': .6 }));
+    bob.appendChild(svg('rect', { x: -bw / 2 - 1, y: hpY, width: bw + 2, height: 6, rx: 3, fill: 'rgba(0,0,0,.62)', stroke: 'rgba(255,255,255,.78)', 'stroke-width': .7 }));
     var fill = svg('rect', { x: -bw / 2, y: hpY + 1, width: (bw * frac).toFixed(1), height: 4, rx: 2, fill: hpColor(frac) });
     bob.appendChild(fill);
+    bob.appendChild(svg('circle', { 'class': 'team-badge', cx: -bw / 2 - 3.5, cy: hpY + 3, r: 3.3, fill: teamRing, stroke: '#fff', 'stroke-width': 0.9 }));
     return { g: g, anim: anim, bob: bob, hpFill: fill, hpW: bw, unit: u };
   }
   function hpColor(frac) { return frac > 0.5 ? '#5ccb5f' : frac > 0.25 ? '#f0a020' : '#e0352b'; }
@@ -600,6 +636,25 @@
     });
   }
 
+  function renderLoot() {
+    var box = ui.el.loot;
+    if (!box) return;
+    box.textContent = '';
+    var loot = ui.save.loot || {};
+    var collected = LOOT_POOL.filter(function (item) { return (loot[item.id] || 0) > 0; });
+    ui.el.lootCount.textContent = collected.length + '/' + LOOT_POOL.length + ' 種';
+    if (!collected.length) {
+      box.appendChild(el('div', { 'class': 'hint' }, '還沒起出戰利品，打贏一場就可以從敵方寨搜刮寶物！'));
+      return;
+    }
+    var list = el('div', { 'class': 'loot-list' });
+    collected.forEach(function (item) {
+      var n = loot[item.id];
+      list.appendChild(el('span', { 'class': 'loot-item' }, item.icon + ' ' + item.name + (n > 1 ? ' ×' + n : '')));
+    });
+    box.appendChild(list);
+  }
+
   function renderLog() {
     var box = ui.el.log;
     box.textContent = '';
@@ -614,6 +669,12 @@
     if (box.hidden) return;
     var win = st.winner === 'player';
     box.appendChild(el('div', { 'class': 'big' }, win ? '🎉 贏了！佔到一塊新土地' : '😣 輸了，再來一場'));
+    if (win && ui.lastLoot) {
+      var count = (ui.save.loot && ui.save.loot[ui.lastLoot.id]) || 1;
+      box.appendChild(el('div', { 'class': 'loot-win' },
+        '🏆 從敵方寨起出戰利品：' + ui.lastLoot.icon + ' ' + ui.lastLoot.name +
+        (ui.lastLootNew ? '（新發現！）' : '（共 ' + count + ' 件）')));
+    }
     box.appendChild(el('div', null, '打了 ' + st.turn + ' 回合，這場用了 ' + st.shellsSpent + ' 🐚。目前佔到 ' + ui.save.lands + ' 塊地，戰績 ' + ui.save.wins + ' 勝 / ' + ui.save.battles + ' 場。'));
     box.appendChild(el('button', { 'class': 'primary', onclick: newGame }, '再打一場'));
   }
@@ -680,6 +741,16 @@
     e.shop = el('div', { 'class': 'shop' });
     shopWrap.appendChild(e.shop);
     container.appendChild(shopWrap);
+
+    var lootWrap = el('div', { 'class': 'panel' });
+    var lootHead = el('h3', null, '🏆 戰利品架（');
+    e.lootCount = el('span', null, '0/' + LOOT_POOL.length + ' 種');
+    lootHead.appendChild(e.lootCount);
+    lootHead.appendChild(document.createTextNode('）'));
+    lootWrap.appendChild(lootHead);
+    e.loot = el('div', null);
+    lootWrap.appendChild(e.loot);
+    container.appendChild(lootWrap);
 
     var help = el('details', { 'class': 'panel' });
     help.appendChild(el('summary', null, '怎麼玩'));
