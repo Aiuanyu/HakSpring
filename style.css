@@ -5327,7 +5327,7 @@ mark {
 .game-spelling-code,
 .game-spelling-numeric,
 .game-spelling-code .diff-highlight,
-.pinyin-text .diff-highlight { font-family: var(--roman-font); } /* 拼音、調符一律羅馬字字型（平哥 R3） */
+.pinyin-text .diff-highlight { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（平哥 R3）；!important 同其他遊戲拼音共樣，壓過 modal/reset（R5） */
 .game-compose-chip {
   min-width: 44px;
   min-height: 44px;
@@ -5353,7 +5353,14 @@ mark {
 .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #174a78; }
 .game-btn.game-compose-submit:disabled,
 .game-btn.game-spelling-submit:disabled { opacity: 0.5; cursor: not-allowed; }
-.game-btn.game-compose-submit .kbd-shortcut { margin-left: 4px; margin-right: 0; padding: 1px 4px; font-size: 0.8em; opacity: 0.8; }
+/* 藍底按鈕裡肚个鍵盤提示（平哥 R5）：毋好用 body * 个深色字，改白字、白色半透明底；
+   字 #fff / 底 ≈ #3a72a5（#1f5f99 疊 12% 白）5.07，亮暗色共樣 */
+.game-btn.game-compose-submit .kbd-shortcut {
+  margin-left: 4px; margin-right: 0; padding: 1px 4px; font-size: 0.8em;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.5);
+}
 .game-spelling-label { font-size: 0.9em; color: #444; }
 .game-spelling-row { display: flex; gap: 8px; align-items: stretch; }
 .game-spelling-input {
