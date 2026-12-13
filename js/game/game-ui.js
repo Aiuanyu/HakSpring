@@ -927,10 +927,10 @@ function composePartText(question, cat, val) {
 }
 
 /**
- * 數字打調符（平哥 R8、R9）：摎企盤「打調號 數字＝調符」接軌，單碼 2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +），
+ * 數字打調符（平哥 R8、R9）：摎企盤「打調號 數字＝調符」接軌，單碼 2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +），1 係 ○ 無調符，
  * 打下去就轉做調符，同撳調符鈕共樣；毋使 Ctrl，也毋再收五度調值。
  */
-const DIGIT_TONE_GLYPH = { 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
+const DIGIT_TONE_GLYPH = { 1: TONE_GLYPH_NONE, 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
 const toneDigitOfGlyph = glyph => Object.keys(DIGIT_TONE_GLYPH).find(k => DIGIT_TONE_GLYPH[k] === glyph) || '';
 // 調符卡、調符鈕角落个數字提示（R9）
 function toneKeyHintHtml(glyph) {
@@ -1063,7 +1063,7 @@ function renderComposeBuilder(question, container) {
     grid.append(slot, chips);
   });
 
-  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打單碼數字揀調卡（R9：2 3 5 6 7），
+  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打單碼數字揀調卡（R9：2 3 5 6 7，○ 卡係 1），
   // 淨一張卡對得著就直接放入（換掉原本揀个）；對著兩張以上就愛用點个。Backspace 拿走上一張。
   const keyCands = [];
   for (const cat of cats) if (cat !== 't') for (const val of question.compose.parts[cat]) keyCands.push({ cat, val, key: val });
@@ -1263,11 +1263,11 @@ function renderSpellingInput(question, container) {
     input.setSelectionRange(lastCaret, lastCaret);
     hint.textContent = '';
   };
-  // 打數字（R9）：2 3 5 6 7 直接轉做調符，其他數字毋收。beforeinput 手機鍵盤也行得
+  // 打數字（R9）：2 3 5 6 7 直接轉做調符、1 拿掉調符，其他數字毋收。beforeinput 手機鍵盤也行得
   const digitToGlyph = (d) => {
     const glyph = DIGIT_TONE_GLYPH[d];
-    if (!glyph) { hint.textContent = '數字淨收 2 3 5 6 7（標調符）。'; return; }
-    if (!glyphs.includes(glyph)) { hint.textContent = `這隻腔無 ${displayToneGlyph(glyph)} 這隻調符。`; return; }
+    if (!glyph) { hint.textContent = '數字淨收 1 2 3 5 6 7（1 係拿掉調符）。'; return; }
+    if (glyph !== TONE_GLYPH_NONE && !glyphs.includes(glyph)) { hint.textContent = `這隻腔無 ${displayToneGlyph(glyph)} 這隻調符。`; return; }
     applyGlyphAtCaret(glyph);
   };
   input.addEventListener('beforeinput', (e) => {
@@ -1283,9 +1283,9 @@ function renderSpellingInput(question, container) {
     const parts = input.value.split(/(\s+)/).map(part => {
       if (!/\d/.test(part)) return part;
       const ds = part.match(/\d/g);
-      const d = [...ds].reverse().find(x => DIGIT_TONE_GLYPH[x] && glyphs.includes(DIGIT_TONE_GLYPH[x]));
+      const d = [...ds].reverse().find(x => DIGIT_TONE_GLYPH[x] && (DIGIT_TONE_GLYPH[x] === TONE_GLYPH_NONE || glyphs.includes(DIGIT_TONE_GLYPH[x])));
       const bare = part.replace(/\d/g, '');
-      if (!d) { notice = '數字淨收 2 3 5 6 7（標調符）。'; return bare; }
+      if (!d) { notice = '數字淨收 1 2 3 5 6 7（1 係拿掉調符）。'; return bare; }
       return applyToneGlyphToSyllable(bare, DIGIT_TONE_GLYPH[d]) || bare;
     });
     input.value = parts.join('');
