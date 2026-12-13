@@ -5066,7 +5066,7 @@ mark {
 }
 
 .game-btn {
-  background-color: #4A90E2;
+  background-color: #245d48; /* token game-btn-bg（＝站色 page-accent 深綠）；原本淺藍 #4A90E2。白字 7.68 */
   color: white;
   border: none;
   border-radius: 8px;
@@ -5077,7 +5077,7 @@ mark {
   margin-top: 10px;
 }
 .game-btn:hover {
-  background-color: #357ABD;
+  background-color: #1a4535; /* token game-btn-bg-hover；白字 10.79 */
 }
 .game-btn-highlight {
   background-color: #ff9800;
@@ -5145,7 +5145,7 @@ mark {
 #game-play-audio-btn {
   background: none;
   border: none;
-  color: #4A90E2;
+  color: #245d48; /* 站色深綠，原本淺藍 #4A90E2；白底 7.68 */
   font-size: 1.5em;
   cursor: pointer;
   padding: 5px;
@@ -5153,7 +5153,7 @@ mark {
   transition: all 0.2s;
 }
 #game-play-audio-btn:hover {
-  background-color: rgba(74, 144, 226, 0.1);
+  background-color: rgba(36, 93, 72, 0.1);
 }
 @keyframes pulse-playing {
   0% { transform: scale(1); opacity: 1; }
@@ -5357,7 +5357,8 @@ mark {
 .game-btn.game-spelling-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 /* 對答案鈕裡肚个鍵盤提示（平哥 R5）：毋好用 body * 个字色，跈按鈕字色（inherit）、白色半透明底；
    亮色 字 #fff / 底 ≈ #3e705e（#245d48 疊 12% 白）5.67；暗色見下背 */
-.game-btn.game-compose-submit .kbd-shortcut {
+.game-btn.game-compose-submit .kbd-shortcut,
+.game-btn.game-next-btn .kbd-shortcut {
   margin-left: 4px; margin-right: 0; padding: 1px 4px; font-size: 0.8em;
   color: inherit;
   background: rgba(255, 255, 255, 0.12);
@@ -5437,7 +5438,8 @@ mark {
   .game-btn.game-compose-submit:hover:not(:disabled),
   .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #6fb595; }
   /* 暗色鍵盤提示：字 #1a1a1a / 底 ≈ #7cb59b（#5ba382 疊 20% 白）7.43 */
-  .game-btn.game-compose-submit .kbd-shortcut { background: rgba(255, 255, 255, 0.2); border-color: rgba(0, 0, 0, 0.4); }
+  .game-btn.game-compose-submit .kbd-shortcut,
+  .game-btn.game-next-btn .kbd-shortcut { background: rgba(255, 255, 255, 0.2); border-color: rgba(0, 0, 0, 0.4); }
   .game-spelling-input { background-color: #1f1f1f; color: #eee; border-color: #8a8a8a; }
   .game-spelling-input.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
   .game-spelling-input.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
@@ -5459,11 +5461,17 @@ mark {
     color: #eee !important;
   }
   .game-btn {
-    background-color: #357ABD;
-    color: #eee;
+    background-color: #5ba382; /* 暗色站色；字 #1a1a1a 5.81 */
+    color: #1a1a1a;
   }
   .game-btn:hover {
-    background-color: #285e92;
+    background-color: #6fb595; /* 字 #1a1a1a 7.23 */
+  }
+  #game-play-audio-btn {
+    color: #5ba382; /* 暗色站色；#2c2c2c 底 4.66 */
+  }
+  #game-play-audio-btn:hover {
+    background-color: rgba(91, 163, 130, 0.15);
   }
   .game-btn-highlight {
     background-color: #ffb84d;
