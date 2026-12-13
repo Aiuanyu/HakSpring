@@ -55,3 +55,21 @@ function computeSM2(prev, grade, todayEpochDay) {
   
   return { ef, interval, reps, due };
 }
+
+/**
+ * 音節卡「輕失誤」：已學會个音節，混合題碰著新同音字答毋著。
+ * 毋好用 SM-2 个 hard（hard 係答對但想足久，會加 reps、拉長間隔，答毋著反而越慢考）。
+ * reps、interval、ef 全部毋動，淨排天光日再考。
+ *
+ * @param {object} prev - Previous state { ef, interval, reps }
+ * @param {number} todayEpochDay
+ * @returns {object} { ef, interval, reps, due }
+ */
+function computeSyllableSoftMiss(prev, todayEpochDay) {
+  return {
+    ef: prev.ef ?? 250,
+    interval: prev.interval ?? 0,
+    reps: prev.reps ?? 0,
+    due: todayEpochDay + 1
+  };
+}

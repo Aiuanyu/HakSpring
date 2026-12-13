@@ -1761,7 +1761,13 @@ async function saveProgressAndNext(lastResult) {
       seenChars += question.targetChar;
     }
 
-    const newState = computeSM2(existingProgress, lastResult, todayEpochDay);
+    // 混合題新同音字答毋著：記 hard 做紀錄，但進度毋照 SM-2 hard 算（見 srs.js computeSyllableSoftMiss）
+    const softMiss = !question.answeredCorrectly
+      && question.syllableType === 'x'
+      && question.isNewCarrierChar;
+    const newState = softMiss
+      ? computeSyllableSoftMiss(existingProgress, todayEpochDay)
+      : computeSM2(existingProgress, lastResult, todayEpochDay);
     await putProgress(sKey, { ...newState, typeReps, typeLastGrade, seenChars });
 
     currentQuestionIndex++;
