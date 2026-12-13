@@ -927,6 +927,18 @@ function composePartText(question, cat, val) {
 }
 
 /**
+ * Ctrl＋數字打調符（平哥 R8）：摎企盤「打調號 數字＝調符」接軌，2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +）。
+ * 無 Ctrl 个數字照舊係五度調值。用 e.code（Digit2…），Shift 抑係鍵盤配置換字也對得著。
+ */
+const CTRL_DIGIT_TONE_GLYPH = { 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
+function ctrlDigitToneGlyph(e) {
+  if (!e.ctrlKey || e.metaKey || e.altKey) return null;
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || '');
+  const d = m ? m[1] : (/^\d$/.test(e.key) ? e.key : null);
+  return d ? (CTRL_DIGIT_TONE_GLYPH[d] || null) : null;
+}
+
+/**
  * 調符卡、調符鈕顯示用个字：GIP 模式下長音（ˉ）改用 GIP 个 +（同 gip-converter.js 共樣），平哥 R7。
  * 內部判斷照舊用 ˉ，淨換畫面上个字。
  */
@@ -1083,8 +1095,18 @@ function renderComposeBuilder(question, container) {
     }
     const gameModal = document.getElementById('gameModal');
     if (gameModal && gameModal.style.display === 'none') return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    // Ctrl＋數字：揀調符一樣个調卡（R8）；對著兩張以上就愛用點个
+    const ctrlGlyph = ctrlDigitToneGlyph(e);
+    if (ctrlGlyph && question.compose.parts.t) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const glyphs = question.compose.toneGlyphs || {};
+      const hits = question.compose.parts.t.filter(v => (glyphs[v] || v) === ctrlGlyph);
+      if (hits.length === 1) placeByKey({ cat: 't', val: hits[0] });
+      resetBuffer();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Backspace') {
       const last = placedOrder.pop();
       if (last) { e.preventDefault(); e.stopImmediatePropagation(); place(last, null); }
@@ -1196,12 +1218,12 @@ function renderSpellingInput(question, container) {
   // 無調符个調毋使鈕仔：打字就好（平哥 R4）
   const glyphs = getDialectToneGlyphs(dChar).filter(g => g !== TONE_GLYPH_NONE);
   wrap.innerHTML = `
-    <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符抑係打數字調，音節中間空一格）</label>
+    <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符、Ctrl＋數字抑係打數字調，音節中間空一格）</label>
     <div class="game-spelling-row">
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
-    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${displayToneGlyph(g)}"><span class="game-roman">${displayToneGlyph(g)}</span></button>`).join('')}</div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${displayToneGlyph(g)}" title="Ctrl＋${Object.keys(CTRL_DIGIT_TONE_GLYPH).find(k => CTRL_DIGIT_TONE_GLYPH[k] === g) || ''}"><span class="game-roman">${displayToneGlyph(g)}</span></button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');
@@ -1224,26 +1246,38 @@ function renderSpellingInput(question, container) {
   });
   input.addEventListener('input', () => { hint.textContent = ''; });
 
+  // 在游標所在个音節加調符：調符鈕摎 Ctrl＋數字（R8）共用
+  const applyGlyphAtCaret = (glyph) => {
+    if (question.answered) return;
+    const caret = document.activeElement === input ? (input.selectionEnd ?? lastCaret) : lastCaret;
+    const range = spellingSyllableRangeAt(input.value, Math.min(caret, input.value.length));
+    const marked = range ? applyToneGlyphToSyllable(input.value.slice(range.start, range.end), glyph) : null;
+    if (!marked) {
+      hint.textContent = '先打這隻音節个母音，再撳調符。';
+      input.focus({ preventScroll: true });
+      return;
+    }
+    input.value = input.value.slice(0, range.start) + marked + input.value.slice(range.end);
+    lastCaret = range.start + marked.length;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(lastCaret, lastCaret);
+    hint.textContent = '';
+  };
+  input.addEventListener('keydown', (e) => {
+    const glyph = ctrlDigitToneGlyph(e);
+    if (!glyph) return;
+    e.preventDefault();
+    if (!glyphs.includes(glyph)) {
+      hint.textContent = `這隻腔無 ${displayToneGlyph(glyph)} 這隻調符。`;
+      return;
+    }
+    applyGlyphAtCaret(glyph);
+  });
   wrap.querySelectorAll('.game-spelling-tone').forEach(btn => {
     // 撳調符時毋好搶走輸入框个焦點（手機鍵盤正毋會收起來）
     btn.addEventListener('pointerdown', e => e.preventDefault());
     btn.addEventListener('mousedown', e => e.preventDefault());
-    btn.onclick = () => {
-      if (question.answered) return;
-      const caret = document.activeElement === input ? (input.selectionEnd ?? lastCaret) : lastCaret;
-      const range = spellingSyllableRangeAt(input.value, Math.min(caret, input.value.length));
-      const marked = range ? applyToneGlyphToSyllable(input.value.slice(range.start, range.end), btn.dataset.glyph) : null;
-      if (!marked) {
-        hint.textContent = '先打這隻音節个母音，再撳調符。';
-        input.focus({ preventScroll: true });
-        return;
-      }
-      input.value = input.value.slice(0, range.start) + marked + input.value.slice(range.end);
-      lastCaret = range.start + marked.length;
-      input.focus({ preventScroll: true });
-      input.setSelectionRange(lastCaret, lastCaret);
-      hint.textContent = '';
-    };
+    btn.onclick = () => applyGlyphAtCaret(btn.dataset.glyph);
   });
   setTimeout(() => input.focus({ preventScroll: true }), 0);
 }

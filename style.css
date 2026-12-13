@@ -5255,12 +5255,12 @@ mark {
 
 /* ── 組音節題（音節卡混合題）摎打拼音題（看板「Game 參考 Duolingo 題型」C1 階段 1）──
    對比（WCAG，皆 ≥ 4.5:1；框線屬非文字元件 ≥ 3:1）：
-   亮色：框內字 #222/#fff 15.91、卡／調符鈕 #222/#f5f5f5 14.59、數字調 #555/#f8d7da 5.58（最低）、揀著卡 #fff/#1f5f99 6.66、
+   亮色：框內字 #222/#fff 15.91、卡／調符鈕 #222/#f5f5f5 14.59、數字調 #555/#f8d7da 5.58（最低）、揀著卡 #1a1a1a/#ff9800 8.08、
          對 #155724/#d4edda 6.99、錯 #721c24/#f8d7da 8.25、輸入 #111/#fff 18.88、
-         說明 #444 / 打拼音底 #feecdc 8.46、提醒 #8a4b00 / #feecdc 5.91、虛線框 #767676 / #feecdc 3.95、對答案鈕 #fff/#1f5f99 6.66
-   暗色：框內字 #eee/#2d2d2d 11.87、數字調 #bbb/#1e4620 5.60、揀著卡 #111/#8cc4ff 10.30、
+         說明 #444 / 打拼音底 #feecdc 8.46、提醒 #8a4b00 / #feecdc 5.91、虛線框 #767676 / #feecdc 3.95、對答案鈕 #fff/#245d48 7.68
+   暗色：框內字 #eee/#2d2d2d 11.87、數字調 #bbb/#1e4620 5.60、揀著卡 #1a1a1a/#ffb84d 10.12、
          對 #c3e6cb/#1e4620 7.94、錯 #ea868f/#5a1920 5.21、輸入 #eee/#1f1f1f 14.21、
-         說明 #ccc / 打拼音底 #3c3027 7.95、提醒 #ffcc80 / #3c3027 8.64、虛線框 #8a8a8a / #3c3027 3.70、對答案鈕 #fff/#285e92 6.76 */
+         說明 #ccc / 打拼音底 #3c3027 7.95、提醒 #ffcc80 / #3c3027 8.64、虛線框 #8a8a8a / #3c3027 3.70、對答案鈕 #1a1a1a/#5ba382 5.81 */
 .game-compose,
 .game-spelling {
   grid-column: 1 / -1;
@@ -5296,8 +5296,8 @@ mark {
   min-height: 34px;
   padding: 0 4px;
 }
-.game-compose-slot.filled { border-style: solid; border-color: #1f5f99; }
-.game-compose-slot.drag-over { border-color: #1f5f99; background-color: #eef5fc; }
+.game-compose-slot.filled { border-style: solid; border-color: #b35c00; } /* 選中／填入改琥珀橘（平哥：少用深藍），深琥珀框 #b35c00/#fff 4.72 */
+.game-compose-slot.drag-over { border-color: #b35c00; background-color: #fff3e0; }
 .game-compose-slot-value { font-family: var(--roman-font); font-size: 1.3em; line-height: 1.3; }
 .game-compose-slot.correct { background-color: #d4edda; border: 2px solid #c3e6cb; color: #155724; }
 .game-compose-slot.wrong { background-color: #f8d7da; border: 2px solid #f5c6cb; color: #721c24; }
@@ -5341,21 +5341,21 @@ mark {
   font-size: 1.1em;
   cursor: grab;
 }
-.game-compose-chip:hover:not(:disabled) { border-color: #1f5f99; }
-.game-compose-chip.selected { background-color: #1f5f99; border-color: #1f5f99; color: #fff; }
+.game-compose-chip:hover:not(:disabled) { border-color: #b35c00; }
+.game-compose-chip.selected { background-color: #ff9800; border-color: #b35c00; color: #1a1a1a; } /* token game-selected（＝強調鈕琥珀橘） */
 .game-compose-chip:disabled { cursor: default; opacity: 0.75; }
 .game-compose-chip.selected:disabled { opacity: 1; }
 .game-compose-slot:focus-visible,
 .game-compose-chip:focus-visible,
 .game-spelling-input:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .game-btn.game-compose-submit,
-.game-btn.game-spelling-submit { background-color: #1f5f99; color: #fff; align-self: center; margin-top: 0; }
+.game-btn.game-spelling-submit { background-color: #245d48; color: #fff; align-self: center; margin-top: 0; } /* token game-action（＝站色 page-accent 深綠） */
 .game-btn.game-compose-submit:hover:not(:disabled),
-.game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #174a78; }
+.game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #1a4535; }
 .game-btn.game-compose-submit:disabled,
 .game-btn.game-spelling-submit:disabled { opacity: 0.5; cursor: not-allowed; }
-/* 藍底按鈕裡肚个鍵盤提示（平哥 R5）：毋好用 body * 个深色字，改白字、白色半透明底；
-   字 #fff / 底 ≈ #3a72a5（#1f5f99 疊 12% 白）5.07，亮暗色共樣 */
+/* 對答案鈕裡肚个鍵盤提示（平哥 R5）：毋好用 body * 个字色，跈按鈕字色（inherit）、白色半透明底；
+   亮色 字 #fff / 底 ≈ #3e705e（#245d48 疊 12% 白）5.67；暗色見下背 */
 .game-btn.game-compose-submit .kbd-shortcut {
   margin-left: 4px; margin-right: 0; padding: 1px 4px; font-size: 0.8em;
   color: inherit;
@@ -5390,7 +5390,7 @@ mark {
   font-size: 1.3em;
   cursor: pointer;
 }
-.game-spelling-tone:hover:not(:disabled) { border-color: #1f5f99; }
+.game-spelling-tone:hover:not(:disabled) { border-color: #b35c00; }
 .game-spelling-tone:disabled { cursor: default; opacity: 0.6; }
 .game-spelling-tone:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .game-spelling-numeric { font-size: 0.85em; color: #555; }
@@ -5415,21 +5415,23 @@ mark {
 
 @media (prefers-color-scheme: dark) {
   .game-compose-slot { background-color: #2d2d2d; color: #eee; border-color: #8a8a8a; }
-  .game-compose-slot.filled { border-color: #8cc4ff; }
-  .game-compose-slot.drag-over { border-color: #8cc4ff; background-color: #23384d; }
+  .game-compose-slot.filled { border-color: #ffb84d; }
+  .game-compose-slot.drag-over { border-color: #ffb84d; background-color: #3d3020; }
   .game-compose-slot.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
   .game-compose-slot.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
   .game-spelling-label { color: #ccc; }
   .game-spelling-tone { background-color: #2d2d2d; border-color: #555; color: #eee; }
-  .game-spelling-tone:hover:not(:disabled) { border-color: #8cc4ff; }
+  .game-spelling-tone:hover:not(:disabled) { border-color: #ffb84d; }
   .game-spelling-numeric { color: #bbb; }
   .game-compose-chip { background-color: #2d2d2d; border-color: #555; color: #eee; }
-  .game-compose-chip:hover:not(:disabled) { border-color: #8cc4ff; }
-  .game-compose-chip.selected { background-color: #8cc4ff; border-color: #8cc4ff; color: #111; }
+  .game-compose-chip:hover:not(:disabled) { border-color: #ffb84d; }
+  .game-compose-chip.selected { background-color: #ffb84d; border-color: #ffb84d; color: #1a1a1a; }
   .game-btn.game-compose-submit,
-  .game-btn.game-spelling-submit { background-color: #285e92; color: #fff; }
+  .game-btn.game-spelling-submit { background-color: #5ba382; color: #1a1a1a; }
   .game-btn.game-compose-submit:hover:not(:disabled),
-  .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #1f4c78; }
+  .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #6fb595; }
+  /* 暗色鍵盤提示：字 #1a1a1a / 底 ≈ #7cb59b（#5ba382 疊 20% 白）7.43 */
+  .game-btn.game-compose-submit .kbd-shortcut { background: rgba(255, 255, 255, 0.2); border-color: rgba(0, 0, 0, 0.4); }
   .game-spelling-input { background-color: #1f1f1f; color: #eee; border-color: #8a8a8a; }
   .game-spelling-input.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
   .game-spelling-input.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
