@@ -2,6 +2,9 @@
 // 規則全部在 chess-rules.js；這裡淨管畫圖、點擊、存檔（localStorage，原型毋接雲端同步）。
 // v0.5：mount(el, { wallet }) 可以接外頭个貝殼倉（客源翠主頁个 Nation 貝殼倉，見 chess-guarden.js）；
 // 無 wallet（試玩頁）就用自家存檔个貝殼摎「假裝聽完」按鈕。
+// v0.6：戰績、佔地、戰利品照裝置分開記（devs[裝置]），裝備記 upgrades；exportSync／mergeSync 畀雲端同步用，
+// 合併只增不減（同一部裝置取大、裝備聯集），兩部裝置同時打也毋會互相蓋掉。
+// 主頁用 useStore('nationChess.v1') 換存檔位，摎試玩頁（假貝殼）分開。
 // v0.2：偽 3D——六角格畫成有厚度的地塊（斜視、壓扁），兵畫成站在底座上的立牌，
 // 走路一格一格跳、攻擊有出手和中招動畫；音效在 chess-sfx.js（Web Audio 現場合成）。
 (function (root) {
@@ -58,18 +61,52 @@
     { id: 'jade',    icon: '📿', name: '玉石項飾' }
   ];
 
-  // ---- 存檔：貝殼、裝備、佔到幾塊地、打幾場、戰利品、靜音 ----
-  function loadSave() {
-    try {
-      var s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && typeof s.shells === 'number') {
-        if (!s.loot || typeof s.loot !== 'object') s.loot = {};
-        return s;
-      }
-    } catch (e) { /* 壞檔就重開 */ }
-    return { shells: 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {} };
+  // ---- 存檔：貝殼、裝備、靜音；戰績摎戰利品照裝置分開記，battles／wins／lands／loot 係加總出來个 ----
+  var ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+  var SYNC_VER = 1;
+  var newerSeen = false; // 雲端資料版本較新：毋合併、也毋推，免得蓋忒
+  var onSaved = null;    // 主頁：存檔後通知雲端同步
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function n0(x) { x = Math.floor(Number(x)); return isFinite(x) && x > 0 ? x : 0; }
+  function newDev() { return 'c' + Math.random().toString(36).slice(2, 10); }
+  function cleanRec(r) {
+    var o = { b: n0(r && r.b), w: n0(r && r.w), l: n0(r && r.l), loot: {} };
+    if (r && isObj(r.loot)) Object.keys(r.loot).forEach(function (k) { if (ID_RE.test(k) && n0(r.loot[k])) o.loot[k] = n0(r.loot[k]); });
+    return o;
   }
-  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui.save)); } catch (e) { /* 私密模式存毋得 */ } }
+  function derive(sv) {
+    var b = 0, w = 0, l = 0, loot = {};
+    Object.keys(sv.devs).forEach(function (d) {
+      var r = sv.devs[d];
+      b += r.b; w += r.w; l += r.l;
+      Object.keys(r.loot).forEach(function (k) { loot[k] = (loot[k] || 0) + r.loot[k]; });
+    });
+    sv.battles = b; sv.wins = w; sv.lands = l; sv.loot = loot;
+    return sv;
+  }
+  function normalizeSave(raw) {
+    var s0 = isObj(raw) ? raw : {};
+    var out = { shells: typeof s0.shells === 'number' ? s0.shells : 3, muted: !!s0.muted, upgrades: {},
+      dev: (typeof s0.dev === 'string' && ID_RE.test(s0.dev)) ? s0.dev : newDev(), devs: {} };
+    if (isObj(s0.upgrades)) Object.keys(s0.upgrades).forEach(function (k) { if (R.UPGRADES[k] && s0.upgrades[k]) out.upgrades[k] = true; });
+    if (isObj(s0.devs)) {
+      Object.keys(s0.devs).forEach(function (d) { if (ID_RE.test(d)) out.devs[d] = cleanRec(s0.devs[d]); });
+    } else {
+      // v0.5 以前个存檔：戰績放在頂層，搬入這部裝置
+      out.devs[out.dev] = cleanRec({ b: s0.battles, w: s0.wins, l: s0.lands, loot: s0.loot });
+    }
+    if (!out.devs[out.dev]) out.devs[out.dev] = cleanRec(null);
+    return derive(out);
+  }
+  function loadSave() {
+    try { return normalizeSave(JSON.parse(localStorage.getItem(STORE_KEY))); } catch (e) { /* 壞檔就重開 */ }
+    return normalizeSave(null);
+  }
+  function writeSave() { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui.save)); } catch (e) { /* 私密模式存毋得 */ } }
+  function save() {
+    writeSave();
+    if (onSaved) { try { onSaved(); } catch (e) { /* 同步失敗毋影響遊戲 */ } }
+  }
 
   var ui = { save: loadSave(), state: null, selected: null, inspected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0, lastLoot: null, lastLootNew: false };
 
@@ -243,17 +280,20 @@
     var st = ui.state;
     if (!st.winner || recorded === st) return !!st.winner;
     recorded = st;
-    ui.save.battles += 1;
+    var mine = ui.save.devs[ui.save.dev];
+    mine.b += 1;
     if (st.winner === 'player') {
-      ui.save.wins += 1;
-      ui.save.lands += 1;
+      mine.w += 1;
+      mine.l += 1;
       var picked = pickLoot();
-      ui.save.loot[picked.id] = (ui.save.loot[picked.id] || 0) + 1;
+      mine.loot[picked.id] = (mine.loot[picked.id] || 0) + 1;
+      derive(ui.save);
       ui.lastLoot = picked;
       ui.lastLootNew = ui.save.loot[picked.id] === 1;
       st.log.push('🏆 從敵方寨起出戰利品：' + picked.icon + ' ' + picked.name);
       renderLoot();
     }
+    derive(ui.save);
     save();
     var wait = Math.max(0, ui.animUntil - Date.now()) + 150;
     SFX.play(st.winner === 'player' ? 'win' : 'lose', wait);
@@ -274,7 +314,7 @@
     if (!confirm(wallet ? '清掉戰棋紀錄（裝備、佔到的地、戰利品）重新來過？貝殼倉不受影響。' :
       '清掉試玩紀錄（貝殼、裝備、佔到的地、戰利品）重新來過？')) return;
     var muted = !!ui.save.muted;
-    ui.save = { shells: wallet ? ui.save.shells : 3, upgrades: {}, lands: 0, battles: 0, wins: 0, loot: {}, muted: muted };
+    ui.save = normalizeSave({ shells: wallet ? ui.save.shells : 3, muted: muted });
     save(); newGame();
   }
   function onMute() {
@@ -832,8 +872,8 @@
       '右上角 🔊 可以關音效。iPhone 開靜音模式時不會有聲音。',
       (wallet && wallet.hint) || '試玩版的貝殼用按鈕假裝。正式版的貝殼只從客源翠主站的學習來（聽音檔、復習、學新詞）。',
     ].forEach(function (t) { help.appendChild(el('p', null, t)); });
-    var reset = el('button', { 'class': 'link', onclick: onReset }, '清掉試玩紀錄');
-    help.appendChild(reset);
+    // 主頁个紀錄有雲端同步（只增不減），清毋掉，所以淨試玩頁有這個按鈕
+    if (!wallet) help.appendChild(el('button', { 'class': 'link', onclick: onReset }, '清掉試玩紀錄'));
     container.appendChild(help);
 
     // 再掛一擺（主頁面板關忒又打開、切分頁）：仗還無打完就接等打，毋重開局
@@ -854,5 +894,52 @@
     if (ui.el.shells.textContent !== before) popShells();
   }
 
-  root.nationChess = { mount: mount, refresh: refresh };
+  // ---- 雲端同步（主頁 chess-guarden.js 呼叫）----
+  // 換存檔位：主頁用 nationChess.v1，摎試玩頁（假貝殼）分開
+  function useStore(key) {
+    if (typeof key !== 'string' || !key || key === STORE_KEY) return;
+    STORE_KEY = key;
+    ui.save = loadSave();
+  }
+  function setOnSaved(fn) { onSaved = typeof fn === 'function' ? fn : null; }
+  // 匯出：裝備摎各裝置个戰績；貝殼、靜音毋上雲端（貝殼在 Nation 帳本）。無紀錄抑係雲端版本較新就回 null
+  function exportSync() {
+    if (newerSeen) return null;
+    var sv = ui.save, has = Object.keys(sv.upgrades).length > 0;
+    var devs = {};
+    Object.keys(sv.devs).forEach(function (d) {
+      var r = sv.devs[d];
+      if (r.b || r.w || r.l || Object.keys(r.loot).length) { devs[d] = JSON.parse(JSON.stringify(r)); has = true; }
+    });
+    if (!has) return null;
+    return { v: SYNC_VER, gear: JSON.parse(JSON.stringify(sv.upgrades)), devs: devs };
+  }
+  // 合併雲端資料：裝備聯集；同一部裝置个數目取大。回傳 { pushNeeded }＝本機有雲端無个
+  function mergeSync(d) {
+    if (!isObj(d)) return { pushNeeded: false };
+    if (Number(d.v) > SYNC_VER) { newerSeen = true; return { pushNeeded: false }; }
+    var sv = ui.save, push = false;
+    var gear = isObj(d.gear) ? d.gear : {};
+    Object.keys(gear).forEach(function (k) { if (R.UPGRADES[k] && gear[k]) sv.upgrades[k] = true; });
+    Object.keys(sv.upgrades).forEach(function (k) { if (!gear[k]) push = true; });
+    var rd = isObj(d.devs) ? d.devs : {}, remote = {};
+    Object.keys(rd).forEach(function (dev) { if (ID_RE.test(dev)) remote[dev] = cleanRec(rd[dev]); });
+    Object.keys(remote).forEach(function (dev) {
+      var r = remote[dev], m = sv.devs[dev];
+      if (!m) { sv.devs[dev] = cleanRec(r); return; }
+      m.b = Math.max(m.b, r.b); m.w = Math.max(m.w, r.w); m.l = Math.max(m.l, r.l);
+      Object.keys(r.loot).forEach(function (k) { m.loot[k] = Math.max(m.loot[k] || 0, r.loot[k]); });
+    });
+    Object.keys(sv.devs).forEach(function (dev) {
+      var m = sv.devs[dev], r = remote[dev] || cleanRec(null);
+      if (m.b > r.b || m.w > r.w || m.l > r.l) push = true;
+      Object.keys(m.loot).forEach(function (k) { if (m.loot[k] > (r.loot[k] || 0)) push = true; });
+    });
+    derive(sv);
+    writeSave();
+    if (ui.state && ui.el.shells && ui.el.shells.isConnected) { renderTop(); renderShop(); renderLoot(); }
+    return { pushNeeded: push };
+  }
+
+  root.nationChess = { mount: mount, refresh: refresh, useStore: useStore, setOnSaved: setOnSaved, exportSync: exportSync, mergeSync: mergeSync };
 })(typeof window !== 'undefined' ? window : this);

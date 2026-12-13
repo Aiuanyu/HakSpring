@@ -1,5 +1,5 @@
 // tests/sync_preserve_guarden_test.js
-// 伺服器 functions/api/sync.js：`nation`、`guarden` 欄位在白名單內，且用戶端無送時保留雲端原本个（PRESERVE_IF_ABSENT）。
+// 伺服器 functions/api/sync.js：`nation`、`guarden`、`nationChess` 欄位在白名單內，且用戶端無送時保留雲端原本个（PRESERVE_IF_ABSENT）。
 // 用假 D1；伺服器檔係 ESM，讀成文字轉成 CJS 再執行。
 const assert = require('assert');
 const fs = require('fs');
@@ -58,11 +58,14 @@ const get = async () => JSON.parse(await (await server.onRequestGet({
 })).text());
 const row = () => JSON.parse([...db.rows.values()][0].data);
 
-const FIELDS = ['nation', 'guarden'];
+const FIELDS = ['nation', 'guarden', 'nationChess'];
+// 每個欄位用自家个同步金鑰（32 碼 Base32）
+const KEYS = { nation: 'N'.repeat(29) + '222', guarden: 'G'.repeat(29) + '222', nationChess: 'C'.repeat(29) + '222' };
+const KEYS2 = { nation: 'Z'.repeat(28) + '2222', guarden: 'Y'.repeat(28) + '2222', nationChess: 'X'.repeat(28) + '2222' };
 
 (async () => {
   for (const f of FIELDS) {
-    const KEY_F = f === 'nation' ? 'N'.repeat(29) + '222' : 'G'.repeat(29) + '222';
+    const KEY_F = KEYS[f];
     const post2 = (body, key = KEY_F) => server.onRequestPost({
       request: new Request('https://x.test/api/sync', { method: 'POST', headers: { 'X-Sync-Key': key }, body: JSON.stringify(body) }),
       env: { DB: db },
@@ -96,7 +99,7 @@ const FIELDS = ['nation', 'guarden'];
     console.log('  ✅ 3. 有送 ' + f + ' 照送个存 PASS');
 
     // 4. 本來無、用戶端也無送：毋會憑空生出來
-    const KEY2 = f === 'nation' ? 'Z'.repeat(28) + '2222' : 'Y'.repeat(28) + '2222';
+    const KEY2 = KEYS2[f];
     r = await post2({ data: { familiarity: {} }, base_updated_at: 0 }, KEY2);
     assert.strictEqual(r.status, 200);
     assert.strictEqual((await get2(KEY2)).data[f], undefined, '無就是無');

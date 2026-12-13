@@ -1,14 +1,21 @@
 // Nation 回合戰棋掛到客源翠主頁个 Guarden 外殼（js/guarden/shell.js）：多一個分頁「戰棋」。
 // 貝殼摎 Nation 聚落共用同一個貝殼倉（window.guardenNation）：聽音檔、復習、學新詞賺來个 🐚，
 // 戰棋花出去就記在帳本 invests.chessExtra（再動一次）／invests.chessGear（裝備），跈 Nation 帳本同步。
-// 戰棋自家个進度（裝備、佔地、戰利品）原型還係存本機 localStorage（nationChessPoc.v1），毋上雲端；
-// 所以這個分頁毋匯出同步資料，徽章也毋算貝殼（貝殼已經算在 Nation 分頁，毋好算兩擺）。
+// 戰棋自家个進度（裝備、戰績、佔地、戰利品）存 localStorage nationChess.v1（摎試玩頁个假貝殼分開），
+// 跈雲端同步欄位 nationChess（v0.2；合併只增不減，見 chess-ui.js exportSync／mergeSync）。
+// 徽章毋算貝殼（貝殼已經算在 Nation 分頁，毋好算兩擺）。
 (function () {
   'use strict';
   if (!window.guardenGames || typeof window.guardenGames.register !== 'function' || !window.nationChess) return;
 
   var host = null;
   function nation() { return window.guardenNation || null; }
+
+  // 主頁个存檔位，愛在雲端同步合併以前換好（defer 腳本都在 DOMContentLoaded 以前跑完）
+  window.nationChess.useStore('nationChess.v1');
+  window.nationChess.setOnSaved(function () {
+    if (typeof window.triggerCloudSync === 'function') { try { window.triggerCloudSync(); } catch (e) { /* 同步失敗毋影響遊戲 */ } }
+  });
 
   function hint() {
     var ND = window.guardenNationData, C = ND && ND.CONFIG;
@@ -105,6 +112,8 @@
       window.nationChess.mount(host, { wallet: wallet });
     },
     unmount: function () { host = null; },
+    exportForSync: function () { return window.nationChess.exportSync(); },
+    mergeIncoming: function (d) { return window.nationChess.mergeSync(d); },
     badge: function () { return null; },
     panelWidth: function (vw) { return Math.min(600, Math.max(380, Math.floor(vw * 0.9))); }
   });
