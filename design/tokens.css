@@ -1,0 +1,191 @@
+/*
+ * 客源翠 HakSpring 設計 token（顏色、字型、圓角、陰影）
+ *
+ * 由 style.css、page.css 盤點整理而成（2026-12-13，對照 main @9ea63c6）。
+ * 目前沒有任何頁面載入這個檔案，加入它不會改變網站畫面。
+ * 之後要用的話，可在 style.css／page.css 之前載入，再逐步把寫死的色碼換成 var(--…)。
+ *
+ * - 名稱沿用既有變數（--main-text-color、--title-font、--page-* 等）；註明「名稱是建議」的，原本是寫死的值。
+ * - 註明「改版提案」的值和程式現況不同，是 2026-12-13 平哥定的方向（少用深藍）。
+ * - 註解裡的 style.css 行號是盤點當時（main @0969751）的，之後可能有偏移。
+ * - 暗色沿用既有做法，只靠 prefers-color-scheme。
+ */
+
+:root {
+  /* 字型 */
+  --body-font: Iansui, "霞鶩文楷 TC", "LXGW WenKai", tauhu-oo, serif;
+  --title-font: "PT Sans", "Heiti TC", "HeitiTC-HakSupplement", "Heiti SC", "源石黑體", "jf open 粉圓 2.0", tauhu-oo, Iansui, sans-serif;
+  --roman-font: "jf金萱那提2.0", tauhu-oo, Iansui, sans-serif;
+  --sentence-font: Marion, "Marion+jfBunguan", tauhu-oo, "jf金萱那提2.0", Iansui, cursive;
+
+  /* 圓角 */
+  --radius-sm: 4px; /* 小元件；4px 用了 24 處（3px、5px 共 25 處建議併入）。名稱是建議。 */
+  --radius-md: 8px; /* 卡片、回饋區、組音節格；最常用（28 處，6px 18 處建議併入）。名稱是建議。 */
+  --radius-lg: 12px; /* 大卡片、彈窗；10px、12px 共 23 處。名稱是建議。 */
+  --radius-pill: 999px; /* 膠囊鈕、題型色塊、拼音卡（999px／9999px／1em 共 20 處）。名稱是建議。 */
+  --radius-circle: 50%; /* 圓形按鈕、載入圈（16 處）。 */
+
+  /* 陰影 */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3); /* 小浮起。名稱是建議。 */
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15); /* 卡片。名稱是建議。 */
+  --shadow-lg: 0 5px 20px rgba(0, 0, 0, 0.3); /* 彈窗。名稱是建議。 */
+  --audio-panel-box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15), 0 2px 5px rgba(0, 0, 0, 0.1); /* 音檔控制面板。style.css:78／2002。 */
+
+  /* 顏色（亮色） */
+  --main-text-color: #245d48; /* 全站文字色；亮色時也就是品牌墨綠，被當主色用（音檔鈕填色等）。style.css:69／暗 1970。 */
+  --iMazinGrace-1: #aa96b7; /* 品牌薰衣草紫：標頭底（50% 透明）、播放中底、.notes 標籤。style.css:70。 */
+  --dark-background-color: #ffffff; /* 頁面底。原始碼只在暗色定義；亮色沒設 body 底色，用瀏覽器預設白。style.css:1973。 */
+  --dark-surface-color: rgba(103, 140, 63, 0.5); /* 表格偶數列、元件表面。亮色值取自 tr:nth-child(even)（疊白約 #b7c4a5，style.css:353）；暗色 style.css:1975。 */
+  --dark-primary-accent: #678d3f; /* 主強調色（四縣綠）：統計分頁選中、暗色主按鈕。原始碼只在暗色定義，亮色同值用在四縣標籤。style.css:1977。 */
+  --dark-link-color: #678c3f; /* 連結。亮色寫死 #678c3f（style.css:357，與四縣綠差 1），暗色 style.css:1981。 */
+  --paused-yellow: rgba(255, 250, 205, 1); /* 暫停中標示底。style.css:97／暗 --dark-paused-yellow 1995。 */
+  --focus-glow-color: rgba(59, 130, 246, 0.65); /* 鍵盤焦點光暈，配 blur 6px、spread 1px。style.css:100／2021。 */
+  --popup-btn-bg: #e9ecef; /* 彈出視窗按鈕底。style.css:104／2024。 */
+  --popup-btn-border: #ced4da; /* 彈出視窗按鈕框。style.css:105／2025。 */
+  --popup-btn-text: #495057; /* 彈出視窗按鈕字。style.css:106／2026。 */
+  --popup-btn-bg-hover: #dee2e6; /* 彈出視窗按鈕 hover 底。style.css:107／2027。 */
+  --audio-panel-bg: rgba(170, 150, 183, 0.85); /* 音檔控制面板底：亮色薰衣草紫、暗色深墨綠。style.css:76／2000。 */
+  --audio-panel-fg: #3e2a47; /* 音檔面板文字與圖示，放在 audio-panel-bg 上。style.css:79／2003。 */
+  --audio-panel-btn-ongoing-fg: #8a3a00; /* 播放中按鈕字。style.css:81／2005。 */
+  --audio-panel-btn-looping-fg: #8e1f14; /* 循環中按鈕字。style.css:83／2007。 */
+  --audio-panel-btn-active-bg: rgba(170, 70, 0, 0.85); /* 按下狀態按鈕底，配白字。style.css:84／2008。 */
+  --audio-panel-accent-fg: var(--main-text-color); /* 類／速／擺三鈕的強調字。亮色沿用主文字墨綠，暗色淡薰衣草紫（原 #aa96b7 對比不足才改）。style.css:94／2018。 */
+  --audio-panel-menu-bg: rgba(170, 150, 183, 0.95); /* 音檔面板下拉選單底。style.css:89／2013。 */
+  --game-type-m: #c4dbf7; /* 復習遊戲題型色塊（藍），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-p: #c2ecd0; /* 復習遊戲題型色塊（綠），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-d: #fbe888; /* 復習遊戲題型色塊（黃），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-c: #e2d0f7; /* 復習遊戲題型色塊（紫），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-l: #f9cbe0; /* 復習遊戲題型色塊（粉紅），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-s: #b8ece9; /* 復習遊戲題型色塊（青綠，音節卡），亮色配 #333 字、暗色配 #eee 字。style.css:111-116／2032-2037。 */
+  --game-type-k: #fcd9b8; /* 打拼音題型（杏仁橙）。PR #328 新增，已合併進 main。亮 #333 字 9.48:1、暗 #eee 字 7.17:1。 */
+  --game-correct-bg: #d4edda; /* 答對：選項、回饋區、輸入框底。寫死在 style.css:5213、5231、5289、5341（PR #328 再加 4 處）；名稱是建議。 */
+  --game-correct-border: #c3e6cb; /* 答對框線。寫死；名稱是建議。 */
+  --game-correct-fg: #155724; /* 答對文字，放在 game-correct-bg 上。寫死；名稱是建議。 */
+  --game-wrong-bg: #f8d7da; /* 答錯底。暗色回饋區另寫 #5c1e22，建議合併成這一個。名稱是建議。 */
+  --game-wrong-border: #f5c6cb; /* 答錯框線。寫死；名稱是建議。 */
+  --game-wrong-fg: #721c24; /* 答錯文字，放在 game-wrong-bg 上。寫死；名稱是建議。 */
+  --game-action: var(--page-accent); /* 送出鈕（組音節、打拼音）：站色 page-accent 深綠，配 game-action-fg。PR #328 合併後程式已用 #245d48／暗 #5ba382（style.css:5353／5436）。名稱是建議。 */
+  --game-action-fg: #ffffff; /* 送出鈕的字：亮色白字、暗色黑字（暗色站色較淺）。對比都約 6:1 以上。名稱是建議。 */
+  --cell-speaker-fill: var(--main-text-color); /* 主表喇叭鈕填色（程式裡是 .cell-speaker-btn 的 --cell-fill）。亮配白字、暗配 #1c1d1f。style.css:951。 */
+  --cell-transition-fill: #7a4608; /* 主表過渡音（蝸牛殼）鈕填色（程式裡是 .cell-transition-btn 的 --cell-fill）。style.css:956／1145。 */
+  --dialect-sixian: #678d3f; /* 四縣腔標籤底（.dialect.四縣，style.css:1183-1206），連結配白字。寫死；名稱是建議。暗色未另定值。 */
+  --dialect-hailu: #76ad67; /* 海陸腔標籤底（.dialect.海陸，style.css:1183-1206），連結配白字。寫死；名稱是建議。暗色未另定值。 */
+  --dialect-dabu: #5898a9; /* 大埔腔標籤底（.dialect.大埔，style.css:1183-1206），連結配白字。寫死；名稱是建議。暗色未另定值。 */
+  --dialect-raoping: #834fa1; /* 饒平腔標籤底（.dialect.饒平，style.css:1183-1206），連結配白字。寫死；名稱是建議。暗色未另定值。 */
+  --dialect-zhaoan: #974a47; /* 詔安腔標籤底（.dialect.詔安，style.css:1183-1206），連結配白字。寫死；名稱是建議。暗色未另定值。 */
+  --dialect-row-sixian: #6f825e; /* 四縣跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --dialect-row-nansixian: #667a57; /* 南四縣跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --dialect-row-hailu: #7e9976; /* 海陸跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --dialect-row-dabu: #6c8c94; /* 大埔跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --dialect-row-raoping: #81698f; /* 饒平跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --dialect-row-zhaoan: #916260; /* 詔安跨腔比較列底，配白字（style.css:630-652，手機版 702-730 重複宣告同值）。暗色用 filter brightness .8 處理，未另定值。名稱是建議。 */
+  --sandhi-t55: #ff0000; /* 變調標示 ruby.sandhi-t55。原始碼用 CSS 色名（red），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t35: #9932cc; /* 變調標示 ruby.sandhi-t35。原始碼用 CSS 色名（darkorchid／暗 lightgreen），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t33: #0000ff; /* 變調標示 ruby.sandhi-t33。原始碼用 CSS 色名（blue），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t2: #228b22; /* 變調標示 ruby.sandhi-t2。原始碼用 CSS 色名（forestgreen），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t11: #c84c09; /* 變調標示 ruby.sandhi-t11。原始碼用 CSS 色名（寫死 hex），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t5: #008080; /* 變調標示 ruby.sandhi-t5。原始碼用 CSS 色名（teal），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t3: #8b4513; /* 變調標示 ruby.sandhi-t3。原始碼用 CSS 色名（saddlebrown），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --sandhi-t53: #c71585; /* 變調標示 ruby.sandhi-t53。原始碼用 CSS 色名（mediumvioletred），此處換成等值 hex。style.css:254-284／暗 2311-2350。 */
+  --daily-overlay-bg: #faf8f3; /* 日日一詞彈窗底。style.css:5580／5595。 */
+  --daily-card-text: #333333; /* 日日一詞卡片文字。style.css:5582／5597。 */
+  --daily-source-bg: #2a5043; /* 日日一詞出處條底，配白字。style.css:5583／5598。 */
+  --daily-badge-bg: #636d6a; /* 日日一詞徽章底。style.css:5587／5602。 */
+  --page-bg: #fdfdfd; /* 說明頁底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-text: #2c3e35; /* 說明頁內文（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-heading: #1e4a38; /* 說明頁標題（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-accent: #245d48; /* 說明頁強調色（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-accent-light: #eaf3ed; /* 說明頁淡強調底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-border: #e2e8f0; /* 說明頁框線（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-card-bg: #ffffff; /* 說明頁卡片底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-link: #1e6b52; /* 說明頁連結（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-link-hover: #124534; /* 說明頁連結 hover（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-code-bg: #f1f5f3; /* 說明頁程式碼底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --page-blockquote-bg: #f4f8f5; /* 說明頁引文底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
+  --game-btn-bg: var(--page-accent); /* 復習遊戲一般按鈕底（.game-btn：開始、換腔級、再過搞一局等，style.css:5068／5461）。改版提案（20261213 平哥：少用藍）：原本淺藍 #4a90e2／暗 #357abd，改站色 page… */
+  --game-btn-bg-hover: #1a4535; /* 復習遊戲按鈕 hover 底。改版提案：照送出鈕 hover（style.css:5355／5438）；原本 #357abd／#285e92。名稱是建議。 */
+  --game-btn-fg: #ffffff; /* 復習遊戲按鈕字。改版提案：亮白、暗黑字（暗色站色較淺）；原本暗色 #eeeeee。名稱是建議。 */
+  --game-btn-highlight-bg: #ff9800; /* 強調按鈕底（.game-btn-highlight，style.css:5075／5267），配 #1a1a1a 字。名稱是建議。 */
+  --game-btn-highlight-fg: #1a1a1a; /* 強調按鈕字。名稱是建議。 */
+  --game-option-bg: #f5f5f5; /* 選擇題選項、組音節卡片底（.game-option-btn style.css:5171／5280；.game-compose-chip PR #328）。名稱是建議。 */
+  --game-option-border: #dddddd; /* 選擇題選項框線。名稱是建議。 */
+  --game-option-fg: var(--main-text-color); /* 選擇題選項字；亮色繼承主文字墨綠。名稱是建議。 */
+  --compose-chip-border: #bbbbbb; /* 組音節卡片框線（PR #328）。名稱是建議。 */
+  --compose-chip-fg: #222222; /* 組音節卡片字（PR #328）。名稱是建議。 */
+  --game-selected: var(--game-btn-highlight-bg); /* 組音節卡片選中、格子填入的框：沿用強調鈕琥珀橘，配 game-selected-fg 黑字。程式已用 #ff9800／暗 #ffb84d（style.css:5346／5434）。名稱是建議。 */
+  --game-selected-fg: var(--game-btn-highlight-fg); /* 選中卡片的字，琥珀橘底上用黑字（亮暗都約 8:1 以上）。程式現在是白字／暗色 #111。名稱是建議。 */
+  --stats-tab-bg: #f1f1f1; /* 統計分頁未選中底（.stats-tab，style.css:1938／2057）；選中用 dark-primary-accent 配白字。名稱是建議。 */
+  --stats-tab-fg: #555555; /* 統計分頁未選中字。名稱是建議。 */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --audio-panel-box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6), 0 2px 5px rgba(0, 0, 0, 0.4);
+    --main-text-color: #e0e0e0;
+    --dark-background-color: #1f1f1f;
+    --dark-surface-color: #2c2c2c;
+    --dark-link-color: #90caf9;
+    --paused-yellow: rgba(255, 255, 150, 0.5);
+    --focus-glow-color: rgba(96, 165, 250, 0.75);
+    --popup-btn-bg: #343a40;
+    --popup-btn-border: #495057;
+    --popup-btn-text: #e9ecef;
+    --popup-btn-bg-hover: #495057;
+    --audio-panel-bg: rgba(26, 42, 36, 0.9);
+    --audio-panel-fg: #ffffff;
+    --audio-panel-btn-ongoing-fg: #f1c40f;
+    --audio-panel-btn-looping-fg: #e74c3c;
+    --audio-panel-btn-active-bg: rgba(230, 126, 34, 0.6);
+    --audio-panel-accent-fg: #d9cbe3;
+    --audio-panel-menu-bg: rgba(26, 42, 36, 0.95);
+    --game-type-m: #27507e;
+    --game-type-p: #245c3b;
+    --game-type-d: #6e5c1c;
+    --game-type-c: #402a68;
+    --game-type-l: #6e2c4c;
+    --game-type-s: #1f5957;
+    --game-type-k: #7a3e12;
+    --game-correct-bg: #1e4620;
+    --game-correct-border: #2d6a2f;
+    --game-correct-fg: #c3e6cb;
+    --game-wrong-bg: #5a1920;
+    --game-wrong-border: #842029;
+    --game-wrong-fg: #ea868f;
+    --game-action-fg: #1a1a1a;
+    --cell-speaker-fill: #e0e0e0;
+    --cell-transition-fill: #e8a85a;
+    --sandhi-t55: #ff8a80;
+    --sandhi-t35: #90ee90;
+    --sandhi-t33: #80cbc4;
+    --sandhi-t2: #a5d6a7;
+    --sandhi-t11: #ffb74d;
+    --sandhi-t5: #4db6ac;
+    --sandhi-t3: #a1887f;
+    --sandhi-t53: #f48fb1;
+    --daily-overlay-bg: #242520;
+    --daily-card-text: #e6e6e6;
+    --daily-source-bg: #1a362c;
+    --daily-badge-bg: rgba(255, 255, 255, 0.2);
+    --page-bg: #1a1e1c;
+    --page-text: #d8e2dc;
+    --page-heading: #a3c9b8;
+    --page-accent: #5ba382;
+    --page-accent-light: #22332a;
+    --page-border: #2d3b34;
+    --page-card-bg: #212825;
+    --page-link: #7ec4a5;
+    --page-link-hover: #a3e0c7;
+    --page-code-bg: #252e2a;
+    --page-blockquote-bg: #222c27;
+    --game-btn-bg-hover: #6fb595;
+    --game-btn-fg: #1a1a1a;
+    --game-btn-highlight-bg: #ffb84d;
+    --game-option-bg: #2d2d2d;
+    --game-option-border: #444444;
+    --game-option-fg: #eeeeee;
+    --compose-chip-border: #555555;
+    --compose-chip-fg: #eeeeee;
+    --stats-tab-bg: #333333;
+    --stats-tab-fg: #cccccc;
+  }
+}
