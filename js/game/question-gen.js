@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.10.2';
+const QUESTION_GEN_VERSION = '4.10.3';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -488,8 +488,9 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   }).join(' '));
 
   // ── 音節卡池（types 含 'p' 時正出，佔在總題數內）──
-  // 大約佔一半：忒少，解鎖个音節會一路排毋著；毋限，學過當多詞个人會歸局都係音節題（平哥 20261212 定）
-  const MAX_SYLLABLE_QUESTIONS = reviewOnly ? 7 : 5;
+  // 原本純復習 7 題（大約佔一半，平哥 20261212 定）；加了組音節、打拼音後拼音類忒多，
+  // 平哥 20261213 定純復習也降到 5 題。
+  const MAX_SYLLABLE_QUESTIONS = 5;
   let syllableQuestions = [];
   if ((types || ['m']).includes('p')) {
     const learnedEntries = wordsWithM.filter(x => x.mProgress);
@@ -527,16 +528,36 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // 一詞一卡制：SM-2 排程只有詞卡（|m key）一條，題型是「這次複習用哪種形式提取」。
   // 形式選擇＝「勾選題型中 typeReps 最少者」（同分隨機）——長期自動均衡，不需權重骰子。
   // 錨點規則不變：無詞卡紀錄的新詞，第一次一定出 |m（先認識它）。
+  // 每局每種題型設上限（平哥 20261213 定）：新題型（如打拼音）所有舊詞个次數都係 0，
+  // 淨看「練最少」會歸局都派去佢；上限到了就改出下一個練最少个題型，全部到頂正毋管上限。
   const session = [];
-  for (const { word: target, mProgress } of picked) {
-    const selected = (types && types.length) ? types : ['m'];
+  const selected = (types && types.length) ? types : ['m'];
+  const wordTypeCount = Math.max(1, selected.filter(t => t !== 's').length);
+  const perTypeCap = Math.max(2, Math.ceil(picked.length / wordTypeCount));
+  const roundTypeCounts = {};
+  const underCap = list => {
+    const open = list.filter(t => (roundTypeCounts[t] || 0) < perTypeCap);
+    return open.length > 0 ? open : list;
+  };
+  // 配題型照亂數順序行，免得上限先填滿个題型歸堆排在局頭（題目順序照舊係 picked 个順序）
+  const assignOrder = picked.map((_, i) => i);
+  for (let i = assignOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [assignOrder[i], assignOrder[j]] = [assignOrder[j], assignOrder[i]];
+  }
+  const assigned = new Array(picked.length);
+  for (const idx of assignOrder) {
+    const { word: target, mProgress } = picked[idx];
     let chosenType;
+    let typeRepFloor = 0;
     if (!mProgress) {
       chosenType = 'm'; // 新詞：先認識
     } else {
       const eligibleTypes = selected.filter(t => isEligibleForType(target, t));
-      chosenType = eligibleTypes.length > 0 ? pickLeastPracticedType(eligibleTypes, mProgress) : 'm';
+      chosenType = eligibleTypes.length > 0 ? pickLeastPracticedType(underCap(eligibleTypes), mProgress) : 'm';
+      typeRepFloor = getTypeRepFloor(eligibleTypes, chosenType, mProgress);
     }
+    roundTypeCounts[chosenType] = (roundTypeCounts[chosenType] || 0) + 1;
 
     let clozeSentence = null;
     let clozeTarget = null;
@@ -548,15 +569,17 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
       clozeSentence = chosenSent.replaceAll(clozeTarget, '____');
     }
 
-    session.push({
+    assigned[idx] = {
       targetWord: target,
       options: buildOptionsForType(target, chosenType, allWords),
       isNew: !mProgress,
       type: chosenType,
+      typeRepFloor,
       clozeSentence,
       clozeTarget
-    });
+    };
   }
+  session.push(...assigned);
 
   // ── 加強版種植期：新詞同局連發 ─────────────────────
   // 模擬 Memrise planting：新詞在同一局內出現兩次——前段 |m 認識它，
@@ -573,7 +596,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
       if (!q.isNew || q.type !== 'm' || q.isPlanting) continue;
       const eligibleOtherTypes = otherTypes.filter(t => isEligibleForType(q.targetWord, t));
       if (eligibleOtherTypes.length === 0) continue;
-      const followType = pickLeastPracticedType(eligibleOtherTypes, null);
+      const followType = pickLeastPracticedType(underCap(eligibleOtherTypes), null);
+      roundTypeCounts[followType] = (roundTypeCounts[followType] || 0) + 1;
       
       let clozeSentence = null;
       let clozeTarget = null;
@@ -691,6 +715,26 @@ function isEligibleForType(targetWord, type) {
     return accepted.length > 0 && accepted[0].split(' ').length <= MAX_SPELLING_SYLLABLES;
   }
   return true; // 其他題型預設符合
+}
+
+/**
+ * 新題型補到最低次數（平哥 20261213 定）：這個詞其他候選題型裡最低个練習次數。
+ * 答完時這隻題型个次數若比這低，先補到這，再 +1（見 game-ui.js saveProgressAndNext），
+ * 新加个題型（如打拼音）就毋使從 0 追起，出一擺就回歸正常輪流。
+ */
+function getTypeRepFloor(candidateTypes, chosenType, wordProgress) {
+  if (!wordProgress) return 0;
+  const typeReps = wordProgress.typeReps || {};
+  const repsOf = t => typeReps[t] ?? (t === 'm' ? (wordProgress.reps ?? 0) : 0);
+  const others = candidateTypes.filter(t => t !== chosenType).map(repsOf);
+  return others.length > 0 ? Math.min(...others) : 0;
+}
+
+/**
+ * 答完一題後，這隻題型个新練習次數：先補到 floor，再 +1。
+ */
+function nextTypeRepCount(currentReps, floor) {
+  return Math.max(currentReps || 0, floor || 0) + 1;
 }
 
 /**
@@ -1729,6 +1773,9 @@ if (typeof module !== 'undefined' && module.exports) {
     countHanChars,
     getChineseCharCount,
     isEligibleForType,
+    pickLeastPracticedType,
+    getTypeRepFloor,
+    nextTypeRepCount,
     buildOptionsForType,
     generateDistractors,
     generatePinyinDistractors,

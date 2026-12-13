@@ -1778,7 +1778,8 @@ async function saveProgressAndNext(lastResult) {
   if (typeReps.m == null && existingProgress.reps != null) {
     typeReps.m = existingProgress.reps; // 舊詞卡首次補上 |m 歷史次數
   }
-  typeReps[question.type] = (typeReps[question.type] || 0) + 1;
+  // 新題型補到最低次數：比這詞其他題型最低个次數還少，先補上再 +1（question-gen.js getTypeRepFloor）
+  typeReps[question.type] = nextTypeRepCount(typeReps[question.type], question.typeRepFloor);
 
   // typeLastGrade：記錄各題型最後一次的評分，用於出題時打破 typeReps 同分平手
   const typeLastGrade = { ...(existingProgress.typeLastGrade || {}) };

@@ -177,5 +177,29 @@ for (const d of DIALECTS) {
   const qs = await qg.selectSyllableQuestionsForSession(learned, [], 20000, 2);
   const learnedQ = qs.find(q => q.progressKey === q1.progressKey);
   assert.ok(learnedQ && learnedQ.compose, '學會个音節出組音節題');
+
+  // ── 4. 題型平衡（平哥 20261213）：新題型補到最低次數＋每局每種題型上限 ──
+  assert.strictEqual(qg.getTypeRepFloor(['m', 'd', 'k'], 'k', { reps: 5, typeReps: { m: 5, d: 4 } }), 4);
+  assert.strictEqual(qg.getTypeRepFloor(['m', 'k'], 'k', { reps: 7, typeReps: {} }), 7, '舊詞卡無 typeReps.m 用 reps');
+  assert.strictEqual(qg.getTypeRepFloor(['m', 'k'], 'k', null), 0);
+  assert.strictEqual(qg.nextTypeRepCount(undefined, 4), 5, '打拼音第一擺補到 4 再 +1');
+  assert.strictEqual(qg.nextTypeRepCount(1, 4), 5, '已經玩過幾擺个也補上');
+  assert.strictEqual(qg.nextTypeRepCount(6, 4), 7, '本來就較多个照常 +1');
+  // 補過後，下一擺就輪著別个題型
+  const afterK = { reps: 5, typeReps: { m: 5, d: 4, k: qg.nextTypeRepCount(undefined, 4) } };
+  assert.strictEqual(qg.pickLeastPracticedType(['m', 'd', 'k'], afterK), 'd');
+
+  const today = Math.floor(Date.now() / 86400000);
+  const pool = window['四基'].content.slice(0, 120).map((r, i) => ({ ...r, dataVarName: '四基', progressKey: `bal${i}|m` }))
+    .filter(w => qg.isEligibleForType(w, 'k')).slice(0, 30);
+  const balProgress = Object.fromEntries(pool.map(w => [w.progressKey,
+    { ef: 250, interval: 3, reps: 5, due: today, typeReps: { m: 5, d: 4 }, typeLastGrade: { m: 'good', d: 'good' } }]));
+  global.getProgress = async key => balProgress[key] || null;
+  global.getWordsForDialectAndLevel = () => pool;
+  const session = await qg.generateGameSession('四', '四基', { types: ['m', 'd', 'k'], reviewOnly: true });
+  const kCount = session.filter(q => q.type === 'k').length;
+  assert.ok(session.length >= 10, `純復習局題數 ${session.length}`);
+  assert.ok(kCount <= Math.ceil(session.length / 3), `打拼音 ${kCount} 題，超過每局上限`);
+  assert.ok(session.filter(q => q.type === 'k').every(q => q.typeRepFloor === 4), '打拼音題帶 floor');
   console.log('組音節題摎打拼音題測試全部通過');
 })().catch(e => { console.error(e); process.exit(1); });

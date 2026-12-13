@@ -163,7 +163,7 @@ async function runTests() {
   const review = await qg.generateGameSession('四縣', '四基', { orderMode: 'random', reviewOnly: true, types: ['m', 'p'] });
   assert.strictEqual(review.length, 15, `純復習一局愛 15 題，實際 ${review.length}`);
   const reviewSyl = review.filter(q => q.type === 's');
-  assert.strictEqual(reviewSyl.length, 7, '純復習一局音節題最多 7 題');
+  assert.strictEqual(reviewSyl.length, 5, '純復習一局音節題最多 5 題（平哥 20261213 由 7 降到 5）');
   const normal = await qg.generateGameSession('四縣', '四基', { orderMode: 'random', mixMode: 'reviewFirst', types: ['m', 'p'] });
   assert.strictEqual(normal.filter(q => q.type === 's').length, 5, '一般局音節題最多 5 題');
   assert.strictEqual(normal.filter(q => !q.isPlanting).length, 10, '音節題佔在 10 題內');
