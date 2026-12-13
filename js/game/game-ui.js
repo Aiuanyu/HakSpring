@@ -923,7 +923,17 @@ function composePartText(question, cat, val) {
   if (val === null || val === undefined) return '';
   if (cat !== 't') return val;
   const glyph = (question.compose.toneGlyphs || {})[val] || val;
-  return glyph === TONE_GLYPH_NONE ? '' : glyph;
+  return glyph === TONE_GLYPH_NONE ? '' : displayToneGlyph(glyph);
+}
+
+/**
+ * 調符卡、調符鈕顯示用个字：GIP 模式下長音（ˉ）改用 GIP 个 +（同 gip-converter.js 共樣），平哥 R7。
+ * 內部判斷照舊用 ˉ，淨換畫面上个字。
+ */
+function displayToneGlyph(glyph) {
+  if (glyph !== 'ˉ') return glyph;
+  const pfs = typeof window !== 'undefined' ? window.pfsConverter : null;
+  return pfs && typeof pfs.getEffectiveScript === 'function' && pfs.getEffectiveScript() === 'gip' ? '+' : glyph;
 }
 
 /**
@@ -1191,7 +1201,7 @@ function renderSpellingInput(question, container) {
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
-    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${g}"><span class="game-roman">${g}</span></button>`).join('')}</div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${displayToneGlyph(g)}"><span class="game-roman">${displayToneGlyph(g)}</span></button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');

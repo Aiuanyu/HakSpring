@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.10.1';
+const QUESTION_GEN_VERSION = '4.10.2';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -1493,7 +1493,7 @@ function getAcceptedSpellings(word) {
 }
 
 const SPELLING_SEPARATORS = /[\s\-‐‑‒–—―_,，、.。]+/;
-const SPELLING_TONE_GLYPH_ALIASES = { '´': 'ˊ', '`': 'ˋ', '^': 'ˆ', 'ˉ': 'ˉ', '¯': 'ˉ', 'ˊ': 'ˊ', 'ˇ': 'ˇ', 'ˋ': 'ˋ', 'ˆ': 'ˆ' };
+const SPELLING_TONE_GLYPH_ALIASES = { '´': 'ˊ', '`': 'ˋ', '^': 'ˆ', 'ˉ': 'ˉ', '¯': 'ˉ', 'ˊ': 'ˊ', 'ˇ': 'ˇ', 'ˋ': 'ˋ', 'ˆ': 'ˆ', '+': 'ˉ' }; // + 係 GIP 个長音（平哥 R7）
 
 /**
  * 把使用者打个拼音拆做音節：全形轉半形、大寫轉細寫，空格、連字號、逗號都當分隔。
@@ -1508,7 +1508,7 @@ function parseTypedSpelling(input) {
   const tokens = [];
   for (const chunk of s.split(SPELLING_SEPARATORS)) {
     if (!chunk) continue;
-    const re = /([a-z][a-z̀-ͯ]*)(\d+|[´`^¯ˊˇˋˆˉ])?/g;
+    const re = /([a-z][a-z̀-ͯ]*)(\d+|[´`^¯ˊˇˋˆˉ+])?/g;
     let covered = '';
     let m;
     while ((m = re.exec(chunk)) !== null) {

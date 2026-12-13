@@ -60,6 +60,7 @@ assert.deepStrictEqual(qg.parseTypedSpelling('fad2seu24'), ['fad2', 'seu24']);
 assert.deepStrictEqual(qg.parseTypedSpelling('ｆａｄ２-ｓｅｕ２４'), ['fad2', 'seu24']); // 全形
 assert.deepStrictEqual(qg.parseTypedSpelling('fad seu24'), ['fad', 'seu24']); // 無標＝無調符个調
 assert.deepStrictEqual(qg.parseTypedSpelling('fàd séu'), ['fàd', 'séu']);
+assert.deepStrictEqual(qg.parseTypedSpelling('ga+ ngaˉ'), qg.parseTypedSpelling('gā ngā')); // GIP 个 + 當長音（R7）
 assert.deepStrictEqual(qg.parseTypedSpelling('fadˋ seuˊ'), ['fad\u0300'.normalize('NFC'), 'seu\u0301'.normalize('NFC')]);
 assert.strictEqual(qg.parseTypedSpelling('fad? seu24'), null);
 assert.strictEqual(qg.parseTypedSpelling(''), null);
