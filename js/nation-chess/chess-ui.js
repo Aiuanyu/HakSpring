@@ -69,7 +69,7 @@
   }
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(ui.save)); } catch (e) { /* 私密模式存毋得 */ } }
 
-  var ui = { save: loadSave(), state: null, selected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0, lastLoot: null, lastLootNew: false };
+  var ui = { save: loadSave(), state: null, selected: null, inspected: null, busy: false, el: {}, unitEls: {}, ghosts: {}, animUntil: 0, lastLoot: null, lastLootNew: false };
 
   function el(tag, attrs, text) {
     var e = document.createElement(tag);
@@ -93,7 +93,7 @@
   }
   function topOf(c, r) {
     var g = ground(c, r);
-    return { x: g.x, y: g.y - ELEV[R.terrainCode(c, r)] };
+    return { x: g.x, y: g.y - ELEV[R.terrainCode(c, r, ui.state)] };
   }
   function hexPts(x, y) {
     var pts = [];
@@ -113,9 +113,9 @@
   // ---- 開局 ----
   function newGame() {
     ui.state = R.newBattle(ui.save.upgrades);
-    ui.selected = null; ui.busy = false; ui.animUntil = 0;
+    ui.selected = null; ui.inspected = null; ui.busy = false; ui.animUntil = 0;
     ui.lastLoot = null; ui.lastLootNew = false;
-    ui.state.log.push('第 1 回合：輪到你。點自己的兵（藍色底座）來走或打。');
+    ui.state.log.push('第 1 回合：輪到你。點自己的兵（藍色底座）來走或打，點任何兵可看能力。');
     clear(ui.el.layers.fx); ui.ghosts = {};
     render();
   }
@@ -123,27 +123,54 @@
   // ---- 點擊 ----
   function onHex(c, r) {
     var st = ui.state;
-    if (ui.busy || st.winner || st.phase !== 'player') return;
+    if (ui.busy) return;
     var u = R.unitAt(st, c, r);
     var sel = ui.selected;
-    if (sel && u && u.side === 'enemy') {
-      if (R.targets(st, sel).indexOf(u) >= 0) { R.attack(st, sel, u); afterPlayerAction(); }
+    if (st.winner || st.phase !== 'player') {
+      if (u) {
+        ui.inspected = (ui.inspected === u) ? null : u;
+        SFX.play(ui.inspected ? 'select' : 'deselect');
+        render();
+      } else if (ui.inspected) {
+        ui.inspected = null;
+        render();
+      }
       return;
+    }
+    if (sel && u && u.side === 'enemy') {
+      if (R.targets(st, sel).indexOf(u) >= 0) { R.attack(st, sel, u); afterPlayerAction(); return; }
+      ui.selected = null;
+      ui.inspected = (ui.inspected === u) ? null : u;
+      SFX.play(ui.inspected ? 'select' : 'deselect');
+      render(); return;
     }
     if (u && u.side === 'player') {
       ui.selected = (sel === u) ? null : u;
+      ui.inspected = ui.selected;
       SFX.play(ui.selected ? 'select' : 'deselect');
+      render(); return;
+    }
+    if (u && u.side === 'enemy') {
+      ui.inspected = (ui.inspected === u) ? null : u;
+      SFX.play(ui.inspected ? 'select' : 'deselect');
       render(); return;
     }
     if (sel && !u) {
       if (R.moveUnit(st, sel, c, r)) { afterPlayerAction(); return; }
-      ui.selected = null; SFX.play('deselect'); render();
+      ui.selected = null; ui.inspected = null; SFX.play('deselect'); render();
+      return;
+    }
+    if (!sel && !u && ui.inspected) {
+      ui.inspected = null; SFX.play('deselect'); render();
     }
   }
   function afterPlayerAction() {
     var sel = ui.selected;
     // 這隻兵倒下，或打完又無法再動一次，就放開選取
-    if (sel && (sel.hp <= 0 || (sel.attacked && !R.canExtra(ui.state, sel, ui.save.shells)))) ui.selected = null;
+    if (sel && (sel.hp <= 0 || (sel.attacked && !R.canExtra(ui.state, sel, ui.save.shells)))) {
+      ui.selected = null;
+      ui.inspected = null;
+    }
     render();
     var d = playEvents();
     finishIfOver();
@@ -166,12 +193,13 @@
   function onEndTurn() {
     var st = ui.state;
     if (ui.busy || st.winner || st.phase !== 'player') return;
-    ui.selected = null; ui.busy = true;
+    ui.selected = null; ui.inspected = null; ui.busy = true;
     SFX.play('drum');
     R.endPlayerTurn(st);
-    if (finishIfOver()) { ui.busy = false; render(); return; }
+    if (finishIfOver()) { ui.busy = false; render(); playEvents(); return; }
     st.log.push('— 敵方行動 —');
     render();
+    var healDelay = playEvents();
     var step = function () {
       var en = !st.winner && R.nextEnemy(st);
       if (en) {
@@ -188,8 +216,9 @@
       ui.busy = false;
       finishIfOver();
       render();
+      playEvents();
     };
-    setTimeout(step, 500);
+    setTimeout(step, Math.max(500, healDelay + 180));
   }
   function pickLoot() {
     var loot = ui.save.loot || {};
@@ -399,7 +428,7 @@
   function place(g, p) { g.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')'); }
 
   function renderBoard() {
-    var st = ui.state, sel = ui.selected, L = ui.el.layers;
+    var st = ui.state, sel = ui.selected, insp = ui.inspected, L = ui.el.layers;
     clear(L.tiles); clear(L.props);
     ui.unitEls = {};
     var moves = sel ? R.reachable(st, sel) : [];
@@ -407,8 +436,8 @@
     var isMove = function (c, r) { return moves.some(function (p) { return p.c === c && p.r === r; }); };
 
     var props = [];   // 樹、寨、兵：照 y 排，後面的先畫
-    for (var r = 0; r < R.rows(); r++) for (var c = 0; c < R.cols(); c++) {
-      var code = R.terrainCode(c, r), overlay = null;
+    for (var r = 0; r < R.rows(st); r++) for (var c = 0; c < R.cols(st); c++) {
+      var code = R.terrainCode(c, r, st), overlay = null;
       if (isMove(c, r)) overlay = { cls: 'reach', fill: 'rgba(80,160,255,.42)', stroke: '#2f6fbf' };
       else if (sel && sel.c === c && sel.r === r) overlay = { cls: 'here', fill: 'rgba(255,214,70,.35)', stroke: '#e0b020' };
       L.tiles.appendChild(drawTile(c, r, code, overlay));
@@ -433,6 +462,7 @@
       var ring = null;
       if (u === sel) ring = { cls: 'selring', color: '#ffd23f' };
       else if (tg.indexOf(u) >= 0) ring = { cls: 'tgring', color: '#e0352b', dash: '5 3' };
+      else if (u === insp) ring = { cls: 'selring', color: '#38bdf8' };
       var ref = drawUnitShape(u, { cls: cls.join(' '), ring: ring });
       ref.g.setAttribute('data-c', u.c); ref.g.setAttribute('data-r', u.r);
       if (tg.indexOf(u) >= 0) {
@@ -593,6 +623,11 @@
         later(t + 720, function () { if (ring.parentNode) ring.parentNode.removeChild(ring); });
         anim(rx.bob, [{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }], 420 * SPEED + 80, t, 'ease-out');
         t += 300;
+      } else if (ev.type === 'heal') {
+        var uh = unitById(ev.id), ph = topOf(uh.c, uh.r), rh = refOf(ev.id);
+        floatText(ph, '+' + ev.amount + ' ❤️', '#2e9e44', t);
+        later(t, function () { setHp(rh, ev.hp); });
+        t += 240 * SPEED;
       } else if (ev.type === 'siege') {
         SFX.play('alarm', t);
         t += 200;
@@ -603,25 +638,43 @@
   }
 
   function renderInfo() {
-    var st = ui.state, sel = ui.selected, box = ui.el.info;
+    var st = ui.state, sel = ui.selected, u = sel || ui.inspected, box = ui.el.info;
     box.textContent = '';
-    if (!sel || st.winner || st.phase !== 'player') {
+    if (!u) {
       if (st.phase === 'player' && !st.winner) box.appendChild(el('div', { 'class': 'hint' },
-        '點藍色的兵 → 藍色格子是走得到的地方，紅色虛線圈是打得到的敵人（上面的數字是會造成的傷害）。'));
+        '點任何兵（藍／紅）可看能力；點藍色的兵 → 藍色格子是走得到的地方，紅色虛線圈是打得到的敵人（上面的數字是會造成的傷害）。'));
       return;
     }
-    var t = R.TYPES[sel.type];
-    var beats = R.TYPES[t.beats].name;
-    box.appendChild(el('div', { 'class': 'unit-title' }, t.icon + ' ' + t.name + '　❤️ ' + sel.hp + '/' + sel.maxHp));
+    var t = R.TYPES[u.type], up = R.UPGRADES[u.type], beats = R.TYPES[t.beats].name;
+    var sideTag = u.side === 'player' ? '🔵 我方' : '🔴 敵方';
+    var hpNote = (u.upgraded && up.stat === 'hp') ? '（' + t.hp + '+' + up.gain + ' ' + up.name + '）' : '';
+    box.appendChild(el('div', { 'class': 'unit-title' }, sideTag + ' ' + t.icon + ' ' + t.name + '　❤️ ' + u.hp + '/' + u.maxHp + hpNote));
+
+    var atkStr = '攻擊 ' + u.atk + ((u.upgraded && up.stat === 'atk') ? '（' + t.atk + '+' + up.gain + ' ' + up.name + '）' : '');
+    var moveStr = '移動 ' + u.move + ((u.upgraded && up.stat === 'move') ? '（' + t.move + '+' + up.gain + ' ' + up.name + '）' : '');
     box.appendChild(el('div', { 'class': 'unit-stats' },
-      '攻擊 ' + sel.atk + '・移動 ' + sel.move + '・射程 ' + sel.range + '・剋' + beats));
-    var state = sel.attacked ? '這回合已經打過了' : sel.moved ? '走過了，還可以打' : '還可以走、也可以打';
-    box.appendChild(el('div', { 'class': 'unit-state' }, state));
-    var left = R.CONFIG.EXTRA_ACTIONS_PER_TURN - st.extraUsed;
-    var btn = el('button', { 'class': 'extra', onclick: onExtra },
-      '🐚 再動一次（' + R.CONFIG.EXTRA_ACTION_PRICE + ' 🐚，這回合還剩 ' + Math.max(0, left) + ' 次）');
-    btn.disabled = !R.canExtra(st, sel, ui.save.shells);
-    box.appendChild(btn);
+      atkStr + '・' + moveStr + '・射程 ' + u.range + '・剋' + beats));
+
+    var tile = R.terrainAt(u.c, u.r, st), code = R.terrainCode(u.c, u.r, st);
+    var defVal = R.tileDefense(u.side, u.c, u.r, st);
+    var isHome = (code === 'P' && u.side === 'player') || (code === 'E' && u.side === 'enemy');
+    var tNotes = [];
+    if (defVal > 0) tNotes.push('受傷 −' + defVal);
+    if (isHome) tNotes.push('回合開始回血 +' + R.CONFIG.FORT_HEAL);
+    box.appendChild(el('div', { 'class': 'unit-terrain' },
+      '📍 所在：' + tile.name + '（' + (tNotes.length ? tNotes.join('・') : '無地形加減') + '）'));
+
+    if (u.side === 'player' && !st.winner && st.phase === 'player' && u === sel) {
+      var state = u.attacked ? '這回合已經打過了' : u.moved ? '走過了，還可以打' : '還可以走、也可以打';
+      box.appendChild(el('div', { 'class': 'unit-state' }, state));
+      var left = R.CONFIG.EXTRA_ACTIONS_PER_TURN - st.extraUsed;
+      var btn = el('button', { 'class': 'extra', onclick: onExtra },
+        '🐚 再動一次（' + R.CONFIG.EXTRA_ACTION_PRICE + ' 🐚，這回合還剩 ' + Math.max(0, left) + ' 次）');
+      btn.disabled = !R.canExtra(st, u, ui.save.shells);
+      box.appendChild(btn);
+    } else if (u.side === 'enemy' && !st.winner && st.phase === 'player') {
+      box.appendChild(el('div', { 'class': 'unit-state' }, '敵方單位（在射程內時可直接點擊攻擊）'));
+    }
   }
 
   function renderShop() {
@@ -755,11 +808,12 @@
     var help = el('details', { 'class': 'panel' });
     help.appendChild(el('summary', null, '怎麼玩'));
     [
+      '每場開局會隨機產生戰場（曲折溪流＋2～3 個渡口＋樹林），保證雙方的兵都能通行。',
       '目標：打倒全部敵兵，或派兵衝進敵方寨（紅旗）、撐過敵方一回合就佔領。敵兵衝進我方寨（藍旗），你要在下一回合把它打倒。',
-      '每回合每隻兵可以走一次、打一次（先走再打可以，打完就不能走）。還能動的兵會輕輕上下晃。',
+      '每回合每隻兵可以走一次、打一次（先走再打可以，打完就不能走）。點任何一隻兵都可以查看能力值（基本值＋裝備加值）與所在地形加成。',
       '相剋：🏹 弓手剋 🛡️ 戈盾兵，🛡️ 戈盾兵剋 🐎 戰車，🐎 戰車剋 🏹 弓手。剋對方傷害 +2，被剋 −1。',
       '被打的兵如果還活著、而且射程搆得到，會反擊一半傷害。弓手射程 2，從遠處射近戰兵不會被反擊。',
-      '🌲 樹林：走進去算 2 步，戰車進不去，站在裡面受傷 −1。寨裡也是受傷 −1。溪只能從渡口過。',
+      '🌲 樹林：走進去算 2 步，戰車進不去，站在裡面受傷 −1。站在自家本寨防禦最高（受傷 −2），且回合開始回血 +1；衝進敵方寨防禦與樹林相同（受傷 −1）。溪只能從渡口過。',
       '🐚 再動一次：讓一隻走過或打過的兵重新可以走、可以打。每回合最多 1 次。',
       '右上角 🔊 可以關音效。iPhone 開靜音模式時不會有聲音。',
       '試玩版的貝殼用按鈕假裝。正式版的貝殼只從客源翠主站的學習來（聽音檔、復習、學新詞）。',

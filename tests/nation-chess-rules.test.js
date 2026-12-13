@@ -12,16 +12,16 @@ R.neighbors(3, 3).forEach(function (n) { assert.strictEqual(R.distance({ c: 3, r
 assert.strictEqual(R.distance({ c: 0, r: 0 }, { c: 0, r: 2 }), 2);
 
 // 相剋：弓打戈盾（剋）比戈盾打弓（被剋）痛
-var s = R.newBattle({});
+var s = R.newBattle({}, { fixedMap: true });
 var archer = s.units.filter(function (u) { return u.side === 'player' && u.type === 'archer'; })[0];
 var shield = s.units.filter(function (u) { return u.side === 'enemy' && u.type === 'shield'; })[0];
 var flat = { c: 0, r: 0 };
-assert.strictEqual(R.damage(archer, shield, flat), 3 + 2);
-assert.strictEqual(R.damage(shield, archer, flat), 3 - 1);
+assert.strictEqual(R.damage(archer, shield, flat, s), 3 + 2);
+assert.strictEqual(R.damage(shield, archer, flat, s), 3 - 1);
 // 戰車打弓手 +2，弓手打戰車 −1
 var chariot = s.units.filter(function (u) { return u.side === 'enemy' && u.type === 'chariot'; })[0];
-assert.strictEqual(R.damage(chariot, archer, flat), 4 + 2);
-assert.strictEqual(R.damage(archer, chariot, flat), 3 - 1);
+assert.strictEqual(R.damage(chariot, archer, flat, s), 4 + 2);
+assert.strictEqual(R.damage(archer, chariot, flat, s), 3 - 1);
 
 // 裝備：買了厚盾，我方戈盾兵血量 +3，敵方不變
 var up = R.newBattle({ shield: true });
@@ -33,8 +33,8 @@ up.units.forEach(function (u) {
 var b = R.newBattle({});
 var ch = b.units.filter(function (u) { return u.side === 'player' && u.type === 'chariot'; })[0];
 R.reachable(b, ch).forEach(function (p) {
-  assert.notStrictEqual(R.terrainCode(p.c, p.r), 'f');
-  assert.notStrictEqual(R.terrainCode(p.c, p.r), 'w');
+  assert.notStrictEqual(R.terrainCode(p.c, p.r, b), 'f');
+  assert.notStrictEqual(R.terrainCode(p.c, p.r, b), 'w');
 });
 
 // 再動一次：每回合淨一次，要有貝殼
@@ -92,6 +92,7 @@ function mirrorPlay() {
 var m = mirrorPlay();
 assert.ok(m.winner, '應該分出勝負');
 console.log('鏡像對打：' + m.winner + ' 在第 ' + m.turn + ' 回合贏');
+
 // 路徑與事件：戰車從 (4,6) 走 4 步，路徑每一步都相鄰、不經過溪或樹林、終點正確
 (function () {
   var st = R.newBattle({});
@@ -101,7 +102,7 @@ console.log('鏡像對打：' + m.winner + ' 在第 ' + m.turn + ' 回合贏');
     assert.ok(path.length >= 1);
     path.forEach(function (h) {
       assert.strictEqual(R.distance(prev, h), 1);
-      assert.ok(['w', 'f'].indexOf(R.terrainCode(h.c, h.r)) < 0);
+      assert.ok(['w', 'f'].indexOf(R.terrainCode(h.c, h.r, st)) < 0);
       prev = h;
     });
     assert.deepStrictEqual(prev, { c: q.c, r: q.r });
@@ -121,4 +122,49 @@ console.log('鏡像對打：' + m.winner + ' 在第 ' + m.turn + ' 回合贏');
   assert.strictEqual(at.type, 'attack');
   assert.strictEqual(at.dHp - at.dLeft, at.dealt);
 })();
+
+// 隨機產生地圖（R5-3）：連續產生 20 張，皆 7×7 且戰車可從 P 通達 E
+(function () {
+  for (var i = 0; i < 20; i++) {
+    var m = R.generateMap();
+    assert.strictEqual(m.length, 7);
+    m.forEach(function (row) { assert.strictEqual(row.length, 7); });
+    assert.strictEqual(m[0][3], 'E');
+    assert.strictEqual(m[6][3], 'P');
+    assert.ok(m.join('').indexOf('w') >= 0, '應有溪流');
+    assert.ok(R.isMapPassable(m), '戰車必須能從我方寨通往敵方寨');
+  }
+})();
+
+// 地形防禦力（R5-3）：本寨最多（2），敵寨＝樹林（1）
+(function () {
+  assert.strictEqual(R.CONFIG.HOME_FORT_DEF, 2);
+  assert.strictEqual(R.CONFIG.SIEGE_FORT_DEF, R.CONFIG.FOREST_DEF);
+  var st = R.newBattle({}, { fixedMap: true });
+  var pShield = st.units.filter(function (u) { return u.side === 'player' && u.type === 'shield'; })[0];
+  var eShield = st.units.filter(function (u) { return u.side === 'enemy' && u.type === 'shield'; })[0];
+  assert.strictEqual(R.damage(eShield, pShield, { c: 3, r: 6 }, st), 1); // 我方站我方寨 (P)：3 - 2 = 1
+  assert.strictEqual(R.damage(eShield, pShield, { c: 3, r: 0 }, st), 2); // 我方站敵方寨 (E)：3 - 1 = 2
+  assert.strictEqual(R.damage(eShield, pShield, { c: 1, r: 1 }, st), 2); // 我方站樹林 (f)：3 - 1 = 2
+  assert.strictEqual(R.damage(pShield, eShield, { c: 3, r: 0 }, st), 1); // 敵方站敵方寨 (E)：3 - 2 = 1
+})();
+
+// 本寨回血（R5-3）：回合開始時，站在自家本寨的傷兵回復 1 血（不超過上限），站平地不回血
+(function () {
+  var st = R.newBattle({}, { fixedMap: true });
+  var pShield = st.units.filter(function (u) { return u.side === 'player' && u.type === 'shield'; })[0];
+  var pArcher = st.units.filter(function (u) { return u.side === 'player' && u.type === 'archer'; })[0];
+  pShield.c = 3; pShield.r = 6; pShield.hp = 5; // 站本寨 (P) 且受傷
+  pArcher.c = 0; pArcher.r = 6; pArcher.hp = 4; // 站平地
+  R.endPlayerTurn(st);
+  st.events.length = 0;
+  R.endEnemyTurn(st);
+  assert.strictEqual(pShield.hp, 6, '站在我方寨應該回 1 血');
+  assert.strictEqual(pArcher.hp, 4, '站在平地不回血');
+  var heals = st.events.filter(function (ev) { return ev.type === 'heal'; });
+  assert.strictEqual(heals.length, 1);
+  assert.strictEqual(heals[0].id, pShield.id);
+  assert.strictEqual(heals[0].amount, 1);
+})();
+
 console.log('全部通過');
