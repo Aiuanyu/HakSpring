@@ -1817,7 +1817,10 @@
         return subSyls
           .map((s, i) => {
             const m = mainSyls[i];
-            if (m && m === m.toUpperCase() && m !== m.toLowerCase()) {
+            // 全大寫愛有兩隻以上有大細寫个字母正算；單一字母音節（如句首 Ň、M）淨係首字大寫，
+            // 毋好同括號方音（ňg）整隻變做 ŇG。
+            const casedLetters = [...(m || '')].filter((c) => c !== c.toLowerCase() || c !== c.toUpperCase());
+            if (casedLetters.length >= 2 && m === m.toUpperCase()) {
               return s.toUpperCase();
             }
             const mFirst = m.charAt(0);

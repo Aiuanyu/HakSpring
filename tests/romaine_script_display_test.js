@@ -145,4 +145,16 @@ console.log('🧪 Starting Romaine script display tests...');
   console.log('  ✅ 6. 括弧地區音 nanHpp 連讀變調 ruby 標示 PASS');
 }
 
+// 7. 句首單一字母音節（Ň）同步大小寫，括號南四縣方音淨係首字大寫，毋會整隻 ŇG
+{
+  const si = makeEngine('xiien', '四縣', 'si');
+  assert.strictEqual(si._syncCaseWithHpp('ňg ià déu', 'Ň ià déu'), 'Ňg ià déu');
+  assert.strictEqual(si._syncCaseWithHpp('ňg', 'Ň'), 'Ňg');
+  assert.strictEqual(si._syncCaseWithHpp('ňg', 'ň'), 'ňg');
+  // 本來就全大寫个主音節，括號方音繼續跈等全大寫
+  assert.strictEqual(si._syncCaseWithHpp('ngái', 'NGÁI'), 'NGÁI');
+  assert.strictEqual(si._syncCaseWithHpp('vǒng guá', 'Vǒng gá'), 'Vǒng guá');
+  console.log('  ✅ 7. 句首單一字母音節括號方音大小寫 PASS');
+}
+
 console.log('🎉 All Romaine script display tests passed!');
