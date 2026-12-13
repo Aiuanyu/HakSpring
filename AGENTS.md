@@ -237,7 +237,7 @@ Signed-off-by: GHSRobert Ciang <93833368+Aiuanyu@users.noreply.github.com>
 | 標音顯示模式（HPP／PFS） | `hakfaDisplayScript` | `preferences` | ✅ | LWW（值為 `hpp`／`pfs`／`gip`；舊值 `hagpin` 讀取時視為 `hpp`；雲端拉下新值時會即時更新畫面） |
 | 學習進度 | `hakkaLearningProgress` | `learning_progress` | ✅ | 逐項單調不回退 |
 | 音節卡進度（同表） | `hakkaLearningProgress`（`s${腔字}:${音節}\|s`） | `learning_progress` | ✅ | 逐項單調不回退（`arr[7]` 載體字取聯集） |
-| 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準）；第 9 格＝音節卡題數，第 10～13 格＝音節卡答錯个類別（聲母、韻腹、韻尾、聲調） |
+| 每日統計 | `hakkaDailyStats` | `daily_stats` | ✅ | 逐項相加（delta 基準）；第 9 格＝音節卡題數，第 10～13 格＝音節卡答錯个類別（聲母、韻腹、韻尾、聲調），第 14 格＝打拼音（`k`）題數 |
 | 每日各腔級統計 | `hakkaDailyStatsByLevel` | `daily_stats_by_level` | ✅ | 逐項相加（delta 基準） |
 | 日日一詞收藏 | `hakkaDailyFavs` | `daily_favs` | ✅ | 逐項單調（聯集）＋ tombstone（id：認證 `c四基1-1:頭`、教典 `g四10927:淚淒淒`，摎進度鍵名共樣用腔字、省 `gip-`；舊格式由 `normalizeDailyFavKey` 讀取摎合併時轉換） |
 | 熟悉度 | `hakkaFamiliarity` | `familiarity` | ✅ | LWW per-key |

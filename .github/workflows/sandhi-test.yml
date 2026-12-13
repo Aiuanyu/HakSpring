@@ -64,6 +64,7 @@ on:
       - 'js/game/**'
       - 'tests/syllable_card_test.js'
       - 'tests/syllable_card_real_data_test.js'
+      - 'tests/syllable_compose_spelling_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
   pull_request:
@@ -129,6 +130,7 @@ on:
       - 'js/game/**'
       - 'tests/syllable_card_test.js'
       - 'tests/syllable_card_real_data_test.js'
+      - 'tests/syllable_compose_spelling_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
 
@@ -207,3 +209,4 @@ jobs:
         run: |
           node tests/syllable_card_test.js
           node tests/syllable_card_real_data_test.js
+          node tests/syllable_compose_spelling_test.js
