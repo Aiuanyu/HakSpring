@@ -927,15 +927,15 @@ function composePartText(question, cat, val) {
 }
 
 /**
- * Ctrl＋數字打調符（平哥 R8）：摎企盤「打調號 數字＝調符」接軌，2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +）。
- * 無 Ctrl 个數字照舊係五度調值。用 e.code（Digit2…），Shift 抑係鍵盤配置換字也對得著。
+ * 數字打調符（平哥 R8、R9）：摎企盤「打調號 數字＝調符」接軌，單碼 2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +），
+ * 打下去就轉做調符，同撳調符鈕共樣；毋使 Ctrl，也毋再收五度調值。
  */
-const CTRL_DIGIT_TONE_GLYPH = { 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
-function ctrlDigitToneGlyph(e) {
-  if (!e.ctrlKey || e.metaKey || e.altKey) return null;
-  const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || '');
-  const d = m ? m[1] : (/^\d$/.test(e.key) ? e.key : null);
-  return d ? (CTRL_DIGIT_TONE_GLYPH[d] || null) : null;
+const DIGIT_TONE_GLYPH = { 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
+const toneDigitOfGlyph = glyph => Object.keys(DIGIT_TONE_GLYPH).find(k => DIGIT_TONE_GLYPH[k] === glyph) || '';
+// 調符卡、調符鈕角落个數字提示（R9）
+function toneKeyHintHtml(glyph) {
+  const d = toneDigitOfGlyph(glyph);
+  return d ? `<span class="game-tone-key" aria-hidden="true">${d}</span>` : '';
 }
 
 /**
@@ -1031,7 +1031,8 @@ function renderComposeBuilder(question, container) {
       chip.dataset.val = val;
       const chipText = composePartText(question, cat, val);
       // 拼音包一層 span 明寫羅馬字字型：body * 同瀏覽器 userContent.css 會蓋掉繼承來个字型（平哥 R6）
-      chip.innerHTML = chipText ? `<span class="game-roman">${escapeSpellingHtml(chipText)}</span>` : '';
+      const chipGlyph = cat === 't' ? ((question.compose.toneGlyphs || {})[val] || val) : '';
+      chip.innerHTML = (chipText ? `<span class="game-roman">${escapeSpellingHtml(chipText)}</span>` : '') + (cat === 't' ? toneKeyHintHtml(chipGlyph) : '');
       if (chipText === '') chip.setAttribute('aria-label', '無調符');
       chip.draggable = true;
       chip.onclick = () => place(cat, choice[cat] === val ? null : val);
@@ -1062,10 +1063,10 @@ function renderComposeBuilder(question, container) {
     grid.append(slot, chips);
   });
 
-  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打數字調揀調卡，
+  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打單碼數字揀調卡（R9：2 3 5 6 7），
   // 淨一張卡對得著就直接放入（換掉原本揀个）；對著兩張以上就愛用點个。Backspace 拿走上一張。
   const keyCands = [];
-  for (const cat of cats) for (const val of question.compose.parts[cat]) keyCands.push({ cat, val, key: val });
+  for (const cat of cats) if (cat !== 't') for (const val of question.compose.parts[cat]) keyCands.push({ cat, val, key: val });
   const placedOrder = [];
   let buffer = '';
   let bufferTimer = null;
@@ -1096,16 +1097,6 @@ function renderComposeBuilder(question, container) {
     const gameModal = document.getElementById('gameModal');
     if (gameModal && gameModal.style.display === 'none') return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    // Ctrl＋數字：揀調符一樣个調卡（R8）；對著兩張以上就愛用點个
-    const ctrlGlyph = ctrlDigitToneGlyph(e);
-    if (ctrlGlyph && question.compose.parts.t) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      const glyphs = question.compose.toneGlyphs || {};
-      const hits = question.compose.parts.t.filter(v => (glyphs[v] || v) === ctrlGlyph);
-      if (hits.length === 1) placeByKey({ cat: 't', val: hits[0] });
-      resetBuffer();
-      return;
-    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Backspace') {
       const last = placedOrder.pop();
@@ -1113,10 +1104,19 @@ function renderComposeBuilder(question, container) {
       resetBuffer();
       return;
     }
+    // 單碼數字：揀調符一樣个調卡（R9）；對著兩張以上就愛用點个
+    if (/^\d$/.test(e.key)) {
+      const glyph = DIGIT_TONE_GLYPH[e.key];
+      if (!glyph || !question.compose.parts.t) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const glyphs = question.compose.toneGlyphs || {};
+      const hits = question.compose.parts.t.filter(v => (glyphs[v] || v) === glyph);
+      if (hits.length === 1) placeByKey({ cat: 't', val: hits[0] });
+      resetBuffer();
+      return;
+    }
     const k = e.key.length === 1 ? e.key.toLowerCase() : '';
-    if (!/^[a-z0-9]$/.test(k)) return;
-    // 字母換數字（抑係數字換字母）就係新个一張卡
-    if (buffer && /\d/.test(buffer) !== /\d/.test(k)) resetBuffer();
+    if (!/^[a-z]$/.test(k)) return;
     buffer += k;
     let handled = tryBuffer(true);
     if (!handled && buffer.length > 1) {
@@ -1218,12 +1218,12 @@ function renderSpellingInput(question, container) {
   // 無調符个調毋使鈕仔：打字就好（平哥 R4）
   const glyphs = getDialectToneGlyphs(dChar).filter(g => g !== TONE_GLYPH_NONE);
   wrap.innerHTML = `
-    <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符、Ctrl＋數字抑係打數字調，音節中間空一格）</label>
+    <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符抑係打數字 2 3 5 6 7 標調，音節中間空一格）</label>
     <div class="game-spelling-row">
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
-    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${displayToneGlyph(g)}" title="Ctrl＋${Object.keys(CTRL_DIGIT_TONE_GLYPH).find(k => CTRL_DIGIT_TONE_GLYPH[k] === g) || ''}"><span class="game-roman">${displayToneGlyph(g)}</span></button>`).join('')}</div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${displayToneGlyph(g)}" title="數字 ${toneDigitOfGlyph(g)}"><span class="game-roman">${displayToneGlyph(g)}</span>${toneKeyHintHtml(g)}</button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');
@@ -1263,15 +1263,35 @@ function renderSpellingInput(question, container) {
     input.setSelectionRange(lastCaret, lastCaret);
     hint.textContent = '';
   };
-  input.addEventListener('keydown', (e) => {
-    const glyph = ctrlDigitToneGlyph(e);
-    if (!glyph) return;
-    e.preventDefault();
-    if (!glyphs.includes(glyph)) {
-      hint.textContent = `這隻腔無 ${displayToneGlyph(glyph)} 這隻調符。`;
-      return;
-    }
+  // 打數字（R9）：2 3 5 6 7 直接轉做調符，其他數字毋收。beforeinput 手機鍵盤也行得
+  const digitToGlyph = (d) => {
+    const glyph = DIGIT_TONE_GLYPH[d];
+    if (!glyph) { hint.textContent = '數字淨收 2 3 5 6 7（標調符）。'; return; }
+    if (!glyphs.includes(glyph)) { hint.textContent = `這隻腔無 ${displayToneGlyph(glyph)} 這隻調符。`; return; }
     applyGlyphAtCaret(glyph);
+  };
+  input.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertText' || !/^\d$/.test(e.data || '')) return;
+    e.preventDefault();
+    rememberCaret();
+    digitToGlyph(e.data);
+  });
+  // 保險：貼上抑係無 beforeinput 个鍵盤留下來个數字，照樣換做調符、毋收五度調值
+  input.addEventListener('input', () => {
+    if (!/\d/.test(input.value)) return;
+    let notice = '';
+    const parts = input.value.split(/(\s+)/).map(part => {
+      if (!/\d/.test(part)) return part;
+      const ds = part.match(/\d/g);
+      const d = [...ds].reverse().find(x => DIGIT_TONE_GLYPH[x] && glyphs.includes(DIGIT_TONE_GLYPH[x]));
+      const bare = part.replace(/\d/g, '');
+      if (!d) { notice = '數字淨收 2 3 5 6 7（標調符）。'; return bare; }
+      return applyToneGlyphToSyllable(bare, DIGIT_TONE_GLYPH[d]) || bare;
+    });
+    input.value = parts.join('');
+    lastCaret = input.value.length;
+    input.setSelectionRange(lastCaret, lastCaret);
+    hint.textContent = notice;
   });
   wrap.querySelectorAll('.game-spelling-tone').forEach(btn => {
     // 撳調符時毋好搶走輸入框个焦點（手機鍵盤正毋會收起來）

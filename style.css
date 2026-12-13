@@ -5328,6 +5328,7 @@ mark {
 .game-spelling-numeric,
 .game-spelling-code .diff-highlight,
 .pinyin-text .diff-highlight,
+.game-tone-key,
 .game-roman { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（平哥 R3）；!important 壓過 modal/reset（R5）；.game-roman 包在文字 span 本身，免得 body *、瀏覽器 userContent.css 蓋掉（R6） */
 .game-compose-chip {
   min-width: 44px;
@@ -5394,6 +5395,9 @@ mark {
 .game-spelling-tone:disabled { cursor: default; opacity: 0.6; }
 .game-spelling-tone:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .game-spelling-numeric { font-size: 0.85em; color: #555; }
+/* 調符卡、調符鈕个數字提示（平哥 R9）：#555/#f5f5f5 6.84；暗色 #bbb/#2d2d2d 7.17；揀著卡跈卡字 #1a1a1a/#ff9800 8.08 */
+.game-tone-key { margin-left: 3px; font-size: 0.6em; line-height: 1; vertical-align: super; color: #555; }
+.game-compose-chip.selected .game-tone-key { color: inherit; }
 .game-spelling-compare,
 .game-spelling-note,
 .game-spelling-display { margin-top: 8px; font-size: 0.92em; font-weight: normal; }
@@ -5423,6 +5427,8 @@ mark {
   .game-spelling-tone { background-color: #2d2d2d; border-color: #555; color: #eee; }
   .game-spelling-tone:hover:not(:disabled) { border-color: #ffb84d; }
   .game-spelling-numeric { color: #bbb; }
+  .game-tone-key { color: #bbb; }
+  .game-compose-chip.selected .game-tone-key { color: inherit; }
   .game-compose-chip { background-color: #2d2d2d; border-color: #555; color: #eee; }
   .game-compose-chip:hover:not(:disabled) { border-color: #ffb84d; }
   .game-compose-chip.selected { background-color: #ffb84d; border-color: #ffb84d; color: #1a1a1a; }
