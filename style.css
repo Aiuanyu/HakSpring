@@ -5327,7 +5327,8 @@ mark {
 .game-spelling-code,
 .game-spelling-numeric,
 .game-spelling-code .diff-highlight,
-.pinyin-text .diff-highlight { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（平哥 R3）；!important 同其他遊戲拼音共樣，壓過 modal/reset（R5） */
+.pinyin-text .diff-highlight,
+.game-roman { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（平哥 R3）；!important 壓過 modal/reset（R5）；.game-roman 包在文字 span 本身，免得 body *、瀏覽器 userContent.css 蓋掉（R6） */
 .game-compose-chip {
   min-width: 44px;
   min-height: 44px;

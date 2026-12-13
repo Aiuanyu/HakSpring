@@ -980,7 +980,7 @@ function renderComposeBuilder(question, container) {
     slot.type = 'button';
     slot.className = `game-compose-slot game-compose-slot-${cat}`;
     slot.dataset.cat = cat;
-    slot.innerHTML = '<span class="game-compose-slot-value"></span>';
+    slot.innerHTML = '<span class="game-compose-slot-value game-roman"></span>';
     slot.onclick = () => place(cat, null); // 點框仔＝拿走
     slot.addEventListener('dragover', (e) => {
       if (slot.disabled) return;
@@ -1007,8 +1007,10 @@ function renderComposeBuilder(question, container) {
       chip.className = `game-compose-chip game-compose-chip-${cat}`;
       chip.dataset.cat = cat;
       chip.dataset.val = val;
-      chip.textContent = composePartText(question, cat, val);
-      if (chip.textContent === '') chip.setAttribute('aria-label', '無調符');
+      const chipText = composePartText(question, cat, val);
+      // 拼音包一層 span 明寫羅馬字字型：body * 同瀏覽器 userContent.css 會蓋掉繼承來个字型（平哥 R6）
+      chip.innerHTML = chipText ? `<span class="game-roman">${escapeSpellingHtml(chipText)}</span>` : '';
+      if (chipText === '') chip.setAttribute('aria-label', '無調符');
       chip.draggable = true;
       chip.onclick = () => place(cat, choice[cat] === val ? null : val);
       chip.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', `${cat}:${val}`));
@@ -1133,7 +1135,7 @@ function markComposeResult(question) {
     slot.classList.add(ok ? 'correct' : 'wrong');
     if (!ok) {
       slot.querySelector('.game-compose-slot-value').innerHTML =
-        `<s>${composePartText(question, cat, choice[cat])}</s> ${composePartText(question, cat, right)}`;
+        `<s class="game-roman">${escapeSpellingHtml(composePartText(question, cat, choice[cat]))}</s> <span class="game-roman">${escapeSpellingHtml(composePartText(question, cat, right))}</span>`;
     }
   }
 }
@@ -1189,7 +1191,7 @@ function renderSpellingInput(question, container) {
       <input type="text" id="game-spelling-input" class="game-spelling-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${n} 個音節">
       <button type="button" class="game-btn game-spelling-submit">對答案</button>
     </div>
-    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${g}">${g}</button>`).join('')}</div>
+    <div class="game-spelling-tones" role="group" aria-label="調符">${glyphs.map(g => `<button type="button" class="game-spelling-tone" data-glyph="${g}" aria-label="調符 ${g}"><span class="game-roman">${g}</span></button>`).join('')}</div>
     <div class="game-spelling-hint" role="status"></div>`;
   container.appendChild(wrap);
   const input = wrap.querySelector('.game-spelling-input');
@@ -1528,7 +1530,8 @@ async function handleAnswer(selectedOption, btnElement) {
   feedback.innerHTML = ''; // clear previous
   
   const replayAudioPromise = currentQuestionAudioPromise.then(() => {
-    if (question.type === 'c' || question.type === 'p' || question.type === 's' || question.type === 'k') {
+    // 音節題、打拼音題答了也播例句（平哥 R6）；詞音題、克漏字照舊播詞
+    if (question.type === 'c' || question.type === 'p') {
       return playCurrentQuestionAudio();
     } else {
       const sentenceAudioUrl = gameSentenceAudioUrl(question.targetWord);
