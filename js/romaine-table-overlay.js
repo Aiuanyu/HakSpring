@@ -618,6 +618,7 @@
   let activeSylPopover = null;
   function closeSyllablePopover() {
     if (activeSylPopover) {
+      if (typeof activeSylPopover._cleanupPlacement === 'function') activeSylPopover._cleanupPlacement();
       activeSylPopover.remove();
       activeSylPopover = null;
     }
@@ -709,15 +710,34 @@
     document.body.appendChild(pop);
     activeSylPopover = pop;
 
-    const rect = targetEl.getBoundingClientRect();
-    const popRect = pop.getBoundingClientRect();
-    let left = Math.max(8, Math.min(rect.left, window.innerWidth - popRect.width - 8));
-    let top = rect.bottom + 6;
-    if (top + popRect.height > window.innerHeight - 8) {
-      top = Math.max(8, rect.top - popRect.height - 6);
+    // popover 係 position: fixed，超出畫面个部分捲毋著（送出鈕會捲毋著）。
+    // 打備註後 Turnstile 會撐高，所以尺寸一變就重排，整個框一定留在畫面內（平哥 20261214）。
+    const placePopover = () => {
+      const rect = targetEl.getBoundingClientRect();
+      const popRect = pop.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const left = Math.max(8, Math.min(rect.left, vw - popRect.width - 8));
+      let top = rect.bottom + 6;
+      if (top + popRect.height > vh - 8) {
+        const above = rect.top - popRect.height - 6;
+        top = above >= 8 ? above : vh - popRect.height - 8;
+      }
+      top = Math.max(8, Math.min(top, vh - popRect.height - 8));
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    };
+    placePopover();
+    let resizeObs = null;
+    if (typeof ResizeObserver === 'function') {
+      resizeObs = new ResizeObserver(() => placePopover());
+      resizeObs.observe(pop);
     }
-    pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = `${Math.round(top)}px`;
+    window.addEventListener('resize', placePopover);
+    pop._cleanupPlacement = () => {
+      if (resizeObs) resizeObs.disconnect();
+      window.removeEventListener('resize', placePopover);
+    };
 
     const inputEl = pop.querySelector('.romaine-syl-input');
     const noteInput = pop.querySelector('.romaine-syl-note');

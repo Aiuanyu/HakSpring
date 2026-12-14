@@ -8728,7 +8728,12 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 .romaine-syl-popover {
   position: fixed;
   z-index: 10050;
-  width: min(340px, calc(100vw - 16px));
+  width: min(366px, calc(100vw - 16px)); /* border-box：366＝原本 340 內容＋padding／框 */
+  /* 畫面忒矮時框肚自家捲，送出鈕永遠捲得著 */
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
   background: var(--card-bg, #ffffff);
   color: var(--text-color, #1e293b);
   border: 1px solid var(--border-color, #cbd5e1);
