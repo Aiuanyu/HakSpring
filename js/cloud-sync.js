@@ -501,6 +501,9 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
   const mergedFamiliarity = mergeFamiliarity(localFamiliarity, incomingFamiliarity);
   const mergedAudioProfiles = mergeAudioProfiles(localAudioProfiles, incomingAudioProfiles);
 
+  if (typeof window.migrateLegacyGipKeys === 'function') {
+    window.migrateLegacyGipKeys(mergedProgress);
+  }
   if (typeof window.foldTypeKeysIntoWordCards === 'function') {
     window.foldTypeKeysIntoWordCards(mergedProgress);
   }
