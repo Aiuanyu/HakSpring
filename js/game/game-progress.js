@@ -149,6 +149,42 @@ async function putProgress(progressKey, progressObj) {
   }
 })();
 
+// 舊誤產个教典進度鍵名（`c教典南gip-3085|m`）轉新格式（`g南3085|m`），20261214。
+// 新舊兩筆都有就留到期日較慢个（較新个紀錄）。冪等：雲端合併（聯集）會復活舊 key，合併後再做一擺。
+function migrateLegacyGipKeys(progressData) {
+  let changed = false;
+  for (const key of Object.keys(progressData)) {
+    if (!key.startsWith('c教典')) continue;
+    const newKey = (typeof normalizeLegacyGipProgressKey === 'function')
+      ? normalizeLegacyGipProgressKey(key)
+      : key.replace(/^c教典(.)gip-/, 'g$1');
+    if (newKey === key) continue;
+    const oldArr = progressData[key];
+    const curArr = progressData[newKey];
+    if (Array.isArray(oldArr) && (!Array.isArray(curArr) || (oldArr[3] || 0) > (curArr[3] || 0))) {
+      progressData[newKey] = oldArr;
+    }
+    delete progressData[key];
+    changed = true;
+  }
+  return changed;
+}
+window.migrateLegacyGipKeys = migrateLegacyGipKeys;
+
+(function migrateLegacyGipKeysOnLoad() {
+  try {
+    const dataStr = localStorage.getItem(PROGRESS_KEY);
+    if (!dataStr) return;
+    const progressData = JSON.parse(dataStr);
+    if (migrateLegacyGipKeys(progressData)) {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressData));
+      console.log('Migrated legacy 教典 progress keys (c教典Xgip-N → gXN)');
+    }
+  } catch (e) {
+    console.error('Legacy 教典 key migration failed:', e);
+  }
+})();
+
 // 「一詞一卡」制遷移：把獨立排程的題型 key（|p/|l/|c）併回 |m 詞卡。
 // - 詞卡＝既有 |m 紀錄（錨點）；若某詞只有 |p 紀錄，就用它升格當詞卡。
 // - 各題型的 reps 折成詞卡 slot 5 的 typeReps；due 取兩者較早者（寧可多複習、不可漏）。
@@ -228,6 +264,8 @@ function computeSrsSnapshot(todayEpochDay) {
   try {
     for (const key in data) {
       if (!key.endsWith('|m')) continue;      // 一詞一卡：只算詞卡（|m），別重複算題型
+      // 資料改版後出毋著个孤兒紀錄毋算，無遊戲消毋掉个到期數（平哥 20261214）
+      if (typeof isPlayableWordCardKey === 'function' && !isPlayableWordCardKey(key)) continue;
       const arr = data[key];
       if (!Array.isArray(arr)) continue;
       const due = arr[3];

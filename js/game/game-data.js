@@ -40,6 +40,47 @@ function varNameFromProgressKey(key) {
 }
 
 /**
+ * 舊誤產个教典進度鍵名轉新格式（20261214）：`c教典南gip-3085|m` → `g南3085|m`。
+ * 毋係舊格式就原樣回。遊戲 20261203 改正鍵名後無轉舊紀錄，
+ * 結果到期統計（認得舊格式）一直算佢、遊戲（淨讀新格式）又出毋著，到期數仔永遠消毋掉（平哥 20261214 回報）。
+ */
+function normalizeLegacyGipProgressKey(key) {
+  const m = /^c教典(.)gip-([^|]+)\|(.+)$/.exec(String(key || ''));
+  return m ? `g${m[1]}${m[2]}|${m[3]}` : key;
+}
+
+/**
+ * 一個腔級「做得出題」个詞卡鍵名（無題型尾）集合，到期統計用來略過孤兒紀錄：
+ * 資料改版後編號無在、抑係變做「此腔無此詞條」个詞，遊戲出毋著，算到期只會永遠消毋掉。
+ * 腔級資料無載入就回 null（呼叫方照舊算）。照 content 陣列快取，資料換了會重算。
+ */
+const _playableKeyCache = new Map();
+function getPlayableProgressKeySet(dataVarName) {
+  const varData = (typeof window !== 'undefined') ? window[dataVarName] : null;
+  const content = varData && Array.isArray(varData.content) ? varData.content : null;
+  if (!content || content.length === 0) return null;
+  const hit = _playableKeyCache.get(dataVarName);
+  if (hit && hit.content === content) return hit.set;
+  const source = String(dataVarName).startsWith('教典') ? 'gip' : 'cert';
+  const set = new Set();
+  for (const item of content) {
+    if (!isValidGameWord(item)) continue;
+    set.add(generateProgressKey(source, dataVarName, item['編號'] || item['序號'], '').slice(0, -1));
+  }
+  _playableKeyCache.set(dataVarName, { content, set });
+  return set;
+}
+
+/** 詞卡鍵名（`c四基1-1|m`）對應个詞在這下个資料肚做得出題無？資料無載入當做得（照舊算）。 */
+function isPlayableWordCardKey(key) {
+  const varName = varNameFromProgressKey(key);
+  if (!varName) return true;
+  const set = getPlayableProgressKeySet(varName);
+  if (!set) return true;
+  return set.has(String(key).replace(/\|[^|]*$/, ''));
+}
+
+/**
  * Check whether a dictionary row is a valid, playable game word
  * (excludes placeholder rows like "此腔無此詞條", "本腔無此詞條", "此級無此單元", or empty entries).
  * @param {object} item
@@ -118,6 +159,7 @@ function getWordsForDialectAndLevel(dialect, dataVarName) {
           : due;
         // 收集：今日到期/逾期詞，以及未來待復習（interval <= 30 保護熟詞）的詞所屬腔級
         if (effectiveDue != null && (effectiveDue <= todayEpochDay || (effectiveDue > todayEpochDay && interval <= 30))) {
+          if (!isPlayableWordCardKey(key)) continue; // 孤兒紀錄（資料改版後出毋著个詞）
           const vn = varNameFromProgressKey(key);
           if (vn) varNames.add(vn);
         }
@@ -165,6 +207,9 @@ if (typeof module !== 'undefined' && module.exports) {
     QUESTION_MODE_DEFAULT,
     generateProgressKey,
     varNameFromProgressKey,
+    normalizeLegacyGipProgressKey,
+    getPlayableProgressKeySet,
+    isPlayableWordCardKey,
     isValidGameWord,
     normalizeGameData,
     getWordsForDialectAndLevel
