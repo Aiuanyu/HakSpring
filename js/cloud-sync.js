@@ -314,9 +314,9 @@ function reportSyncFailure(err, action) {
   else showSyncError(`${action}失敗，請稍後再試`);
 }
 
+// 推上去成功後記偏好設定个基準。戰績个基準由 syncToCloud 記（記佢實在推上去个該份），
+// 毋係記這下个本機：推送期間又答个題目還未上雲端，記落去就會漏算。
 function snapshotAfterPush() {
-  localStorage.setItem('hakkaDailyStatsSynced', localStorage.getItem('hakkaDailyStats') || '{}');
-  localStorage.setItem('hakkaDailyStatsByLevelSynced', localStorage.getItem('hakkaDailyStatsByLevel') || '{}');
   localStorage.setItem(
     'hakkaPrefsSynced',
     JSON.stringify({
@@ -394,6 +394,9 @@ async function syncToCloud(retriesLeft = SYNC_MAX_CONFLICT_RETRIES) {
     });
     if (status === 200 && json && json.success) {
       localStorage.setItem(SYNC_REV_STORAGE, String(json.updated_at));
+      // 雲端這下就係這份：戰績基準記這份，下擺淨算這以後个新增量
+      localStorage.setItem('hakkaDailyStatsSynced', JSON.stringify(payloadData.daily_stats || {}));
+      localStorage.setItem('hakkaDailyStatsByLevelSynced', JSON.stringify(payloadData.daily_stats_by_level || {}));
       return true;
     }
     if (status === 409 && retriesLeft > 0) {
@@ -495,8 +498,10 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
   // 2. 合併資料
   const mergedBookmarks = mergeBookmarks(localBookmarks, incomingBookmarks);
   const mergedProgress = mergeProgress(localProgress, incomingProgress);
-  const mergedStats = mergeDailyStats(localStats, incomingStats, syncedStats);
-  const mergedStatsByLevel = mergeDailyStatsByLevel(localStatsByLevel, incomingStatsByLevel, syncedStatsByLevel);
+  // 雲端（或匯入）个戰績若帶有舊同步漏洞造成个加倍，先除轉來正合併（見 repairDoubledStats）
+  const fixedIncoming = repairIncomingDoubledStats(incomingStats, incomingStatsByLevel);
+  const mergedStats = mergeDailyStats(localStats, fixedIncoming.stats, syncedStats);
+  const mergedStatsByLevel = mergeDailyStatsByLevel(localStatsByLevel, fixedIncoming.byLevel, syncedStatsByLevel);
   const mergedFavs = mergeDailyFavs(localFavs, incomingFavs);
   const mergedFamiliarity = mergeFamiliarity(localFamiliarity, incomingFamiliarity);
   const mergedAudioProfiles = mergeAudioProfiles(localAudioProfiles, incomingAudioProfiles);
@@ -513,6 +518,12 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
   localStorage.setItem('hakkaLearningProgress', JSON.stringify(mergedProgress));
   localStorage.setItem('hakkaDailyStats', JSON.stringify(mergedStats));
   localStorage.setItem('hakkaDailyStatsByLevel', JSON.stringify(mergedStatsByLevel));
+  if (!isFromManual) {
+    // 基準先記做雲端个數字：本機這下 = 雲端 + 未推个增量。
+    // 推上去之前若重整或關頁，下擺合併最多重算這兜增量，毋會把整份歷史當新增量再加一擺。
+    localStorage.setItem('hakkaDailyStatsSynced', JSON.stringify(fixedIncoming.stats));
+    localStorage.setItem('hakkaDailyStatsByLevelSynced', JSON.stringify(fixedIncoming.byLevel));
+  }
   localStorage.setItem('hakkaDailyFavs', JSON.stringify(mergedFavs));
   localStorage.setItem('hakkaFamiliarity', JSON.stringify(mergedFamiliarity));
   localStorage.setItem('hakkaAudioProfiles', JSON.stringify(mergedAudioProfiles));
@@ -644,28 +655,18 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
     const audioProfilesChanged =
       JSON.stringify(mergedAudioProfiles) !== JSON.stringify(incomingAudioProfiles);
 
+    // 戰績基準：推成功由 syncToCloud 記；毋使推 = 合併結果同雲端共樣，上背記个暫時基準就著。
+    let alignedWithCloud = false;
     if (options.skipPush) {
-      // 衝突重試：由呼叫端（syncToCloud）自家再推，這裡毋重複推
+      // 衝突重試：由呼叫端（syncToCloud）自家再推，這裡毋重複推；推成功正推進基準
     } else if (bookmarksChanged || prefsChanged || progressChanged || statsChanged || favsChanged || familiarityChanged || audioProfilesChanged || gardenPushNeeded) {
       console.log('[CloudSync] 資料有變更，執行上傳 (Smart Push)');
-      await syncToCloud();
+      alignedWithCloud = await syncToCloud();
     } else {
       console.log('[CloudSync] 資料一致，跳過上傳');
+      alignedWithCloud = true;
     }
-    localStorage.setItem('hakkaDailyStatsSynced', JSON.stringify(mergedStats));
-    localStorage.setItem('hakkaDailyStatsByLevelSynced', JSON.stringify(mergedStatsByLevel));
-    localStorage.setItem(
-      'hakkaPrefsSynced',
-      JSON.stringify({
-        romanizerJoiningMode: finalRomanizerJoiningMode,
-        hakfaDisplayScript: finalHakfaDisplayScript,
-        showMeinungFill: finalShowMeinungFill,
-        showLoanwordsData: finalShowLoanwordsData,
-        gameLastDataVarName: finalGameLastDataVarName,
-        userName: finalUserName,
-        userLocation: finalUserLocation,
-      })
-    );
+    if (alignedWithCloud) snapshotAfterPush();
   }
 
   // 5. 觸發 UI 更新
@@ -1070,6 +1071,131 @@ function mergeDailyStats(localObj, cloudObj, syncedObj) {
   }
 
   return merged;
+}
+
+// ---- 戰績加倍一次性修正（2026-12）----
+// 舊同步有漏洞：本機戰績先寫成合併結果，基準快照（hakkaDailyStatsSynced）等推上去正記。
+// 新網址頭擺同步時若在這中間重整或關頁，本機已經同雲端共樣、基準卻還係空个，
+// 下擺合併就把整份歷史當新增量再加一擺 → 該時以前个日仔，所有數字一齊 ×2。
+// 實際資料：每擺都係「該時以前个日仔」一齊翻倍，最後一擺在 2026-10-17 以前，所以淨修這以前个日仔。
+const STATS_DOUBLING_CUTOFF = '2026-10-17';
+const STATS_DOUBLING_MAX_POWER = 6; // 最多除 2^6，防意外
+const STATS_DOUBLING_MIN_DAYS = 5;
+const STATS_REPAIR_BACKUP_SUFFIX = 'Backup20261214';
+
+/** 陣列裡所有非零整數共同个 2 次方因數（指數）。全零回 -1（看毋出），有非整數回 0。 */
+function powerOfTwoExponent(arr) {
+  if (!Array.isArray(arr)) return 0;
+  let exp = STATS_DOUBLING_MAX_POWER;
+  let sawNonZero = false;
+  for (const v of arr) {
+    if (v === 0 || v === null || v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 0;
+    sawNonZero = true;
+    let e = 0;
+    let n = v;
+    while (e < exp && n % 2 === 0) { n /= 2; e++; }
+    exp = Math.min(exp, e);
+    if (exp === 0) return 0;
+  }
+  return sawNonZero ? exp : -1;
+}
+
+/**
+ * 看每日戰績有無「加倍」个特徵，有就回 { 日期: 除幾擺 2 }，無就回 null。
+ * 特徵：截止日以前至少 5 日有紀錄，而且一半以上个日仔所有數字攏係 4 个倍數
+ * （或八成以上係 2 个倍數）。正常資料一日有十過个數字，碰啱攏係雙數个機會低到可以毋計。
+ */
+function detectStatsDoubling(stats, cutoff = STATS_DOUBLING_CUTOFF) {
+  if (!stats || typeof stats !== 'object') return null;
+  const exps = {};
+  let days = 0, atLeast1 = 0, atLeast2 = 0;
+  for (const day of Object.keys(stats)) {
+    if (!(day < cutoff) || !Array.isArray(stats[day])) continue;
+    const e = powerOfTwoExponent(stats[day]);
+    if (e < 0) continue;
+    days++;
+    if (e >= 1) atLeast1++;
+    if (e >= 2) atLeast2++;
+    if (e > 0) exps[day] = e;
+  }
+  if (days < STATS_DOUBLING_MIN_DAYS) return null;
+  if (!(atLeast2 / days >= 0.5 || atLeast1 / days >= 0.8)) return null;
+  return Object.keys(exps).length ? exps : null;
+}
+
+function divideByPowerOfTwo(arr, exp) {
+  if (!Array.isArray(arr)) return arr;
+  const own = powerOfTwoExponent(arr);
+  const use = own < 0 ? exp : Math.min(exp, own); // 除毋盡个就少除，數字永遠係整數
+  if (use <= 0) return [...arr];
+  const d = 2 ** use;
+  return arr.map((v) => (typeof v === 'number' ? v / d : v));
+}
+
+/**
+ * 依 detectStatsDoubling 算出來个倍數，把每日戰績摎各腔級戰績除轉來。純函式，毋改原物件。
+ * @returns {{stats: Object, byLevel: Object}}
+ */
+function repairDoubledStats(stats, byLevel, exps) {
+  const outStats = {};
+  for (const day of Object.keys(stats || {})) {
+    outStats[day] = exps && exps[day] ? divideByPowerOfTwo(stats[day], exps[day]) : stats[day];
+  }
+  const outByLevel = {};
+  for (const day of Object.keys(byLevel || {})) {
+    const dayObj = byLevel[day];
+    if (!exps || !exps[day] || !dayObj || typeof dayObj !== 'object') { outByLevel[day] = dayObj; continue; }
+    outByLevel[day] = {};
+    for (const level of Object.keys(dayObj)) {
+      outByLevel[day][level] = divideByPowerOfTwo(dayObj[level], exps[day]);
+    }
+  }
+  return { stats: outStats, byLevel: outByLevel };
+}
+
+/** 雲端／匯入个戰績：有加倍就除轉來（原本个先存一份備份），無就原樣回。 */
+function repairIncomingDoubledStats(stats, byLevel) {
+  const exps = detectStatsDoubling(stats);
+  if (!exps) return { stats: stats || {}, byLevel: byLevel || {} };
+  try {
+    const key = 'hakkaDailyStatsCloud' + STATS_REPAIR_BACKUP_SUFFIX;
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify({ daily_stats: stats, daily_stats_by_level: byLevel || {} }));
+    }
+  } catch (e) { /* 備份失敗（容量）毋擋修正 */ }
+  console.log('[CloudSync] 雲端戰績有加倍，除轉來再合併');
+  return repairDoubledStats(stats, byLevel || {}, exps);
+}
+
+/**
+ * 本機戰績（連同已同步基準）有加倍就除轉來；改以前先存備份。網頁載入時跑一擺，
+ * 有修就回 true。修過以後特徵無了，再跑也毋會再除。
+ */
+function repairStoredDoubledStats() {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const read = (k) => JSON.parse(localStorage.getItem(k) || '{}');
+    const stats = read('hakkaDailyStats');
+    const exps = detectStatsDoubling(stats);
+    if (!exps) return false;
+    const byLevel = read('hakkaDailyStatsByLevel');
+    if (localStorage.getItem('hakkaDailyStats' + STATS_REPAIR_BACKUP_SUFFIX) === null) {
+      localStorage.setItem('hakkaDailyStats' + STATS_REPAIR_BACKUP_SUFFIX, JSON.stringify(stats));
+      localStorage.setItem('hakkaDailyStatsByLevel' + STATS_REPAIR_BACKUP_SUFFIX, JSON.stringify(byLevel));
+    }
+    const fixed = repairDoubledStats(stats, byLevel, exps);
+    const fixedSynced = repairDoubledStats(read('hakkaDailyStatsSynced'), read('hakkaDailyStatsByLevelSynced'), exps);
+    localStorage.setItem('hakkaDailyStats', JSON.stringify(fixed.stats));
+    localStorage.setItem('hakkaDailyStatsByLevel', JSON.stringify(fixed.byLevel));
+    localStorage.setItem('hakkaDailyStatsSynced', JSON.stringify(fixedSynced.stats));
+    localStorage.setItem('hakkaDailyStatsByLevelSynced', JSON.stringify(fixedSynced.byLevel));
+    console.log('[CloudSync] 本機戰績有加倍，已除轉來（原本个存在 hakkaDailyStats' + STATS_REPAIR_BACKUP_SUFFIX + '）');
+    return true;
+  } catch (e) {
+    console.warn('[CloudSync] 戰績加倍修正失敗:', e);
+    return false;
+  }
 }
 
 /**
@@ -1972,8 +2098,14 @@ if (typeof document !== 'undefined') {
   });
 }
 
+// 載入就修本機戰績个加倍（同步以前做，合併時正用得著修好个基準）
+repairStoredDoubledStats();
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    detectStatsDoubling,
+    repairDoubledStats,
+    repairStoredDoubledStats,
     exportCurrentSyncData,
     applyIncomingSyncData,
     compressSyncDataToUrl,

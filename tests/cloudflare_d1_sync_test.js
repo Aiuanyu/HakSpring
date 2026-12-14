@@ -171,8 +171,8 @@ const readJson = async (resp) => JSON.parse(await resp.text());
 
   // ===== 5. 用戶端：金鑰工具 =====
   const db = new MockD1();
-  function makeDevice(label) {
-    const store = new Map();
+  function makeDevice(label, seed = {}) {
+    const store = new Map(Object.entries(seed));
     const ctx = vm.createContext({ console: { log() {}, warn() {}, error() {} }, setInterval() {}, clearInterval() {}, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, crypto, Date, JSON, AbortController });
     ctx.window = ctx;
     ctx.document = { addEventListener() {}, getElementById() { return null; }, visibilityState: 'visible' };
@@ -262,6 +262,91 @@ const readJson = async (resp) => JSON.parse(await resp.text());
     const D = makeDevice('D'); let called = false; D.fetch = async () => { called = true; };
     await D.syncFromCloud(); assert.strictEqual(await D.syncToCloud(), false); assert.strictEqual(called, false);
     console.log('  ✅ 6. 兩台裝置對跑（拉取合併、409 重試、隔離、無金鑰毋連線）PASS');
+  }
+
+  // ===== 6b. 戰績：舊同步漏洞造成个加倍，一次性除轉來；中斷个頭擺同步毋再加倍 =====
+  {
+    const KEY_S = 'SSSSRRRRQQQQPPPPNNNNMMMMKKKK3333';
+    // 真實个日仔：每日至少一个奇數，毋會被誤認做加倍
+    const real = {
+      '2026-08-01': [21, 20, 5, 16, 7, 0, 3, 5, 6, 0, 0, 1, 0, 0],
+      '2026-08-02': [13, 13, 13, 0, 4, 2, 2, 3, 2, 0],
+      '2026-08-20': [40, 37, 10, 30, 9, 8, 7, 8, 8, 0, 1, 0, 2, 0],
+      '2026-09-10': [9, 9, 9, 0, 2, 2, 2, 2, 1],
+      '2026-09-30': [30, 29, 30, 0, 6, 6, 6, 6, 6],
+      '2026-10-05': [17, 15, 7, 10, 4, 3, 3, 4, 3],
+      '2026-10-11': [5, 5, 5, 0, 1, 1, 1, 1, 1],
+      '2026-10-20': [12, 11, 6, 6, 2, 2, 4, 2, 2],
+      '2026-12-13': [8, 7, 4, 4, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0],
+    };
+    const factor = { '2026-08-01': 32, '2026-08-02': 32, '2026-08-20': 16, '2026-09-10': 8, '2026-09-30': 4, '2026-10-05': 4 };
+    const inflate = (obj) => {
+      const out = {};
+      for (const d of Object.keys(obj)) out[d] = obj[d].map((v) => v * (factor[d] || 1));
+      return out;
+    };
+    const realLevel = {};
+    for (const d of Object.keys(real)) realLevel[d] = { 四基: real[d].map((v) => v), 海中高: real[d].map((v) => (v % 2 ? v : v / 2)) };
+    const inflateLevel = (obj) => {
+      const out = {};
+      for (const d of Object.keys(obj)) { out[d] = {}; for (const l of Object.keys(obj[d])) out[d][l] = obj[d][l].map((v) => v * (factor[d] || 1)); }
+      return out;
+    };
+    const inflated = inflate(real), inflatedLevel = inflateLevel(realLevel);
+    const tools = makeDevice('stats-tools');
+    const plain = (o) => JSON.parse(JSON.stringify(o));
+
+    // 純函式：認出倍數、除轉來、修過个毋會再除、正常資料毋會動
+    const exps = plain(tools.detectStatsDoubling(inflated));
+    assert.deepStrictEqual(exps, { '2026-08-01': 5, '2026-08-02': 5, '2026-08-20': 4, '2026-09-10': 3, '2026-09-30': 2, '2026-10-05': 2 }, '認出每日加倍幾擺');
+    const fixed = plain(tools.repairDoubledStats(inflated, inflatedLevel, exps));
+    assert.deepStrictEqual(fixed.stats, real, '每日戰績除轉來');
+    assert.deepStrictEqual(fixed.byLevel, realLevel, '各腔級戰績除轉來');
+    assert.strictEqual(tools.detectStatsDoubling(fixed.stats), null, '修過个毋會再除');
+    assert.strictEqual(tools.detectStatsDoubling(real), null, '正常資料毋會動');
+    assert.strictEqual(tools.detectStatsDoubling({ '2026-08-01': [4, 4, 0, 4] }), null, '日仔忒少毋判斷');
+
+    // 載入時修本機：戰績、基準攏除轉來，原本个留備份
+    const E = makeDevice('E', {
+      hakkaDailyStats: JSON.stringify(inflated),
+      hakkaDailyStatsByLevel: JSON.stringify(inflatedLevel),
+      hakkaDailyStatsSynced: JSON.stringify(inflated),
+      hakkaDailyStatsByLevelSynced: JSON.stringify(inflatedLevel),
+    });
+    assert.deepStrictEqual(JSON.parse(E.store.get('hakkaDailyStats')), real, '本機戰績除轉來');
+    assert.deepStrictEqual(JSON.parse(E.store.get('hakkaDailyStatsByLevel')), realLevel, '本機腔級戰績除轉來');
+    assert.deepStrictEqual(JSON.parse(E.store.get('hakkaDailyStatsSynced')), real, '基準共樣除轉來');
+    assert.deepStrictEqual(JSON.parse(E.store.get('hakkaDailyStatsBackup20261214')), inflated, '原本个留備份');
+
+    // 雲端還係加倍个（舊版裝置推上去）：新版拉下來除轉來，再推上去修好雲端
+    await call(server.onRequestPost, { db, key: KEY_S, body: { data: { daily_stats: inflated, daily_stats_by_level: inflatedLevel }, base_updated_at: 0 } });
+    assert.ok(E.setSyncKey(KEY_S));
+    await E.syncFromCloud();
+    const cloudRow = () => JSON.parse([...db.rows.values()].find((r) => r.data.includes('"2026-08-01"')).data);
+    assert.deepStrictEqual(cloudRow().daily_stats, real, '雲端戰績修好');
+    assert.deepStrictEqual(cloudRow().daily_stats_by_level, realLevel, '雲端腔級戰績修好');
+    assert.deepStrictEqual(JSON.parse(E.store.get('hakkaDailyStats')), real, '合併後本機毋會變兩倍');
+    assert.ok(E.store.get('hakkaDailyStatsCloudBackup20261214'), '雲端原本个也留備份');
+
+    // 新網址頭擺同步：推送失敗（像推到一半關頁）→ 下擺同步毋會把整份歷史再加一擺
+    const F = makeDevice('F', { hakkaFamiliarity: JSON.stringify({ f: [1, 1] }) });
+    assert.ok(F.setSyncKey(KEY_S));
+    const realFetch = F.fetch;
+    F.fetch = async (url, init) => (init.method === 'POST' ? { status: 503, ok: false, json: async () => ({}) } : realFetch(url, init));
+    await F.syncFromCloud();
+    assert.deepStrictEqual(JSON.parse(F.store.get('hakkaDailyStats')), real, '拉著雲端戰績');
+    assert.deepStrictEqual(JSON.parse(F.store.get('hakkaDailyStatsSynced')), real, '推失敗：基準係雲端个數字，毋係空个');
+    // 失敗期間又答一題
+    const today = JSON.parse(F.store.get('hakkaDailyStats'));
+    today['2026-12-14'] = [1, 1, 0, 1, 1];
+    F.store.set('hakkaDailyStats', JSON.stringify(today));
+    F.fetch = realFetch;
+    await F.syncFromCloud();
+    const expected = { ...real, '2026-12-14': [1, 1, 0, 1, 1] };
+    assert.deepStrictEqual(JSON.parse(F.store.get('hakkaDailyStats')), expected, '重新同步：歷史毋會加倍，新答个題目有算');
+    assert.deepStrictEqual(cloudRow().daily_stats, expected, '雲端也正確');
+    assert.deepStrictEqual(JSON.parse(F.store.get('hakkaDailyStatsSynced')), expected, '推成功：基準記推上去个該份');
+    console.log('  ✅ 6b. 戰績加倍：認出、除轉來、留備份、修雲端；中斷个頭擺同步毋再加倍 PASS');
   }
 
   // ===== 7. 接線：殘留个舊路徑愛清掉 =====
