@@ -172,6 +172,15 @@ async function runTests() {
     assert.strictEqual(q.optionSyllables[q.correctHpp], q.targetSyllable);
   }
 
+  // 混合題新同音字答毋著：reps／interval／ef 毋動，淨排天光日（毋好照 SM-2 hard 加 reps）
+  const srsCode = fs.readFileSync(path.join(__dirname, '../js/game/srs.js'), 'utf8');
+  const { computeSM2: sm2, computeSyllableSoftMiss } = new Function(`${srsCode}; return { computeSM2, computeSyllableSoftMiss };`)();
+  const learned = { ef: 250, interval: 15, reps: 3, due: 200 };
+  const soft = computeSyllableSoftMiss(learned, 200);
+  assert.deepStrictEqual(soft, { ef: 250, interval: 15, reps: 3, due: 201 }, '輕失誤毋改 reps／interval／ef，due＝今晡＋1');
+  const hard = sm2(learned, 'hard', 200);
+  assert.ok(hard.reps > soft.reps && hard.due > soft.due, 'SM-2 hard 會加 reps 拉後，輕失誤毋好照佢');
+
   console.log('syllable_card_test.js: all assertions passed');
 }
 
