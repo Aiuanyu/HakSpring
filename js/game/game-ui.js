@@ -1734,13 +1734,49 @@ async function handleAnswer(selectedOption, btnElement) {
   }
 
   // 自動捲動到評估區，讓評估區保持在上緣。
-  // 答錯時提示區（例句羅馬字等）常常忒長，改捲到看得著「下一題」鈕（看得著就毋捲），毋使自家再往下滑（平哥 20261214）
+  // 答錯時提示區（例句羅馬字等）常常忒長，改捲到「下一題」鈕歸隻完全出現、下背還留一息仔空，毋使自家再往下滑（平哥 20261214）
   const wrongNextBtn = feedback.querySelector('.game-next-btn');
   if (wrongNextBtn) {
-    requestAnimationFrame(() => wrongNextBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    scrollNextBtnFullyIntoView(wrongNextBtn);
   } else {
     feedback.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+}
+
+// 捲到「下一題」鈕歸隻看得著，下背留 NEXT_BTN_BOTTOM_GAP 個 px。
+// 先排版好正量，過一下仔再量一擺（例句羅馬字、圖片等可能後來正撐高），還係無全出現就再捲。
+const NEXT_BTN_BOTTOM_GAP = 24;
+function findScrollParent(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+function scrollNextBtnFullyIntoView(btn, attempt = 0) {
+  requestAnimationFrame(() => {
+    if (!btn.isConnected) return;
+    const scroller = findScrollParent(btn);
+    const btnRect = btn.getBoundingClientRect();
+    let viewTop = 0;
+    let viewBottom = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (scroller) {
+      const r = scroller.getBoundingClientRect();
+      viewTop = Math.max(viewTop, r.top);
+      viewBottom = Math.min(viewBottom, r.bottom);
+    }
+    const overflow = btnRect.bottom + NEXT_BTN_BOTTOM_GAP - viewBottom;
+    if (overflow > 1) {
+      if (scroller) scroller.scrollBy({ top: overflow, behavior: 'smooth' });
+      else window.scrollBy({ top: overflow, behavior: 'smooth' });
+    } else if (btnRect.top < viewTop) {
+      // 鈕在頂高看毋著（少見），就捲到佢上緣
+      const up = btnRect.top - viewTop - NEXT_BTN_BOTTOM_GAP;
+      if (scroller) scroller.scrollBy({ top: up, behavior: 'smooth' });
+      else window.scrollBy({ top: up, behavior: 'smooth' });
+    }
+    if (attempt < 1) setTimeout(() => scrollNextBtnFullyIntoView(btn, attempt + 1), 700);
+  });
 }
 
 async function saveProgressAndNext(lastResult) {
