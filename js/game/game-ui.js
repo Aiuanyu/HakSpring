@@ -1733,8 +1733,14 @@ async function handleAnswer(selectedOption, btnElement) {
     feedback.appendChild(nextBtn);
   }
 
-  // 自動捲動到評估區，讓評估區保持在上緣
-  feedback.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // 自動捲動到評估區，讓評估區保持在上緣。
+  // 答錯時提示區（例句羅馬字等）常常忒長，改捲到看得著「下一題」鈕（看得著就毋捲），毋使自家再往下滑（平哥 20261214）
+  const wrongNextBtn = feedback.querySelector('.game-next-btn');
+  if (wrongNextBtn) {
+    requestAnimationFrame(() => wrongNextBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  } else {
+    feedback.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 async function saveProgressAndNext(lastResult) {
