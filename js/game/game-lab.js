@@ -14,7 +14,8 @@
   const DIALECTS = [['四', '四縣'], ['南', '南四縣'], ['海', '海陸'], ['大', '大埔'], ['平', '饒平'], ['安', '詔安']];
   const LEVELS = [['基', '基礎'], ['初', '初級'], ['中', '中級'], ['中高', '中高'], ['高', '高級'], ['教典', '教典']];
   const CAT_NAMES = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調', x: '混合' };
-  const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題' };
+  const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題', a: '配對題' };
+  const PAIR_FACE_NAMES = { m: '詞↔華語', p: '詞↔拼音', l: '聲音↔詞' };
   const NOTE_KEY = 'gameLabNotes';   // sessionStorage：記下个問題題
   const STATE_KEY = 'gameLabState';  // sessionStorage：上擺个腔級摎選項
   const FAR_DUE = 9999999;
@@ -30,7 +31,7 @@
   const ui = {
     dialect: saved.dialect || '四',
     level: saved.level || '基',
-    types: { m: true, p: true, k: true, s: true, ...(saved.types || {}) },
+    types: { m: true, p: true, k: true, s: true, a: true, ...(saved.types || {}) },
     forceCompose: !!saved.forceCompose,
     batch: saved.batch || 3
   };
@@ -134,10 +135,10 @@
     const b = addToggle(row('level'), name, () => (ui.dialect === '南' ? '教典' : ui.level) === code, () => { ui.level = code; start(); });
     b._isDisabled = () => ui.dialect === '南' && code !== '教典'; // 南四縣淨有教典
   }
-  for (const code of ['m', 'p', 'k', 's']) {
+  for (const code of ['m', 'p', 'k', 's', 'a']) {
     addToggle(row('types'), TYPE_NAMES[code], () => ui.types[code], () => {
       const next = { ...ui.types, [code]: !ui.types[code] };
-      if (!next.p && !next.s && !next.m && !next.k) return; // 至少留一種
+      if (!next.p && !next.s && !next.m && !next.k && !next.a) return; // 至少留一種
       ui.types = next;
       start();
     });
@@ -204,6 +205,7 @@
     me.rest = me.rest.filter(w => !chosen.has(w));
     me.batches++;
     me.batchWords = words;
+    me.pairDone = false; // 一批出一關配對
     for (const w of words) {
       if (!me.learned.includes(w)) me.learned.push(w);
       if (ui.types.s) {
@@ -243,6 +245,11 @@
         const produced = new Set(qs.map(q => q.progressKey));
         for (const key of [...me.pending]) if (!produced.has(key)) me.pending.delete(key); // 產毋出題个音節
         round.push(...qs);
+      }
+      // 配對關：一批一關，用學過个詞（湊毋夠四對就等下一批）
+      if (ui.types.a && !me.pairDone && me.learned.length >= PAIR_STAGE_MIN) {
+        const stage = buildPairStage(shuffled(me.learned));
+        if (stage) { me.pairDone = true; round.push(stage); }
       }
       if (me !== lab) return;
       if (round.length > 0) pushQuestions(shuffled(round));
@@ -315,6 +322,10 @@
 
   // ── 題目細節摎問題清單 ────────────────────────────────
   function describe(q) {
+    if (q.type === 'a') {
+      const pairs = q.pairWords.map(w => `${w.客家語}（${w.客語標音_顯示 || w.標音}）${q.pairFace === 'm' ? '＝' + w.華語詞義 : ''}`);
+      return `${TYPE_NAMES.a}｜${PAIR_FACE_NAMES[q.pairFace]}｜${pairs.join('、')}`;
+    }
     const w = q.targetWord;
     const head = `${w.dataVarName} ${w.編號}｜${w.客家語}｜${w.客語標音_顯示 || w.標音}`;
     if (q.type === 'k') {

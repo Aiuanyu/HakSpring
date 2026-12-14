@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.10.3';
+const QUESTION_GEN_VERSION = '4.11.0';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -428,8 +428,12 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
     return getRandomItems(pool, Math.min(pool.length, needed));
   };
 
+  // 配對（a）係另外一關，用 picked 以外个詞，毋參加逐詞配題型（見下背「配對小關」）
+  const wordTypes = (types || ['m']).filter(t => t !== 'a');
+  const wantPairStage = (types || []).includes('a');
+
   // 有沒有勾「副題型」（m 以外）？有的話，復習優先時要讓「已解鎖詞用副題型再練」贏過「灌新詞」。
-  const hasSubType = (types || ['m']).some(t => t !== 'm');
+  const hasSubType = wordTypes.some(t => t !== 'm');
 
   let picked = [];
 
@@ -531,7 +535,7 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // 每局每種題型設上限（平哥 20261213 定）：新題型（如打拼音）所有舊詞个次數都係 0，
   // 淨看「練最少」會歸局都派去佢；上限到了就改出下一個練最少个題型，全部到頂正毋管上限。
   const session = [];
-  const selected = (types && types.length) ? types : ['m'];
+  const selected = wordTypes.length ? wordTypes : ['m'];
   const wordTypeCount = Math.max(1, selected.filter(t => t !== 's').length);
   const perTypeCap = Math.max(2, Math.ceil(picked.length / wordTypeCount));
   const roundTypeCounts = {};
@@ -588,7 +592,7 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   const MAX_PLANTING = 5; // 一局最多加開 5 題，避免全新詞時局長爆到 20
   const PLANTING_GAP = 3; // 與 |m 題至少隔幾題
   // 打拼音（k）愛記得歸隻詞个音，頭擺看著个詞毋好同局就考，留後擺復習正出
-  const otherTypes = (types || ['m']).filter(t => t !== 'm' && t !== 'k');
+  const otherTypes = wordTypes.filter(t => t !== 'm' && t !== 'k');
   if (otherTypes.length > 0) {
     let planted = 0;
     for (let i = 0; i < session.length && planted < MAX_PLANTING; i++) {
@@ -640,6 +644,24 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
     }
   }
 
+  // ── 配對小關（看板 C1 階段 2）：一局一關，用這局無出著个已學詞 ──
+  // 先揀到期个（欠越久越先），無夠正用未到期个（同上背湊數池共樣：排除 interval > 30、今晡日復習過个）。
+  if (wantPairStage) {
+    const usedKeys = new Set(picked.map(x => x.word.progressKey));
+    const byDue = (a, b) => getEffectiveDue(a) - getEffectiveDue(b);
+    const pairCandidates = [...dueWords].sort(byDue)
+      .concat([...notDueWords].sort(byDue))
+      .filter(x => !usedKeys.has(x.word.progressKey))
+      .map(x => x.word);
+    const pairStage = buildPairStage(pairCandidates);
+    if (pairStage) {
+      const pos = orderMode === 'sequential'
+        ? Math.floor(session.length / 2)
+        : Math.floor(Math.random() * (session.length + 1));
+      session.splice(pos, 0, pairStage);
+    }
+  }
+
   return session;
   } finally {
     if (typeof endFamiliarityBatch === 'function') {
@@ -649,6 +671,96 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
       endProgressBatch();
     }
   }
+}
+
+// =====================================================================
+// 配對小關（看板 C1 階段 2，Tap the pairs）
+// =====================================================================
+// 一關 4–5 對，同一套引擎換卡面：客話詞 ↔ 華語義（m）、客話詞 ↔ 拼音（p）、聲音 ↔ 客話詞（l）。
+// 平哥 R2：配對係一局裡肚个獨立小關，每一對各記一擺 SM-2（記在該詞个詞卡 |m 上，題型碼 a）。
+// 規則：同音字、同詞个其他合法讀音毋好同時上桌（免得兩片都配得著）。
+const PAIR_STAGE_MAX = 5;
+const PAIR_STAGE_MIN = 4;
+const PAIR_FACES = ['m', 'p', 'l'];
+const PAIR_MEANING_MAX_CHARS = 20; // 教典个華語義常常係一整句解說，忒長个毋上桌
+const PAIR_PINYIN_MAX_SYLLABLES = 3;
+
+function pairWordText(word) {
+  return cleanClozeWord(word && word.客家語);
+}
+
+function pairMeaningText(word) {
+  return String((word && word.華語詞義) || '').trim().replace(/[。．.]+$/, '');
+}
+
+function pairPinyinSyllableCount(word) {
+  const clean = normalizeReadingForCompare(word.客語標音_顯示 || word.標音 || '');
+  return (clean.match(DISPLAY_SYLLABLE_REGEX) || []).length;
+}
+
+function isPairFaceEligible(word, face) {
+  if (!word || !pairWordText(word)) return false;
+  if (face === 'm') {
+    const meaning = pairMeaningText(word);
+    return meaning.length > 0 && meaning.length <= PAIR_MEANING_MAX_CHARS;
+  }
+  if (face === 'p') {
+    const n = pairPinyinSyllableCount(word);
+    return n > 0 && n <= PAIR_PINYIN_MAX_SYLLABLES;
+  }
+  if (face === 'l') return isEligibleForType(word, 'l');
+  return false;
+}
+
+/**
+ * 兩隻詞同時上桌會毋會分毋清：同字、讀音（含又讀、【】變體、斜線異讀）有重疊、華語義共樣抑係包來包去。
+ */
+function pairWordsConflict(a, b) {
+  if (pairWordText(a) === pairWordText(b)) return true;
+  const ra = getAllLegalPhoneticReadings(a);
+  for (const r of getAllLegalPhoneticReadings(b)) {
+    if (ra.has(r)) return true;
+  }
+  return isTooSimilar(pairMeaningText(a), pairMeaningText(b));
+}
+
+function shuffledIndices(n) {
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/**
+ * 從候選詞（照優先序排好）組一關配對。卡面隨機揀，揀个卡面湊毋夠 PAIR_STAGE_MIN 對就換下一種；
+ * 全部湊毋夠就回傳 null（這局無配對關）。
+ */
+function buildPairStage(candidates, { faces = PAIR_FACES, size = PAIR_STAGE_MAX } = {}) {
+  const faceOrder = shuffledIndices(faces.length).map(i => faces[i]);
+  for (const face of faceOrder) {
+    const chosen = [];
+    for (const word of candidates) {
+      if (chosen.length >= size) break;
+      if (!isPairFaceEligible(word, face)) continue;
+      if (chosen.some(other => other.progressKey === word.progressKey || pairWordsConflict(other, word))) continue;
+      chosen.push(word);
+    }
+    if (chosen.length >= PAIR_STAGE_MIN) {
+      return {
+        type: 'a',
+        pairFace: face,
+        pairWords: chosen,
+        leftOrder: shuffledIndices(chosen.length),
+        rightOrder: shuffledIndices(chosen.length),
+        targetWord: chosen[0], // 淨分共用欄位（腔級名等）用，毋係考這隻
+        options: [],
+        isNew: false
+      };
+    }
+  }
+  return null;
 }
 
 // ---- 遊戲音檔網址（20261203）----
@@ -1799,6 +1911,11 @@ if (typeof module !== 'undefined' && module.exports) {
     spellingTokenMatches,
     getDialectToneGlyphs,
     toneGlyphOf,
+    isPairFaceEligible,
+    pairWordsConflict,
+    buildPairStage,
+    PAIR_STAGE_MIN,
+    PAIR_STAGE_MAX,
     generateGameSession
   };
 }
