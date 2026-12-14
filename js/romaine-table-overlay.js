@@ -762,6 +762,7 @@
     noteInput.addEventListener('input', async () => {
       const hasNote = noteInput.value.trim().length > 0;
       tsWrap.hidden = !hasNote;
+      placePopover(); // ResizeObserver 以外再保險一擺
       if (hasNote && !tsRendered) {
         tsRendered = true;
         try {
@@ -786,6 +787,7 @@
               tsToken = '';
             },
           });
+          requestAnimationFrame(placePopover);
         } catch (err) {
           tsRendered = false;
           tsWrap.textContent = t('overlay.sylTurnstileErr', { msg: err && err.message ? err.message : t('overlay.retryLater') });
