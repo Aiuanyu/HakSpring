@@ -697,9 +697,9 @@ function renderQuestion() {
   const targetVarName = getQuestionDataVarName(question);
   const prefix = targetVarName ? `${getFullLevelName(targetVarName)} · ` : '';
   if (orderMode === 'sequential') {
-    document.getElementById('game-question-counter').textContent = `${prefix}題 ${currentQuestionIndex + 1} / ${currentSession.length} (編號：${question.targetWord.編號})`;
+    document.getElementById('game-question-counter').textContent = `${prefix}題 ${questionCounterText(currentSession, currentQuestionIndex)}${question.type === 'a' ? '' : ` (編號：${question.targetWord.編號})`}`;
   } else {
-    document.getElementById('game-question-counter').textContent = `${prefix}題 ${currentQuestionIndex + 1} / ${currentSession.length}`;
+    document.getElementById('game-question-counter').textContent = `${prefix}題 ${questionCounterText(currentSession, currentQuestionIndex)}`;
   }
   
   const newBadge = document.getElementById('game-new-badge');
@@ -1438,7 +1438,8 @@ function highlightDiff(wrongStr, correctStr) {
 // =====================================================================
 // 鍵盤：左排 1～5，右排 6～0（照 Duolingo 網頁版个排法）。
 // 一擺就配著个記 good；有配毋著過个（兩片都算）記 again。結算正記統計、按「下一題」正寫進度。
-const PAIR_FACE_LABEL = { m: '客話詞 ↔ 華語', p: '客話詞 ↔ 拼音', l: '聲音 ↔ 客話詞' };
+const PAIR_FACE_LABEL = { m: '客話詞 ↔ 華語', p: '客話詞 ↔ 拼音', l: '聲音 ↔ 客話詞', lp: '聲音 ↔ 拼音' };
+const pairLeftIsAudio = face => face === 'l' || face === 'lp';
 const PAIR_WRONG_FLASH_MS = 650;
 const pairKeyOf = n => (n === 10 ? '0' : String(n));
 
@@ -1465,13 +1466,13 @@ function playPairWordAudio(word) {
 function pairCardContent(question, word, side) {
   const face = question.pairFace;
   const span = document.createElement('span');
-  if ((side === 'left' && face !== 'l') || (side === 'right' && face === 'l')) {
+  if ((side === 'left' && !pairLeftIsAudio(face)) || (side === 'right' && face === 'l')) {
     span.className = 'game-pair-han';
     span.textContent = pairCleanWord(word);
   } else if (side === 'left') {
     span.className = 'game-pair-audio';
     span.innerHTML = '<i class="fas fa-volume-up" aria-hidden="true"></i>';
-  } else if (face === 'p') {
+  } else if (face === 'p' || face === 'lp') {
     span.className = 'pinyin-text game-roman game-pair-roman';
     span.innerHTML = formatGamePinyinWithSandhi(pairCleanPhonetic(word), getQuestionDataVarName({ targetWord: word }));
   } else {
@@ -1509,7 +1510,7 @@ function renderPairStage(question, container) {
       keyHint.setAttribute('aria-hidden', 'true');
       btn.appendChild(keyHint);
       btn.appendChild(pairCardContent(question, word, side));
-      if (side === 'left' && question.pairFace === 'l') btn.setAttribute('aria-label', `聲音 ${key}`);
+      if (side === 'left' && pairLeftIsAudio(question.pairFace)) btn.setAttribute('aria-label', `聲音 ${key}`);
       btn.addEventListener('click', () => onPairCardClick(question, btn));
       cards[side].push(btn);
       col.appendChild(btn);
@@ -1544,7 +1545,7 @@ function onPairCardClick(question, btn) {
   const idx = Number(btn.dataset.idx);
   const word = question.pairWords[idx];
   // 聲音卡：點著就播
-  if (side === 'left' && question.pairFace === 'l') playPairWordAudio(word);
+  if (side === 'left' && pairLeftIsAudio(question.pairFace)) playPairWordAudio(word);
 
   const sel = state.selected;
   if (!sel || sel.dataset.side === side) {
@@ -1563,7 +1564,7 @@ function onPairCardClick(question, btn) {
     state.matched.add(idx);
     [sel, btn].forEach(b => { b.classList.add('matched'); b.disabled = true; });
     // 聲音卡頭先點下去就播過吔，毋使重播
-    const justPlayed = question.pairFace === 'l' && side === 'left';
+    const justPlayed = pairLeftIsAudio(question.pairFace) && side === 'left';
     if (!justPlayed) playPairWordAudio(word);
     if (state.matched.size === question.pairWords.length) finishPairStage(question);
     return;
@@ -1662,8 +1663,17 @@ async function savePairStageProgress(question, todayEpochDay) {
 }
 
 // 一局个作答數：配對關一對算一題
+const questionAnswerCount = q => (q.type === 'a' ? (q.pairWords || []).length : 1);
 function sessionAnswerCount(session) {
-  return session.reduce((sum, q) => sum + (q.type === 'a' ? (q.pairWords || []).length : 1), 0);
+  return session.reduce((sum, q) => sum + questionAnswerCount(q), 0);
+}
+
+// 題數提示：摎結算共樣照作答數算，配對關顯示「5–9 / 18」（平哥 20261215：邊玩 14 題、結算 18 題對毋著）
+function questionCounterText(session, index) {
+  const start = session.slice(0, index).reduce((sum, q) => sum + questionAnswerCount(q), 0) + 1;
+  const n = session[index] ? questionAnswerCount(session[index]) : 1;
+  const here = n > 1 ? `${start}–${start + n - 1}` : String(start);
+  return `${here} / ${sessionAnswerCount(session)}`;
 }
 
 // 庭院水滴提示：短暫浮現在畫面下方，毋擋操作

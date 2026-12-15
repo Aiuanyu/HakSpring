@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.11.1';
+const QUESTION_GEN_VERSION = '4.11.2';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -688,7 +688,7 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
 // 規則：同音字、同詞个其他合法讀音毋好同時上桌（免得兩片都配得著）。
 const PAIR_STAGE_MAX = 5;
 const PAIR_STAGE_MIN = 4;
-const PAIR_FACES = ['m', 'p', 'l'];
+const PAIR_FACES = ['m', 'p', 'l', 'lp']; // lp：聲音 ↔ 拼音（平哥 20261215）
 const PAIR_MEANING_MAX_CHARS = 20; // 教典个華語義常常係一整句解說，忒長个毋上桌
 const PAIR_PINYIN_MAX_SYLLABLES = 3;
 
@@ -716,6 +716,7 @@ function isPairFaceEligible(word, face) {
     return n > 0 && n <= PAIR_PINYIN_MAX_SYLLABLES;
   }
   if (face === 'l') return isEligibleForType(word, 'l');
+  if (face === 'lp') return isPairFaceEligible(word, 'p') && isEligibleForType(word, 'l');
   return false;
 }
 

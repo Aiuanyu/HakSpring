@@ -15,7 +15,7 @@
   const LEVELS = [['基', '基礎'], ['初', '初級'], ['中', '中級'], ['中高', '中高'], ['高', '高級'], ['教典', '教典']];
   const CAT_NAMES = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調', x: '混合' };
   const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題', a: '配對題' };
-  const PAIR_FACE_NAMES = { m: '詞↔華語', p: '詞↔拼音', l: '聲音↔詞' };
+  const PAIR_FACE_NAMES = { m: '詞↔華語', p: '詞↔拼音', l: '聲音↔詞', lp: '聲音↔拼音' };
   const NOTE_KEY = 'gameLabNotes';   // sessionStorage：記下个問題題
   const STATE_KEY = 'gameLabState';  // sessionStorage：上擺个腔級摎選項
   const FAR_DUE = 9999999;

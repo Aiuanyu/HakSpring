@@ -56,7 +56,7 @@ const readingsOverlap = (a, b) => {
 };
 function assertStageOk(stage, label) {
   assert.strictEqual(stage.type, 'a', label);
-  assert.ok(['m', 'p', 'l'].includes(stage.pairFace), `${label} 卡面`);
+  assert.ok(['m', 'p', 'l', 'lp'].includes(stage.pairFace), `${label} 卡面`);
   const ws = stage.pairWords;
   assert.ok(ws.length >= qg.PAIR_STAGE_MIN && ws.length <= qg.PAIR_STAGE_MAX, `${label} 對數 ${ws.length}`);
   assert.deepStrictEqual([...stage.leftOrder].sort(), ws.map((_, i) => i), `${label} 左排順序`);
@@ -76,7 +76,7 @@ function assertStageOk(stage, label) {
 // ── 1. 六腔認證＋教典：隨機 30 隻候選詞組一關 ──
 const LEVELS = ['基', '初', '中', '中高', '高'];
 const DIALECTS = ['四', '南', '海', '大', '平', '安'];
-const faceCount = { m: 0, p: 0, l: 0 };
+const faceCount = { m: 0, p: 0, l: 0, lp: 0 };
 for (const d of DIALECTS) {
   const sets = [];
   if (d !== '南') for (const lv of LEVELS) sets.push([d + lv, load(latest('data/cert', d + lv), d + lv)]);
@@ -95,7 +95,7 @@ for (const d of DIALECTS) {
   assert.ok(built / tried > 0.97, `${d} 組得成个比例 ${built}/${tried}`);
   console.log(`${d}：組得成 ${built}/${tried}`);
 }
-assert.ok(faceCount.m > 0 && faceCount.p > 0 && faceCount.l > 0, `三種卡面都會出：${JSON.stringify(faceCount)}`);
+assert.ok(Object.values(faceCount).every(c => c > 0), `四種卡面都會出：${JSON.stringify(faceCount)}`);
 
 // ── 2. 同音字、同字毋同時上桌 ──
 const siJi = load(latest('data/cert', '四基'), '四基');
@@ -144,6 +144,7 @@ assert.ok(qg.pairWordsConflict({ 客家語: '食飯', 客語標音_顯示: 'siid
 assert.strictEqual(qg.buildPairStage(siJi.slice(0, 3)), null, '三隻詞組毋成一關');
 assert.ok(!qg.isPairFaceEligible({ 客家語: '飯盆頭', 客語標音_顯示: 'fan pǔn těu', 華語詞義: '用來炊煮米飯、盛裝飯菜的大型容器，也就是一般人家裡常用的飯鍋。' }, 'm'));
 assert.ok(!qg.isPairFaceEligible({ 客家語: '一二三四', 客語標音_顯示: 'id ngi sam si', 華語詞義: '數' }, 'p'), '四音節毋上拼音卡面');
+assert.ok(!qg.isPairFaceEligible({ 客家語: '一二三四', 客語標音_顯示: 'id ngi sam si', 華語詞義: '數' }, 'lp'), '四音節毋上聲音↔拼音卡面');
 
 // ── 4. 出題：一局一關，用這局無出著个已學詞 ──
 (async () => {
