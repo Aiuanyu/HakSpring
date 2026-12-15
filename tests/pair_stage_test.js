@@ -169,11 +169,45 @@ assert.ok(!qg.isPairFaceEligible({ 客家語: '一二三四', 客語標音_顯�
   assert.strictEqual(onlyPair.filter(q => q.type === 'a').length, 1, '淨勾配對也有一關');
   assert.ok(onlyPair.filter(q => q.type !== 'a').every(q => q.type === 'm'), '淨勾配對時，其他題退回詞義題');
 
-  // 已學个詞全部都在這局出過：無剩个詞就無配對關
+  // 學過个詞全部都在這局出過：用這局出過个詞再組（毋使另外湊）
   const small = pool.slice(0, 8);
   global.getWordsForDialectAndLevel = () => small;
   const tiny = await qg.generateGameSession('四', '四基', { types: ['m', 'a'], reviewOnly: true });
-  assert.ok(tiny.every(q => q.type !== 'a'), '詞忒少就無配對關');
+  assert.strictEqual(tiny.filter(q => q.type === 'a').length, 1, '學過个詞全部出過也有配對關');
+
+  // 學過个詞淨三隻：組毋成
+  const three = pool.slice(0, 3);
+  global.getWordsForDialectAndLevel = () => three.concat(siJi.slice(100, 140)); // 後背个詞無進度＝無學過
+  const none = await qg.generateGameSession('四', '四基', { types: ['m', 'a'], reviewOnly: true });
+  assert.ok(none.every(q => q.type !== 'a'), '學過个詞無夠 4 隻就無配對關');
+
+  // 20261215 平哥回報：今晡玩過幾局（詞都今晡復習過）、到期詞又分這局出淨，配對關就無出。
+  // 一般局（非純復習）：40 隻學過，10 隻到期，其他 30 隻今晡復習過抑係長天期
+  const mixed = siJi.slice(200, 240);
+  const mixedProgress = Object.fromEntries(mixed.map((w, i) => {
+    if (i < 10) return [w.progressKey, { ef: 250, interval: 3, reps: 5, due: today - 1, typeReps: { m: 5 }, typeLastGrade: { m: 'good' } }];
+    if (i < 30) return [w.progressKey, { ef: 250, interval: 4, reps: 5, due: today + 4, typeReps: { m: 5 }, typeLastGrade: { m: 'good' } }]; // 今晡復習過
+    return [w.progressKey, { ef: 250, interval: 60, reps: 9, due: today + 40, typeReps: { m: 9 }, typeLastGrade: { m: 'good' } }];
+  }));
+  global.getProgress = async key => mixedProgress[key] || null;
+  global.getWordsForDialectAndLevel = () => mixed.concat(siJi.slice(300, 340));
+  for (let round = 0; round < 20; round++) {
+    const session = await qg.generateGameSession('四', '四基', { types: ['m', 'd', 'a'] });
+    const stages = session.filter(q => q.type === 'a');
+    assert.strictEqual(stages.length, 1, '今晡玩過幾局也愛有配對關');
+    const st = stages[0];
+    assertStageOk(st, '今晡玩過');
+    assert.strictEqual(st.pairDue.length, st.pairWords.length, 'pairDue 逐對都有');
+    st.pairWords.forEach((w, i) => {
+      assert.ok(mixedProgress[w.progressKey], `${w.客家語} 愛係學過个詞`);
+      assert.strictEqual(st.pairDue[i], mixedProgress[w.progressKey].due <= today, `${w.客家語} 到期標記`);
+    });
+    const otherKeys = new Set(session.filter(q => q.type !== 'a').map(q => q.targetWord.progressKey));
+    const unusedLearned = mixed.filter(w => !otherKeys.has(w.progressKey));
+    if (unusedLearned.length >= 30) {
+      assert.ok(st.pairWords.every(w => !otherKeys.has(w.progressKey)), '這局以外个學過詞夠多時毋重複');
+    }
+  }
 
   console.log(`配對關測試全部通過（卡面次數 ${JSON.stringify(faceCount)}）`);
 })().catch(e => { console.error(e); process.exit(1); });

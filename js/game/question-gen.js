@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.11.0';
+const QUESTION_GEN_VERSION = '4.11.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -647,14 +647,21 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // ── 配對小關（看板 C1 階段 2）：一局一關，用這局無出著个已學詞 ──
   // 先揀到期个（欠越久越先），無夠正用未到期个（同上背湊數池共樣：排除 interval > 30、今晡日復習過个）。
   if (wantPairStage) {
+    // 候選：學過个詞全部做得上桌。這局無出著个先（到期 → 未到期 → 今晡復習過 → 長天期熟詞），
+    // 湊毋夠正用這局出過个詞。未到期个詞一擺就配著淨記題型次數、毋推 SM-2（見 game-ui.js savePairStageProgress）。
+    // 20261215 平哥回報玩兩三局都無出：舊版淨用這局以外个到期／30 日內未到期詞，今晡玩過幾局後就湊毋夠 4 隻。
     const usedKeys = new Set(picked.map(x => x.word.progressKey));
     const byDue = (a, b) => getEffectiveDue(a) - getEffectiveDue(b);
-    const pairCandidates = [...dueWords].sort(byDue)
-      .concat([...notDueWords].sort(byDue))
-      .filter(x => !usedKeys.has(x.word.progressKey))
-      .map(x => x.word);
-    const pairStage = buildPairStage(pairCandidates);
+    const learned = wordsWithM.filter(x => x.mProgress);
+    const unused = learned.filter(x => !usedKeys.has(x.word.progressKey));
+    const isDue = x => getEffectiveDue(x) <= todayEpochDay;
+    const rank = x => isDue(x) ? 0 : (x.mProgress.interval > 30 ? 3 : (reviewedToday(x) ? 2 : 1));
+    const ordered = list => [...list].sort((a, b) => (rank(a) - rank(b)) || byDue(a, b));
+    const pairPool = ordered(unused).concat(ordered(learned.filter(x => usedKeys.has(x.word.progressKey))));
+    const dueByKey = new Map(pairPool.map(x => [x.word.progressKey, isDue(x)]));
+    const pairStage = buildPairStage(pairPool.map(x => x.word));
     if (pairStage) {
+      pairStage.pairDue = pairStage.pairWords.map(w => !!dueByKey.get(w.progressKey));
       const pos = orderMode === 'sequential'
         ? Math.floor(session.length / 2)
         : Math.floor(Math.random() * (session.length + 1));

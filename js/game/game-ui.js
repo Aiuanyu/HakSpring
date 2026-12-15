@@ -1640,7 +1640,7 @@ function finishPairStage(question) {
   scrollNextBtnFullyIntoView(nextBtn);
 }
 
-// 配對關寫進度：逐隻詞照有無配毋著過記 good／again（詞卡 |m，題型 a）
+// 配對關寫進度：逐隻詞照有無配毋著過記 good／again（詞卡 |m，題型 a）；未到期个詞配著毋推 SM-2
 async function savePairStageProgress(question, todayEpochDay) {
   const missed = (question.pairState && question.pairState.missed) || new Set();
   for (let i = 0; i < question.pairWords.length; i++) {
@@ -1652,7 +1652,11 @@ async function savePairStageProgress(question, todayEpochDay) {
     if (typeReps.m == null && existingProgress.reps != null) typeReps.m = existingProgress.reps;
     typeReps.a = nextTypeRepCount(typeReps.a, 0);
     const typeLastGrade = { ...(existingProgress.typeLastGrade || {}), a: grade };
-    const newState = computeSM2(existingProgress, grade, todayEpochDay);
+    // 未到期个詞（出題時 pairDue 記 false）一擺就配著：淨記題型，毋推 SM-2；配毋著照記 again
+    const notDue = Array.isArray(question.pairDue) && question.pairDue[i] === false;
+    const newState = (notDue && grade === 'good' && existingProgress.due != null)
+      ? existingProgress
+      : computeSM2(existingProgress, grade, todayEpochDay);
     await putProgress(wordKey, { ...newState, typeReps, typeLastGrade });
   }
 }
