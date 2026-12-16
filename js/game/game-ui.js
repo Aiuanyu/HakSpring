@@ -697,9 +697,9 @@ function renderQuestion() {
   const targetVarName = getQuestionDataVarName(question);
   const prefix = targetVarName ? `${getFullLevelName(targetVarName)} · ` : '';
   if (orderMode === 'sequential') {
-    document.getElementById('game-question-counter').textContent = `${prefix}題 ${currentQuestionIndex + 1} / ${currentSession.length} (編號：${question.targetWord.編號})`;
+    document.getElementById('game-question-counter').textContent = `${prefix}題 ${questionCounterText(currentSession, currentQuestionIndex)}${question.type === 'a' ? '' : ` (編號：${question.targetWord.編號})`}`;
   } else {
-    document.getElementById('game-question-counter').textContent = `${prefix}題 ${currentQuestionIndex + 1} / ${currentSession.length}`;
+    document.getElementById('game-question-counter').textContent = `${prefix}題 ${questionCounterText(currentSession, currentQuestionIndex)}`;
   }
   
   const newBadge = document.getElementById('game-new-badge');
@@ -707,7 +707,9 @@ function renderQuestion() {
 
   // 遊戲題目 ❤️ 收藏按鈕更新
   const gameFavBtn = document.getElementById('game-fav-btn');
-  if (gameFavBtn) {
+  // 配對關有幾隻詞，無單一个詞好收藏
+  if (gameFavBtn) gameFavBtn.style.display = question.type === 'a' ? 'none' : '';
+  if (gameFavBtn && question.type !== 'a') {
     const targetWord = question.targetWord;
     const currentVar = targetWord.dataVarName || getQuestionDataVarName(question);
     const wordId = targetWord['編號'] || targetWord['序號'] || '';
@@ -735,7 +737,7 @@ function renderQuestion() {
   // Apply pastel background color to modal dialog
   const gameModalDialog = document.querySelector('#gameModal .modal-dialog');
   if (gameModalDialog) {
-    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s', 'game-type-k');
+    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s', 'game-type-k', 'game-type-a');
     gameModalDialog.classList.add(`game-type-${question.type}`);
   }
 
@@ -753,7 +755,18 @@ function renderQuestion() {
   const cleanWord = question.cleanWord || (qVariants ? qVariants.cleanWord : question.targetWord.客家語);
   const cleanPhonetic = question.cleanPhonetic || (qVariants ? qVariants.cleanPhonetic : (question.targetWord.客語標音_顯示 || question.targetWord.標音));
 
-  if (question.type === 'p' || question.type === 'k') {
+  if (question.type === 'a') {
+    // 配對關：題幹淨講愛做麼个摎這關个卡面
+    pinyinElem.style.display = 'none';
+    targetWordElem.innerHTML = '';
+    const stem = document.createElement('div');
+    stem.className = 'game-pair-stem';
+    stem.textContent = '點兩片相配个卡仔';
+    const faceLine = document.createElement('div');
+    faceLine.className = 'game-mandarin-translation';
+    faceLine.textContent = PAIR_FACE_LABEL[question.pairFace] || '';
+    targetWordElem.append(stem, faceLine);
+  } else if (question.type === 'p' || question.type === 'k') {
     pinyinElem.style.display = 'none'; // hide pinyin in prompt for pinyin test
     const wordCompact = typeof buildVariantsCompactHTML === 'function'
       ? buildVariantsCompactHTML(question.targetWord.客家語, '', getQuestionDataVarName(question), { part: 'word' })
@@ -893,13 +906,16 @@ function renderQuestion() {
   
   if (question.type === 's' && question.compose) renderComposeBuilder(question, optionsContainer);
   if (question.type === 'k') renderSpellingInput(question, optionsContainer);
+  if (question.type === 'a') renderPairStage(question, optionsContainer);
 
   if (question.type === 'c') {
     optionsContainer.insertAdjacentHTML('afterend', '<div class="game-hint" style="margin-top: 15px; font-size: 0.85em; color: #888;">克漏字是以教材例句出題，所以若選項中剛好有適合的詞但非標準答案，還請別介意！</div>');
   }
   
-  // 題目出現時立刻播放音檔（音節卡也播整詞音，讓學習者聽音辨拼音）
-  if (question.type === 'c') {
+  // 題目出現時立刻播放音檔（音節卡也播整詞音，讓學習者聽音辨拼音）；配對關逐片卡仔自家播
+  if (question.type === 'a') {
+    currentQuestionAudioPromise = Promise.resolve();
+  } else if (question.type === 'c') {
     currentQuestionAudioPromise = playCurrentSentenceAudio();
   } else {
     currentQuestionAudioPromise = playCurrentQuestionAudio();
@@ -1417,6 +1433,249 @@ function highlightDiff(wrongStr, correctStr) {
   return result;
 }
 
+// =====================================================================
+// 配對小關（題型 a，看板 C1 階段 2）：左右兩排卡仔，點一片再點對面相配个一片
+// =====================================================================
+// 鍵盤：左排 1～5，右排 6～0（照 Duolingo 網頁版个排法）。
+// 一擺就配著个記 good；有配毋著過个（兩片都算）記 again。結算正記統計、按「下一題」正寫進度。
+const PAIR_FACE_LABEL = { m: '客話詞 ↔ 華語', p: '客話詞 ↔ 拼音', l: '聲音 ↔ 客話詞', lp: '聲音 ↔ 拼音' };
+const pairLeftIsAudio = face => face === 'l' || face === 'lp';
+const PAIR_WRONG_FLASH_MS = 650;
+const pairKeyOf = n => (n === 10 ? '0' : String(n));
+
+function pairCleanWord(word) {
+  const lv = (typeof getLineVariants === 'function') ? getLineVariants(word) : null;
+  return (lv && lv.cleanWord) || pairWordText(word);
+}
+
+function pairCleanPhonetic(word) {
+  const lv = (typeof getLineVariants === 'function') ? getLineVariants(word) : null;
+  return (lv && lv.cleanPhonetic) || word.客語標音_顯示 || word.標音 || '';
+}
+
+// 播一隻詞个詞音檔（配對關無題目大喇叭，逐片卡仔自家播）
+function playPairWordAudio(word) {
+  const url = gameWordAudioUrl(word);
+  if (!url) return Promise.resolve();
+  stopGameAudio();
+  const audio = new Audio(applyAudioProxy(url));
+  currentGameAudioElements.push(audio);
+  return audio.play().catch(e => console.warn('pair audio failed', e));
+}
+
+function pairCardContent(question, word, side) {
+  const face = question.pairFace;
+  const span = document.createElement('span');
+  if ((side === 'left' && !pairLeftIsAudio(face)) || (side === 'right' && face === 'l')) {
+    span.className = 'game-pair-han';
+    span.textContent = pairCleanWord(word);
+  } else if (side === 'left') {
+    span.className = 'game-pair-audio';
+    span.innerHTML = '<i class="fas fa-volume-up" aria-hidden="true"></i>';
+  } else if (face === 'p' || face === 'lp') {
+    span.className = 'pinyin-text game-roman game-pair-roman';
+    span.innerHTML = formatGamePinyinWithSandhi(pairCleanPhonetic(word), getQuestionDataVarName({ targetWord: word }));
+  } else {
+    span.className = 'game-pair-meaning';
+    span.textContent = pairMeaningText(word);
+  }
+  return span;
+}
+
+function renderPairStage(question, container) {
+  const words = question.pairWords;
+  const n = words.length;
+  const state = question.pairState = { selected: null, matched: new Set(), missed: new Set(), busy: false };
+  const board = document.createElement('div');
+  board.className = 'game-pairs';
+  board.setAttribute('role', 'group');
+  board.setAttribute('aria-label', `配對：${PAIR_FACE_LABEL[question.pairFace]}`);
+  const cards = { left: [], right: [] };
+
+  const makeColumn = (side, order, keyOffset) => {
+    const col = document.createElement('div');
+    col.className = `game-pairs-col game-pairs-${side}`;
+    order.forEach((wordIdx, pos) => {
+      const word = words[wordIdx];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'game-pair-card';
+      btn.dataset.side = side;
+      btn.dataset.idx = String(wordIdx);
+      const key = pairKeyOf(keyOffset + pos + 1);
+      btn.dataset.key = key;
+      const keyHint = document.createElement('span');
+      keyHint.className = 'game-pair-key';
+      keyHint.textContent = key;
+      keyHint.setAttribute('aria-hidden', 'true');
+      btn.appendChild(keyHint);
+      btn.appendChild(pairCardContent(question, word, side));
+      if (side === 'left' && pairLeftIsAudio(question.pairFace)) btn.setAttribute('aria-label', `聲音 ${key}`);
+      btn.addEventListener('click', () => onPairCardClick(question, btn));
+      cards[side].push(btn);
+      col.appendChild(btn);
+    });
+    return col;
+  };
+  board.appendChild(makeColumn('left', question.leftOrder, 0));
+  board.appendChild(makeColumn('right', question.rightOrder, n));
+  container.appendChild(board);
+  state.cards = cards;
+
+  const onKey = (e) => {
+    if (!board.isConnected || question.answered) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const btn = [...cards.left, ...cards.right].find(b => b.dataset.key === e.key);
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!btn.disabled) btn.click();
+  };
+  document.addEventListener('keydown', onKey, true);
+}
+
+function onPairCardClick(question, btn) {
+  const state = question.pairState;
+  if (!state || question.answered || state.busy || btn.disabled) return;
+  const side = btn.dataset.side;
+  const idx = Number(btn.dataset.idx);
+  const word = question.pairWords[idx];
+  // 聲音卡：點著就播
+  if (side === 'left' && pairLeftIsAudio(question.pairFace)) playPairWordAudio(word);
+
+  const sel = state.selected;
+  if (!sel || sel.dataset.side === side) {
+    if (sel) sel.classList.remove('selected');
+    if (sel === btn) { state.selected = null; return; }
+    btn.classList.add('selected');
+    state.selected = btn;
+    return;
+  }
+
+  // 對面已經揀好一片：比對
+  const otherIdx = Number(sel.dataset.idx);
+  sel.classList.remove('selected');
+  state.selected = null;
+  if (otherIdx === idx) {
+    state.matched.add(idx);
+    [sel, btn].forEach(b => { b.classList.add('matched'); b.disabled = true; });
+    // 聲音卡頭先點下去就播過吔，毋使重播
+    const justPlayed = pairLeftIsAudio(question.pairFace) && side === 'left';
+    if (!justPlayed) playPairWordAudio(word);
+    if (state.matched.size === question.pairWords.length) finishPairStage(question);
+    return;
+  }
+  // 配毋著：兩隻詞都記一擺
+  state.missed.add(idx);
+  state.missed.add(otherIdx);
+  state.busy = true;
+  [sel, btn].forEach(b => b.classList.add('wrong'));
+  setTimeout(() => {
+    [sel, btn].forEach(b => b.classList.remove('wrong'));
+    state.busy = false;
+  }, PAIR_WRONG_FLASH_MS);
+}
+
+function finishPairStage(question) {
+  const state = question.pairState;
+  question.answered = true;
+  question.answeredCorrectly = state.missed.size === 0;
+  const words = question.pairWords;
+  const cleanCount = words.length - state.missed.size;
+  score += cleanCount;
+  // 每一對各記一擺（平哥 R2）
+  words.forEach((word, i) => {
+    const ok = !state.missed.has(i);
+    bumpDailyStat(ok, false, 'a', getQuestionDataVarName({ targetWord: word }));
+    if (window.guardenLearnEvents && typeof window.guardenLearnEvents.noteAnswer === 'function') {
+      try { window.guardenLearnEvents.noteAnswer(getQuestionDialects({ targetWord: word })); } catch (e) { console.warn('guarden answer event failed', e); }
+    }
+    if (typeof trackEvent === 'function') trackEvent('answer', 'Game', ok ? 'correct' : 'wrong');
+  });
+  if (window.hakfaGarden) {
+    try {
+      const gainedDrops = window.hakfaGarden.onStatsChanged();
+      if (gainedDrops > 0) showGardenDropHint(gainedDrops);
+    } catch (e) { console.warn('garden sync failed', e); }
+  }
+
+  const feedback = document.getElementById('game-feedback');
+  feedback.style.display = 'block';
+  feedback.innerHTML = '';
+  feedback.className = `game-feedback ${state.missed.size === 0 ? 'correct' : 'wrong'}`;
+  const msg = document.createElement('div');
+  msg.style.marginBottom = '10px';
+  msg.textContent = state.missed.size === 0
+    ? `全部配好吔！${words.length} 對都一擺就著。`
+    : `配好吔！${cleanCount} 對一擺就著，${state.missed.size} 對配毋著過：`;
+  feedback.appendChild(msg);
+  if (state.missed.size > 0) {
+    const list = document.createElement('ul');
+    list.className = 'game-pair-missed';
+    words.forEach((word, i) => {
+      if (!state.missed.has(i)) return;
+      const li = document.createElement('li');
+      const han = document.createElement('span');
+      han.className = 'game-pair-han';
+      han.textContent = pairCleanWord(word);
+      const roman = document.createElement('span');
+      roman.className = 'pinyin-text game-roman';
+      roman.innerHTML = formatGamePinyinWithSandhi(pairCleanPhonetic(word), getQuestionDataVarName({ targetWord: word }));
+      const meaning = document.createElement('span');
+      meaning.className = 'game-pair-meaning';
+      meaning.textContent = pairMeaningText(word);
+      li.append(han, ' ', roman, '：', meaning);
+      list.appendChild(li);
+    });
+    feedback.appendChild(list);
+  }
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'game-btn game-next-btn';
+  nextBtn.innerHTML = `下一題 <kbd class="kbd-shortcut" style="margin-right: 0; margin-left: 4px; padding: 1px 4px; font-size: 0.8em; opacity: 0.8">A</kbd>`;
+  nextBtn.onclick = () => saveProgressAndNext('pairs');
+  feedback.appendChild(nextBtn);
+  scrollNextBtnFullyIntoView(nextBtn);
+}
+
+// 配對關寫進度：逐隻詞照有無配毋著過記 good／again（詞卡 |m，題型 a）；未到期个詞配著毋推 SM-2
+async function savePairStageProgress(question, todayEpochDay) {
+  const missed = (question.pairState && question.pairState.missed) || new Set();
+  for (let i = 0; i < question.pairWords.length; i++) {
+    const word = question.pairWords[i];
+    const grade = missed.has(i) ? 'again' : 'good';
+    const wordKey = word.progressKey.replace(/\|.$/, '|m');
+    const existingProgress = await getProgress(wordKey) || {};
+    const typeReps = { ...(existingProgress.typeReps || {}) };
+    if (typeReps.m == null && existingProgress.reps != null) typeReps.m = existingProgress.reps;
+    typeReps.a = nextTypeRepCount(typeReps.a, 0);
+    const typeLastGrade = { ...(existingProgress.typeLastGrade || {}), a: grade };
+    // 未到期个詞（出題時 pairDue 記 false）一擺就配著：淨記題型，毋推 SM-2；配毋著照記 again
+    const notDue = Array.isArray(question.pairDue) && question.pairDue[i] === false;
+    const newState = (notDue && grade === 'good' && existingProgress.due != null)
+      ? existingProgress
+      : computeSM2(existingProgress, grade, todayEpochDay);
+    await putProgress(wordKey, { ...newState, typeReps, typeLastGrade });
+  }
+}
+
+// 一局个作答數：配對關一對算一題
+const questionAnswerCount = q => (q.type === 'a' ? (q.pairWords || []).length : 1);
+function sessionAnswerCount(session) {
+  return session.reduce((sum, q) => sum + questionAnswerCount(q), 0);
+}
+
+// 題數提示：摎結算共樣照作答數算，配對關顯示「5–9 / 18」（平哥 20261215：邊玩 14 題、結算 18 題對毋著）
+function questionCounterText(session, index) {
+  const start = session.slice(0, index).reduce((sum, q) => sum + questionAnswerCount(q), 0) + 1;
+  const n = session[index] ? questionAnswerCount(session[index]) : 1;
+  const here = n > 1 ? `${start}–${start + n - 1}` : String(start);
+  return `${here} / ${sessionAnswerCount(session)}`;
+}
+
 // 庭院水滴提示：短暫浮現在畫面下方，毋擋操作
 function showGardenDropHint(n) {
   const old = document.getElementById('garden-drop-hint');
@@ -1440,7 +1699,7 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
     
     // 1. 原有每日總計
     const statsObj = JSON.parse(localStorage.getItem('hakkaDailyStats') || '{}');
-    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     
     statArr[0] = (statArr[0] ?? 0) + 1;
     if (isCorrect) {
@@ -1452,8 +1711,8 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
       statArr[2] = (statArr[2] ?? 0) + 1;
     }
     
-    // 第 14 格：打拼音（k）。錯誤類別佔 10～13，所以 k 排在後背
-    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14 };
+    // 第 14 格：打拼音（k）。錯誤類別佔 10～13，所以 k 排在後背；第 15 格：配對（a，一對算一題）
+    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15 };
     const typeIndex = typeIndexMap[qType];
     if (typeIndex !== undefined) {
       statArr[typeIndex] = (statArr[typeIndex] ?? 0) + 1;
@@ -1786,6 +2045,13 @@ async function saveProgressAndNext(lastResult) {
 
   const question = currentSession[currentQuestionIndex];
   const todayEpochDay = Math.floor(Date.now() / 86400000);
+
+  if (question.type === 'a') {
+    await savePairStageProgress(question, todayEpochDay);
+    currentQuestionIndex++;
+    renderQuestion();
+    return;
+  }
 
   if (question.type === 's') {
     const sKey = question.progressKey;
@@ -2141,11 +2407,12 @@ function playAwesomeAudio(targetVarName) {
 function endSession() {
   showGameView('result');
   document.getElementById('game-final-score').textContent = score;
+  // 配對關一對算一題（sessionAnswerCount）
+  const total = sessionAnswerCount(currentSession);
   const totalElem = document.getElementById('game-total-questions');
-  if (totalElem) totalElem.textContent = currentSession.length;
+  if (totalElem) totalElem.textContent = total;
 
   // 本局組成：複習 vs 新進度（isNew）＋答對率
-  const total = currentSession.length;
   const newCount = currentSession.filter(q => q.isNew).length;
   const reviewCount = total - newCount;
   const acc = total > 0 ? Math.round((score / total) * 100) : 0;
@@ -2163,7 +2430,7 @@ function endSession() {
   }
 
   if (typeof trackEvent === 'function') {
-    trackEvent('complete_session', 'Game', `${gameActiveDataVarName}_${score}/${currentSession.length}`);
+    trackEvent('complete_session', 'Game', `${gameActiveDataVarName}_${score}/${total}`);
   }
 
   // 自動捲動到結果畫面最上方 (為了窄版螢幕體驗，讓阿翠妹的鼓勵能正常顯示)
@@ -2283,10 +2550,10 @@ function aggregateStats(startDateStr, endDateStr) {
   
   const res = { correct: 0, wrong: 0, types: {}, levels: {} };
   
-  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調, k]
-  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次, 14=k（打拼音）次
-  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14 };
-  ['m', 'p', 'd', 'c', 'l', 's', 'k'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
+  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調, k, a]
+  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次, 14=k（打拼音）次, 15=a（配對，一對算一次）
+  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15 };
+  ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
   
   for (const [date, dayStats] of Object.entries(stats)) {
     if ((!startDateStr || date >= startDateStr) && (!endDateStr || date <= endDateStr)) {
@@ -2368,8 +2635,8 @@ function generateStatsHTML(title, data) {
     </div>`;
 
   // 題型分佈：堆疊式橫條，5 段用 5 題型粉彩（§E 同色）＋圖例
-  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音', k: '打拼音' };
-  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's', 'k'];
+  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音', k: '打拼音', a: '配對' };
+  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a'];
   const typeTotals = typeOrder.map(t => ({ t, n: (data.types[t] ? data.types[t].correct + data.types[t].wrong : 0) }));
   const grandTypeTotal = typeTotals.reduce((s, x) => s + x.n, 0);
   if (grandTypeTotal > 0) {

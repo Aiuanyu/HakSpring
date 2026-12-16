@@ -65,6 +65,7 @@ on:
       - 'tests/syllable_card_test.js'
       - 'tests/syllable_card_real_data_test.js'
       - 'tests/syllable_compose_spelling_test.js'
+      - 'tests/pair_stage_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
   pull_request:
@@ -131,6 +132,7 @@ on:
       - 'tests/syllable_card_test.js'
       - 'tests/syllable_card_real_data_test.js'
       - 'tests/syllable_compose_spelling_test.js'
+      - 'tests/pair_stage_test.js'
       - 'data/coverage/**'
       - '.github/workflows/sandhi-test.yml'
 
@@ -210,3 +212,5 @@ jobs:
           node tests/syllable_card_test.js
           node tests/syllable_card_real_data_test.js
           node tests/syllable_compose_spelling_test.js
+      - name: Pair stage tests
+        run: node tests/pair_stage_test.js
