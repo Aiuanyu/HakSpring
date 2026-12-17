@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.11.2';
+const QUESTION_GEN_VERSION = '4.12.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -580,7 +580,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
       type: chosenType,
       typeRepFloor,
       clozeSentence,
-      clozeTarget
+      clozeTarget,
+      ...(chosenType === 'r' ? pickReadMark(target) : {})
     };
   }
   session.push(...assigned);
@@ -592,7 +593,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   const MAX_PLANTING = 5; // 一局最多加開 5 題，避免全新詞時局長爆到 20
   const PLANTING_GAP = 3; // 與 |m 題至少隔幾題
   // 打拼音（k）愛記得歸隻詞个音，頭擺看著个詞毋好同局就考，留後擺復習正出
-  const otherTypes = wordTypes.filter(t => t !== 'm' && t !== 'k');
+  // 例句標詞（r）考个係華語義，頭前 m 題正看過，同局再考無意思，也留後擺正出
+  const otherTypes = wordTypes.filter(t => t !== 'm' && t !== 'k' && t !== 'r');
   if (otherTypes.length > 0) {
     let planted = 0;
     for (let i = 0; i < session.length && planted < MAX_PLANTING; i++) {
@@ -771,6 +773,99 @@ function buildPairStage(candidates, { faces = PAIR_FACES, size = PAIR_STAGE_MAX 
   return null;
 }
 
+// =====================================================================
+// 例句標詞（題型 r，看板 C1 階段 3，Duolingo Read and respond）
+// =====================================================================
+// 例句裡肚標出這隻詞，揀佢个華語義。位所用字串比對尋，毋使斷詞。
+// 淨用這隻詞自家个例句（句音檔、翻譯對得著）；南四縣等括號裡肚个變體字毋算。
+const READ_SENTENCE_MAX_CHARS = 40; // 忒長个句仔手機看毋落，毋出
+const READ_MARK_OPEN = '\u0001';
+const READ_MARK_CLOSE = '\u0002';
+
+function readCleanSentenceLine(line) {
+  const raw = String(line || '').replace(/"/g, '').trim();
+  if (!raw) return '';
+  return (typeof cleanExampleSentence === 'function' ? cleanExampleSentence(raw) : raw).trim();
+}
+
+// 句仔裡肚頭一擺出現、又毋在（）括號裡肚个位所；尋無回傳 -1
+function findReadMarkIndex(sentence, word) {
+  if (!sentence || !word) return -1;
+  let from = 0;
+  while (from <= sentence.length) {
+    const at = sentence.indexOf(word, from);
+    if (at < 0) return -1;
+    let depth = 0;
+    for (let i = 0; i < at; i++) {
+      const ch = sentence[i];
+      if (ch === '（' || ch === '(') depth++;
+      else if ((ch === '）' || ch === ')') && depth > 0) depth--;
+    }
+    if (depth === 0) return at;
+    from = at + 1;
+  }
+  return -1;
+}
+
+/**
+ * 這隻詞做得標个例句：[{ sentence, start, end, translation }]，sentence 係清過句首贅詞个單句，translation 係該行个華語翻譯（對毋齊就空）。
+ */
+function getReadMarkCandidates(word) {
+  const target = cleanClozeWord(word && word.客家語);
+  if (!target || target.includes('…') || !word.例句) return [];
+  const out = [];
+  const splitLines = text => String(text || '').split(/<br\s*\/?>|\n/i).map(x => x.trim()).filter(Boolean);
+  const exLines = splitLines(word.例句);
+  // 翻譯行數摎例句共樣正逐行對；認證資料有兜翻譯無分行，就顯示歸段翻譯；
+  // 教典對毋齊个有兜係別條个句仔，該兜就毋顯示翻譯
+  const trLines = splitLines(word.翻譯).map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+  const aligned = trLines.length === exLines.length;
+  const isGip = String(gameWordVarName(word)).startsWith('教典');
+  const wholeTr = (!aligned && !isGip) ? trLines.join(' ') : '';
+  exLines.forEach((line, i) => {
+    const translation = aligned ? trLines[i] : wholeTr;
+    // 清過以後一行還可能拆做幾句（「A」、「B」並列个例句），所以清了再切一擺
+    for (const part of readCleanSentenceLine(line).split(/<br\s*\/?>/i)) {
+      const sentence = part.trim();
+      if (!sentence || [...sentence].length > READ_SENTENCE_MAX_CHARS) continue;
+      const start = findReadMarkIndex(sentence, target);
+      if (start < 0) continue;
+      out.push({ sentence, start, end: start + target.length, translation });
+    }
+  });
+  return out;
+}
+
+// 華語義就係這隻詞本身（例：發燒＝發燒）：看句仔對字就揀得著，毋出
+function readMeaningGivesAway(word) {
+  const target = cleanClozeWord(word && word.客家語);
+  const meaning = String((word && word.華語詞義) || '').trim().replace(/[。．.]+$/, '');
+  return !meaning || (!!target && meaning.includes(target));
+}
+
+function isReadMarkEligible(word) {
+  if (!word || readMeaningGivesAway(word)) return false;
+  return getReadMarkCandidates(word).length > 0;
+}
+
+// 出題：隨機揀一句，記句仔摎標記位所（字元 index，含擴充區字个 surrogate）
+function pickReadMark(word) {
+  const cands = getReadMarkCandidates(word);
+  if (cands.length === 0) return {};
+  const c = cands[Math.floor(Math.random() * cands.length)];
+  return { readSentence: c.sentence, readStart: c.start, readEnd: c.end, readTranslation: c.translation || '' };
+}
+
+/**
+ * 句仔插標記符（READ_MARK_OPEN／CLOSE），畫面端經過 formatSentenceVariants 以後再換做 <mark>。
+ */
+function readSentenceWithMarkers(question) {
+  const s = question.readSentence || '';
+  const a = question.readStart, b = question.readEnd;
+  if (!(a >= 0 && b > a && b <= s.length)) return s;
+  return s.slice(0, a) + READ_MARK_OPEN + s.slice(a, b) + READ_MARK_CLOSE + s.slice(b);
+}
+
 // ---- 遊戲音檔網址（20261203）----
 // 遊戲各題型、各畫面要擺喇叭以前，一律經過這兩個函式，照「這個詞／這句」實際有無音檔決定。
 // 教典題目（dataVarName 以「教典」起頭）來源名用 gip，詞音檔另外對照 js/game/gip-audio-missing.js
@@ -829,6 +924,7 @@ function isEligibleForType(targetWord, type) {
     if (missing && missing.word === false) return false;
     return true;
   }
+  if (type === 'r') return isReadMarkEligible(targetWord);
   if (type === 'k') {
     // 打拼音題：讀音愛對得齊（才知哪兜拼法算著），主讀最多 3 個音節
     const accepted = getAcceptedSpellings(targetWord);
@@ -892,7 +988,8 @@ function pickLeastPracticedType(candidateTypes, wordProgress) {
  */
 function buildOptionsForType(target, type, allWords) {
   let options = [];
-  if (type === 'm') {
+  if (type === 'm' || type === 'r') {
+    // 例句標詞（r）摎 m 共樣揀華語義，淨題幹換做例句
     options = [target.華語詞義, ...generateDistractors(target, allWords)];
   } else if (type === 'p') {
     const targetPinyin = target.客語標音_顯示 || target.標音;
@@ -1921,6 +2018,15 @@ if (typeof module !== 'undefined' && module.exports) {
     toneGlyphOf,
     isPairFaceEligible,
     pairWordsConflict,
+    getReadMarkCandidates,
+    findReadMarkIndex,
+    readMeaningGivesAway,
+    isReadMarkEligible,
+    pickReadMark,
+    readSentenceWithMarkers,
+    READ_MARK_OPEN,
+    READ_MARK_CLOSE,
+    READ_SENTENCE_MAX_CHARS,
     buildPairStage,
     PAIR_STAGE_MIN,
     PAIR_STAGE_MAX,

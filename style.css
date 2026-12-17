@@ -116,6 +116,7 @@
   --game-type-s: #b8ece9; /* 青綠（音節卡） */
   --game-type-k: #fcd9b8; /* 杏仁橙（打拼音）；#333 字 9.48:1 */
   --game-type-a: #e3efa6; /* 萊姆黃綠（配對）；#333 字 10.33:1 */
+  --game-type-r: #e6d3b3; /* 沙色（例句標詞）；#333 字 8.62:1 */
 }
 
 /* --- Game Type Background Classes --- */
@@ -137,10 +138,14 @@
 .game-type-k { background-color: var(--game-type-k); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 .radioItem.game-type-a,
 .game-type-a { background-color: var(--game-type-a); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
+.radioItem.game-type-r,
+.game-type-r { background-color: var(--game-type-r); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 
+/* 音節題、例句標詞題「做記號」个字：用墨色反白，避開例句變體標色（南四縣橘、卓蘭紫、桃園綠）
+   摎各腔標籤色。淺色 #fff 字 / #2b2b2b 底 14.16:1；暗色 #111 字 / #e2e2e2 底 14.58:1（平哥 20261217）。 */
 .syllable-target-char {
-  background-color: #fde047;
-  color: #111111;
+  background-color: #2b2b2b;
+  color: #ffffff;
   padding: 0 4px;
   border-radius: 4px;
 }
@@ -2043,11 +2048,12 @@ input:checked+.slider:before {
     --game-type-s: #1f5957; /* 深青綠（音節卡） */
     --game-type-k: #7a3e12; /* 深橙（打拼音）；#eee 字 7.17:1 */
     --game-type-a: #4f5a17; /* 深橄欖（配對）；#eee 字 6.45:1 */
+    --game-type-r: #5a4526; /* 深沙褐（例句標詞）；#eee 字 7.82:1 */
   }
 
   .syllable-target-char {
-    background-color: #854d0e;
-    color: #fef08a;
+    background-color: #e2e2e2;
+    color: #111111;
   }
 
   /* 暗色的題型色塊不要 border（R：夠深就不需要邊框；壓過 .radioItem 的暗色 border）。 */
@@ -2057,7 +2063,8 @@ input:checked+.slider:before {
   .radioItem.game-type-c,
   .radioItem.game-type-l,
   .radioItem.game-type-k,
-  .radioItem.game-type-a {
+  .radioItem.game-type-a,
+  .radioItem.game-type-r {
     border-color: transparent;
   }
 
@@ -5004,6 +5011,7 @@ mark {
 #gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-k { background-color: color-mix(in srgb, var(--game-type-k) 50%, #fff) !important; }
 #gameModal .modal-dialog.game-type-a { background-color: color-mix(in srgb, var(--game-type-a) 50%, #fff) !important; }
+#gameModal .modal-dialog.game-type-r { background-color: color-mix(in srgb, var(--game-type-r) 50%, #fff) !important; }
 #gameModal .modal-header {
   display: flex;
   justify-content: space-between;
@@ -5054,6 +5062,7 @@ mark {
   #gameModal .modal-dialog.game-type-s { background-color: color-mix(in srgb, var(--game-type-s) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-k { background-color: color-mix(in srgb, var(--game-type-k) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-dialog.game-type-a { background-color: color-mix(in srgb, var(--game-type-a) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
+  #gameModal .modal-dialog.game-type-r { background-color: color-mix(in srgb, var(--game-type-r) 20%, var(--dark-surface-color, #2c2c2c)) !important; }
   #gameModal .modal-header {
     border-bottom-color: rgba(255, 255, 255, 0.15);
   }
@@ -9099,5 +9108,42 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
     background: #4ade80;
     color: #052e16;
     border-color: #4ade80;
+  }
+}
+
+/* ---- 例句標詞題（r，20261217）----
+   例句字型一路設到 span 本身（!important），免得 modal 个字型蓋過去；
+   做記號个詞同音節卡 .syllable-target-char 共樣用墨色反白，避開例句變體標色。 */
+.game-read-sentence,
+.game-read-sentence * {
+  font-family: var(--sentence-font) !important;
+}
+.game-read-sentence {
+  font-size: 1.5rem;
+  line-height: 1.7;
+  margin: 8px 0 4px;
+  color: var(--text-color);
+}
+.game-read-sentence mark.game-read-mark {
+  background-color: #2b2b2b;
+  color: #ffffff;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+.game-read-feedback { margin-top: 6px; }
+.game-read-translation { margin-top: 4px; color: inherit; }
+.game-read-feedback .game-read-feedback-word {
+  font-family: var(--title-font) !important;
+  font-weight: bold;
+}
+.game-read-feedback .game-roman,
+.game-read-feedback .game-roman * {
+  font-family: var(--roman-font), var(--title-font) !important;
+}
+@media (prefers-color-scheme: dark) {
+  .game-read-sentence mark.game-read-mark {
+    background-color: #e2e2e2;
+    color: #111111;
   }
 }

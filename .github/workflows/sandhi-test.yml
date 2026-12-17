@@ -214,3 +214,5 @@ jobs:
           node tests/syllable_compose_spelling_test.js
       - name: Pair stage tests
         run: node tests/pair_stage_test.js
+      - name: Read mark tests
+        run: node tests/read_mark_test.js
