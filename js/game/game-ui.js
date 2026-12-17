@@ -737,7 +737,7 @@ function renderQuestion() {
   // Apply pastel background color to modal dialog
   const gameModalDialog = document.querySelector('#gameModal .modal-dialog');
   if (gameModalDialog) {
-    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s', 'game-type-k', 'game-type-a');
+    gameModalDialog.classList.remove('game-type-m', 'game-type-p', 'game-type-d', 'game-type-c', 'game-type-l', 'game-type-s', 'game-type-k', 'game-type-a', 'game-type-r');
     gameModalDialog.classList.add(`game-type-${question.type}`);
   }
 
@@ -796,6 +796,15 @@ function renderQuestion() {
     targetWordElem.textContent = question.targetWord.華語詞義;
     targetWordElem.style.setProperty('font-family', 'inherit', 'important');
     targetWordElem.style.setProperty('font-size', '1.3em', 'important');
+  } else if (question.type === 'r') {
+    // 例句標詞：例句裡肚標出這隻詞，下背問意思（看板 C1 階段 3）
+    pinyinElem.style.display = 'none';
+    targetWordElem.innerHTML = '';
+    targetWordElem.appendChild(buildReadSentenceElement(question));
+    const stem = document.createElement('div');
+    stem.className = 'game-mandarin-translation game-read-stem';
+    stem.textContent = READ_STEM_TEXT;
+    targetWordElem.appendChild(stem);
   } else if (question.type === 'c') {
     pinyinElem.style.display = 'none';
     const dialectName = getQuestionDataVarName(question);
@@ -913,7 +922,8 @@ function renderQuestion() {
   }
   
   // 題目出現時立刻播放音檔（音節卡也播整詞音，讓學習者聽音辨拼音）；配對關逐片卡仔自家播
-  if (question.type === 'a') {
+  // 例句標詞係讀个題，題目出來先毋播，答了正播例句
+  if (question.type === 'a' || question.type === 'r') {
     currentQuestionAudioPromise = Promise.resolve();
   } else if (question.type === 'c') {
     currentQuestionAudioPromise = playCurrentSentenceAudio();
@@ -1434,6 +1444,34 @@ function highlightDiff(wrongStr, correctStr) {
 }
 
 // =====================================================================
+// 例句標詞（題型 r，看板 C1 階段 3）：例句裡肚標出一隻詞，揀佢个華語義
+// =====================================================================
+const READ_STEM_TEXT = '做記號个詞係麼个意思？';
+
+// 例句（例句字型）＋標記：先過 formatSentenceVariants（南四縣變體等），再將標記符換做 <mark>
+function buildReadSentenceElement(question) {
+  const wrap = document.createElement('div');
+  wrap.className = 'game-read-sentence sentence';
+  const dialectName = getQuestionDataVarName(question);
+  const marked = readSentenceWithMarkers(question);
+  const escaped = marked.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const html = typeof formatSentenceVariants === 'function' ? formatSentenceVariants(escaped, dialectName) : escaped;
+  wrap.innerHTML = html
+    .split(READ_MARK_OPEN).join('<mark class="game-read-mark">')
+    .split(READ_MARK_CLOSE).join('</mark>');
+  return wrap;
+}
+
+// 回饋區：標著个詞摎佢个拼音
+function readWordFeedbackHtml(question) {
+  const dialectName = getQuestionDataVarName(question);
+  const w = question.targetWord;
+  const word = cleanClozeWord(w.客家語);
+  const pinyinHtml = formatGamePinyinWithSandhi(w.客語標音_顯示 || w.標音, dialectName);
+  return `<div class="game-read-feedback" style="margin-top: 8px; font-size: 0.9em; opacity: 0.9;"><span class="game-read-feedback-word">${word}</span>：<span class="pinyin-text game-roman">${pinyinHtml}</span></div>`;
+}
+
+// =====================================================================
 // 配對小關（題型 a，看板 C1 階段 2）：左右兩排卡仔，點一片再點對面相配个一片
 // =====================================================================
 // 鍵盤：左排 1～5，右排 6～0（照 Duolingo 網頁版个排法）。
@@ -1699,7 +1737,7 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
     
     // 1. 原有每日總計
     const statsObj = JSON.parse(localStorage.getItem('hakkaDailyStats') || '{}');
-    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const statArr = statsObj[dateStr] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     
     statArr[0] = (statArr[0] ?? 0) + 1;
     if (isCorrect) {
@@ -1711,8 +1749,8 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
       statArr[2] = (statArr[2] ?? 0) + 1;
     }
     
-    // 第 14 格：打拼音（k）。錯誤類別佔 10～13，所以 k 排在後背；第 15 格：配對（a，一對算一題）
-    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15 };
+    // 第 14 格：打拼音（k）。錯誤類別佔 10～13，所以 k 排在後背；第 15 格：配對（a，一對算一題）；第 16 格：例句標詞（r）
+    const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15, 'r': 16 };
     const typeIndex = typeIndexMap[qType];
     if (typeIndex !== undefined) {
       statArr[typeIndex] = (statArr[typeIndex] ?? 0) + 1;
@@ -1874,7 +1912,9 @@ async function handleAnswer(selectedOption, btnElement) {
     score++;
     
     const msg = document.createElement('div');
-    if (question.type === 'd' || question.type === 'c') {
+    if (question.type === 'r') {
+      msg.innerHTML = `著！（你覺著這題會難無：）${readWordFeedbackHtml(question)}`;
+    } else if (question.type === 'd' || question.type === 'c') {
       const dialectName = getQuestionDataVarName(question);
       const feedbackPinyinCompact = (hasVariants && typeof buildVariantsCompactHTML === 'function')
         ? buildVariantsCompactHTML(question.targetWord.客家語, question.targetWord.客語標音_顯示 || question.targetWord.標音, dialectName, { part: 'phonetic', sandhi: true })
@@ -1974,6 +2014,9 @@ async function handleAnswer(selectedOption, btnElement) {
         const pinyinHtml = formatGamePinyinWithSandhi(rawPhonetic, dialectName);
         msg.innerHTML = `毋著。正確答案係：${displayCorrectWord}<div style="margin-top: 8px; font-size: 0.9em; opacity: 0.9;">拼音：<span class="pinyin-text">${pinyinHtml}</span></div>`;
       }
+    } else if (question.type === 'r') {
+      msg.textContent = `毋著。正確答案係：${correctText}`;
+      msg.insertAdjacentHTML('beforeend', readWordFeedbackHtml(question));
     } else {
       msg.textContent = `毋著。正確答案係：${correctText}`;
     }
@@ -2550,10 +2593,10 @@ function aggregateStats(startDateStr, endDateStr) {
   
   const res = { correct: 0, wrong: 0, types: {}, levels: {} };
   
-  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調, k, a]
-  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次, 14=k（打拼音）次, 15=a（配對，一對算一次）
-  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15 };
-  ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
+  // bumpDailyStat 存的陣列格式：[total, correct, reviews, new, m, p, d, c, l, s, 錯聲母, 錯韻腹, 錯韻尾, 錯聲調, k, a, r]
+  // 索引對照：0=總題數, 1=正確數, 2=複習數, 3=新詞數, 4=m次, 5=p次, 6=d次, 7=c次, 8=l次, 9=s次, 14=k（打拼音）次, 15=a（配對，一對算一次）, 16=r（例句標詞）次
+  const typeIndexMap = { 'm': 4, 'p': 5, 'd': 6, 'c': 7, 'l': 8, 's': 9, 'k': 14, 'a': 15, 'r': 16 };
+  ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a', 'r'].forEach(t => { res.types[t] = { correct: 0, wrong: 0 }; });
   
   for (const [date, dayStats] of Object.entries(stats)) {
     if ((!startDateStr || date >= startDateStr) && (!endDateStr || date <= endDateStr)) {
@@ -2635,8 +2678,8 @@ function generateStatsHTML(title, data) {
     </div>`;
 
   // 題型分佈：堆疊式橫條，5 段用 5 題型粉彩（§E 同色）＋圖例
-  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音', k: '打拼音', a: '配對' };
-  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a'];
+  const typeNames = { m: '看漢字選華語', p: '看漢字選拼音', d: '看華語選漢字', c: '克漏字', l: '聽音選漢字', s: '音節拼音', k: '打拼音', a: '配對', r: '例句標詞' };
+  const typeOrder = ['m', 'p', 'd', 'c', 'l', 's', 'k', 'a', 'r'];
   const typeTotals = typeOrder.map(t => ({ t, n: (data.types[t] ? data.types[t].correct + data.types[t].wrong : 0) }));
   const grandTypeTotal = typeTotals.reduce((s, x) => s + x.n, 0);
   if (grandTypeTotal > 0) {
