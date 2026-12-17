@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.12.0';
+const QUESTION_GEN_VERSION = '4.12.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -808,22 +808,31 @@ function findReadMarkIndex(sentence, word) {
 }
 
 /**
- * 這隻詞做得標个例句：[{ sentence, start, end }]，sentence 係清過句首贅詞个單句。
+ * 這隻詞做得標个例句：[{ sentence, start, end, translation }]，sentence 係清過句首贅詞个單句，translation 係該行个華語翻譯（對毋齊就空）。
  */
 function getReadMarkCandidates(word) {
   const target = cleanClozeWord(word && word.客家語);
   if (!target || target.includes('…') || !word.例句) return [];
   const out = [];
-  // 清過以後一行還可能拆做幾句（「A」、「B」並列个例句），所以清了再切一擺
-  const lines = String(word.例句).split(/<br\s*\/?>|\n/i)
-    .flatMap(line => readCleanSentenceLine(line).split(/<br\s*\/?>/i));
-  for (const line of lines) {
-    const sentence = line.trim();
-    if (!sentence || [...sentence].length > READ_SENTENCE_MAX_CHARS) continue;
-    const start = findReadMarkIndex(sentence, target);
-    if (start < 0) continue;
-    out.push({ sentence, start, end: start + target.length });
-  }
+  const splitLines = text => String(text || '').split(/<br\s*\/?>|\n/i).map(x => x.trim()).filter(Boolean);
+  const exLines = splitLines(word.例句);
+  // 翻譯行數摎例句共樣正逐行對；認證資料有兜翻譯無分行，就顯示歸段翻譯；
+  // 教典對毋齊个有兜係別條个句仔，該兜就毋顯示翻譯
+  const trLines = splitLines(word.翻譯).map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+  const aligned = trLines.length === exLines.length;
+  const isGip = String(gameWordVarName(word)).startsWith('教典');
+  const wholeTr = (!aligned && !isGip) ? trLines.join(' ') : '';
+  exLines.forEach((line, i) => {
+    const translation = aligned ? trLines[i] : wholeTr;
+    // 清過以後一行還可能拆做幾句（「A」、「B」並列个例句），所以清了再切一擺
+    for (const part of readCleanSentenceLine(line).split(/<br\s*\/?>/i)) {
+      const sentence = part.trim();
+      if (!sentence || [...sentence].length > READ_SENTENCE_MAX_CHARS) continue;
+      const start = findReadMarkIndex(sentence, target);
+      if (start < 0) continue;
+      out.push({ sentence, start, end: start + target.length, translation });
+    }
+  });
   return out;
 }
 
@@ -844,7 +853,7 @@ function pickReadMark(word) {
   const cands = getReadMarkCandidates(word);
   if (cands.length === 0) return {};
   const c = cands[Math.floor(Math.random() * cands.length)];
-  return { readSentence: c.sentence, readStart: c.start, readEnd: c.end };
+  return { readSentence: c.sentence, readStart: c.start, readEnd: c.end, readTranslation: c.translation || '' };
 }
 
 /**

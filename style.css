@@ -141,9 +141,11 @@
 .radioItem.game-type-r,
 .game-type-r { background-color: var(--game-type-r); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 
+/* 音節題、例句標詞題「做記號」个字：用墨色反白，避開例句變體標色（南四縣橘、卓蘭紫、桃園綠）
+   摎各腔標籤色。淺色 #fff 字 / #2b2b2b 底 14.16:1；暗色 #111 字 / #e2e2e2 底 14.58:1（平哥 20261217）。 */
 .syllable-target-char {
-  background-color: #fde047;
-  color: #111111;
+  background-color: #2b2b2b;
+  color: #ffffff;
   padding: 0 4px;
   border-radius: 4px;
 }
@@ -2050,8 +2052,8 @@ input:checked+.slider:before {
   }
 
   .syllable-target-char {
-    background-color: #854d0e;
-    color: #fef08a;
+    background-color: #e2e2e2;
+    color: #111111;
   }
 
   /* 暗色的題型色塊不要 border（R：夠深就不需要邊框；壓過 .radioItem 的暗色 border）。 */
@@ -9111,7 +9113,7 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 
 /* ---- 例句標詞題（r，20261217）----
    例句字型一路設到 span 本身（!important），免得 modal 个字型蓋過去；
-   做記號个詞用琥珀底（同音節卡 .syllable-target-char 共樣），淺色 #111 字 14.32:1、暗色 #fef08a 字 5.89:1。 */
+   做記號个詞同音節卡 .syllable-target-char 共樣用墨色反白，避開例句變體標色。 */
 .game-read-sentence,
 .game-read-sentence * {
   font-family: var(--sentence-font) !important;
@@ -9123,13 +9125,14 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
   color: var(--text-color);
 }
 .game-read-sentence mark.game-read-mark {
-  background-color: #fde047;
-  color: #111111;
+  background-color: #2b2b2b;
+  color: #ffffff;
   padding: 0 3px;
   border-radius: 4px;
   font-weight: bold;
 }
 .game-read-feedback { margin-top: 6px; }
+.game-read-translation { margin-top: 4px; color: inherit; }
 .game-read-feedback .game-read-feedback-word {
   font-family: var(--title-font) !important;
   font-weight: bold;
@@ -9140,7 +9143,7 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 }
 @media (prefers-color-scheme: dark) {
   .game-read-sentence mark.game-read-mark {
-    background-color: #854d0e;
-    color: #fef08a;
+    background-color: #e2e2e2;
+    color: #111111;
   }
 }

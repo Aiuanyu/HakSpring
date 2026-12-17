@@ -1468,7 +1468,9 @@ function readWordFeedbackHtml(question) {
   const w = question.targetWord;
   const word = cleanClozeWord(w.客家語);
   const pinyinHtml = formatGamePinyinWithSandhi(w.客語標音_顯示 || w.標音, dialectName);
-  return `<div class="game-read-feedback" style="margin-top: 8px; font-size: 0.9em; opacity: 0.9;"><span class="game-read-feedback-word">${word}</span>：<span class="pinyin-text game-roman">${pinyinHtml}</span></div>`;
+  const tr = String(question.readTranslation || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const trHtml = tr ? `<div class="game-read-translation">${tr}</div>` : '';
+  return `<div class="game-read-feedback" style="margin-top: 8px; font-size: 0.9em; opacity: 0.9;"><span class="game-read-feedback-word">${word}</span>：<span class="pinyin-text game-roman">${pinyinHtml}</span>${trHtml}</div>`;
 }
 
 // =====================================================================
