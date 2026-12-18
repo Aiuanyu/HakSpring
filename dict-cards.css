@@ -1,0 +1,470 @@
+/* ==========================================================================
+   主表「辭書式卡片」模式（方案 K，初版）— 由 js/dict-cards.js 加 html.hs-cards 正生效
+   - 每列（tr）變做一張卡：右上浮兩排按鈕；詞目行：喇叭、詞目、讀音、詞義、編號；
+     跨腔牌常時顯示；下半部虛線隔開放例句、翻譯；最尾同義詞行。
+   - 寬螢幕兩欄 masonry（位置由 JS 算，tbody.hs-masonry 下个 tr 絕對定位），窄螢幕一欄。
+   - 顏色照 design/tokens.css：選中琥珀、主鈕站色墨綠，無深藍。字型逐層寫明。
+   ========================================================================== */
+
+html.hs-cards {
+  --hs-gap: 16px; /* 摎 js/dict-cards.js 个 GAP 共樣 */
+  --hs-border: #d6ddd8;
+  --hs-border-2: #c9d2cc;
+  --hs-accent: #245d48;
+  --hs-accent-light: #eaf3ed;
+  --hs-muted: #6b7670;
+  --hs-hw-font: "PT Sans", "Heiti TC", "HeitiTC-HakSupplement", "Heiti SC", tauhu-oo, Iansui, sans-serif;
+  --hs-roman-font: "jf金萱那提2.0", tauhu-oo, Iansui, sans-serif;
+  --hs-sentence-font: Marion, "Marion+jfBunguan", tauhu-oo, "jf金萱那提2.0", Iansui, cursive;
+  --hs-body-font: Iansui, "霞鶩文楷 TC", "LXGW WenKai", tauhu-oo, serif;
+}
+
+/* ---------- 表格骨架變區塊 ---------- */
+html.hs-cards #generated #category-table,
+html.hs-cards .hs-modal-table {
+  display: block;
+  width: 100%;
+  border: none;
+  table-layout: auto;
+}
+
+html.hs-cards #category-table > tbody,
+html.hs-cards .hs-modal-table > tbody {
+  display: block;
+  position: relative;
+}
+
+/* ---------- 卡片 ---------- */
+html.hs-cards :is(#category-table, .hs-modal-table) > tbody > tr {
+  display: block;
+  box-sizing: border-box;
+  margin: 0 0 var(--hs-gap);
+  padding: 12px 14px 10px;
+  border: 1px solid var(--hs-border);
+  border-radius: 10px;
+  background-color: transparent;
+  font-family: var(--hs-body-font);
+  line-height: 1.5;
+}
+
+html.hs-cards #category-table > tbody.hs-masonry > tr {
+  position: absolute;
+  margin: 0;
+}
+
+/* 底色：蓋過原本偶數列、窄螢幕卡片个底色，放送／循環／暫停个底色再補轉來 */
+html.hs-cards #category-table > tbody > tr#nowPlaying {
+  background-color: rgba(var(--iMazinGrace-1-rgb, 170, 150, 183), 0.35);
+}
+html.hs-cards #category-table > tbody > tr#nowPlaying.paused-playback {
+  background-color: var(--paused-yellow) !important;
+}
+html.hs-cards #category-table > tbody > tr.looping-row {
+  background-color: rgba(255, 105, 180, 0.25) !important;
+}
+
+/* ---------- 格（td）歸零 ---------- */
+html.hs-cards :is(#category-table, .hs-modal-table) > tbody > tr > td {
+  display: block;
+  position: static;
+  width: auto;
+  min-height: 0;
+  max-width: none !important;
+  margin: 0;
+  padding: 0;
+  border: none;
+  text-align: left !important;
+  line-height: 1.5;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td::before {
+  display: none !important;
+}
+
+/* ---------- 右上按鈕（td.no）：兩排，上排放／循環／連結，下排收藏／熟／難 ---------- */
+html.hs-cards :is(#category-table, .hs-modal-table) td.no {
+  float: right;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px 4px;
+  max-width: 7.5em;
+  margin: -4px -6px 4px 10px;
+  font-family: var(--hs-body-font);
+  font-size: 0.95em;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td.no br,
+html.hs-cards #category-table td.no .crossDialectBtn {
+  display: none !important;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td.no > button {
+  margin: 0;
+  padding: 2px 5px;
+  line-height: 1.2;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td.no .fam-btn-group {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 2px;
+  position: static;
+  transform: none;
+  width: auto;
+  margin: 0;
+}
+/* 窄螢幕原底：style.css 將熟悉度按鈕絕對定位在卡片左片直排；卡片模式下轉歸右上排 */
+html.hs-cards :is(#category-table, .hs-modal-table) td.no .fam-btn-group .fam-btn {
+  padding: 1px 3px;
+  font-size: 1.05em;
+}
+html.hs-cards .hs-modal-table td.no .dialect {
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.85em;
+  font-family: var(--hs-body-font);
+}
+html.hs-cards .hs-modal-table td.no .cert-context-btn {
+  font-family: var(--hs-body-font);
+  font-size: 0.8em;
+}
+
+/* ---------- 詞目行（td 詞彙）：喇叭、詞目、讀音、詞義、編號 ---------- */
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] {
+  padding: 0;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > .cell-flex {
+  position: static;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 10px 0 0;
+  vertical-align: top;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > .cell-flex > .cell-audio-btn {
+  position: static;
+  flex-shrink: 0;
+  margin: 2px 0 0;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > .cell-flex > .cell-text {
+  min-width: 0;
+  text-align: left;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > .cell-flex + br,
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > br {
+  display: none;
+}
+
+/* 詞目＋讀音排共一行（ruby 改 inline-flex，rt 跟在詞目後背）。
+   淨管最外層个 ruby；rt 肚个變調 ruby（sandhi-*）照原本个 ruby 排法。 */
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] .cell-text > ruby,
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > ruby,
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant > ruby {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  font-family: var(--hs-hw-font) !important;
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] .cell-text > ruby > rt,
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > ruby > rt,
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant > ruby > rt {
+  display: inline;
+  margin: 0;
+  font-family: var(--hs-roman-font) !important;
+  font-size: 0.62em;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  color: inherit;
+}
+
+/* 認證變體：主音一行，其他變體逐行排在詞目下（標籤｜詞或～｜讀音） */
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant {
+  align-items: baseline;
+  gap: 0.4em;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant-sub {
+  font-size: 0.82em;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant-sub > ruby {
+  font-size: 1.2em;
+  font-weight: 400;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant-label {
+  align-self: center;
+  font-family: var(--hs-body-font);
+}
+/* 主音前个 北／竹 標籤：外框款，摎變體个實心標籤分開 */
+html.hs-cards :is(#category-table, .hs-modal-table) .vocab-variants .variant-main > .variant-label {
+  background: transparent !important;
+  color: var(--hs-muted) !important;
+  box-shadow: inset 0 0 0 1px var(--hs-border-2);
+}
+/* 淨標音个變體：隱藏詞目，換「～」 */
+html.hs-cards :is(#category-table, .hs-modal-table) .variant-ruby-phonetic-only > .variant-hidden-base {
+  display: none;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) .variant-ruby-phonetic-only::before {
+  content: "～";
+  color: var(--hs-muted);
+  font-family: var(--hs-hw-font);
+  font-weight: 400;
+}
+
+/* 詞義：接在詞目後背 */
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > span.hs-def,
+html.hs-cards .hs-modal-table td[data-label="詞彙"] > span:not([class]) {
+  display: inline;
+  font-family: var(--hs-body-font);
+  font-size: 1em;
+  vertical-align: baseline;
+}
+/* modal 个列（createComparisonRow）無 .cell-flex，詞目摎詞義之間愛自家留空 */
+html.hs-cards .hs-modal-table td[data-label="詞彙"] > span.hs-def {
+  margin-left: 0.6em;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="詞彙"] > .notes {
+  display: inline-block;
+  margin: 4px 0 0 6px;
+  font-size: 0.8em;
+}
+
+/* 編號：詞目行尾，細細灰灰 */
+html.hs-cards #category-table td[data-label="詞彙"] > .bookmarkBtn.hs-num {
+  display: inline-block;
+  margin: 0 0 0 8px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font-family: "PT Sans", var(--hs-body-font);
+  font-size: 0.75em;
+  color: var(--hs-muted);
+  white-space: nowrap;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+html.hs-cards #category-table td[data-label="詞彙"] > .bookmarkBtn.hs-num i {
+  font-size: 0.85em;
+  opacity: 0.6;
+}
+
+/* ---------- 跨腔牌（常時顯示） ---------- */
+html.hs-cards .hs-xd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+  clear: none;
+}
+html.hs-cards .hs-chip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--hs-border);
+  border-left: 4px solid var(--hs-dc, #888);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.82em;
+  line-height: 1.3;
+}
+html.hs-cards .hs-chip-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 6px 3px 7px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-family: var(--hs-body-font);
+  font-size: 1em;
+}
+html.hs-cards .hs-chip-main:hover,
+html.hs-cards .hs-chip-play:hover {
+  background: var(--hs-accent-light);
+}
+html.hs-cards .hs-chip-name {
+  font-family: var(--hs-body-font);
+  font-weight: 700;
+  color: var(--hs-dc, #888);
+}
+html.hs-cards .hs-chip-word {
+  font-family: var(--hs-hw-font);
+  font-weight: 700;
+}
+html.hs-cards .hs-chip-rd {
+  font-family: var(--hs-roman-font);
+}
+html.hs-cards .hs-chip-play {
+  margin: 0;
+  padding: 0 7px;
+  border: none;
+  border-left: 1px solid var(--hs-border);
+  background: none;
+  color: var(--hs-accent);
+  font-size: 0.85em;
+  cursor: pointer;
+}
+html.hs-cards .hs-chip-play.playing {
+  background: #ff9800;
+  color: #000;
+}
+
+/* ---------- 例句區（td 例句）：虛線隔開，句喇叭浮左 ---------- */
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] {
+  clear: both;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--hs-border-2);
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"].hs-no-sentence:not(.hs-has-syn),
+html.hs-cards .hs-modal-table td[data-label="例句"].empty-sentence-cell:not(.hs-has-syn) {
+  display: none;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"].empty-sentence-cell.hs-has-syn {
+  border-top: none;
+  margin-top: 4px;
+  padding-top: 0;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] > .cell-audio-btn {
+  position: static;
+  float: left;
+  margin: 0 8px 0 0;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] .sentence,
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] .sentence * {
+  font-family: var(--hs-sentence-font);
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] .sentence {
+  font-size: 1.05em;
+}
+html.hs-cards :is(#category-table, .hs-modal-table) td[data-label="例句"] .sentence-translation {
+  font-family: var(--hs-body-font);
+  font-size: 0.9em;
+}
+
+/* ---------- 同義詞行（卡片最尾，一詞一鈕） ---------- */
+html.hs-cards .hs-syn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  clear: both;
+  margin-top: 8px;
+  font-family: var(--hs-body-font);
+  font-size: 0.85em;
+}
+html.hs-cards .hs-syn-label {
+  font-family: var(--hs-body-font);
+  color: var(--hs-muted);
+  margin-right: 2px;
+}
+html.hs-cards .hs-syn-word {
+  margin: 0;
+  padding: 1px 9px;
+  border: 1px solid var(--hs-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--hs-accent);
+  font-family: var(--hs-hw-font);
+  font-size: 1em;
+  cursor: pointer;
+}
+html.hs-cards button.hs-syn-word:hover {
+  background: var(--hs-accent-light);
+}
+html.hs-cards .hs-syn-word.hs-syn-missing {
+  color: var(--hs-muted);
+  border-style: dashed;
+  cursor: default;
+}
+
+/* ---------- Modal ---------- */
+.hs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.hs-modal {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: var(--dark-background-color, #fff);
+  color: var(--main-text-color, #245d48);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+  font-family: var(--hs-body-font, Iansui, serif);
+}
+.hs-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.hs-modal-crumb {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--hs-body-font, Iansui, serif);
+  font-size: 0.85em;
+  color: var(--hs-muted, #6b7670);
+}
+.hs-modal-back,
+.hs-modal-close {
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--hs-border, #d6ddd8);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-family: var(--hs-body-font, Iansui, serif);
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.hs-modal-back:hover,
+.hs-modal-close:hover {
+  background: var(--hs-accent-light, #eaf3ed);
+}
+html.hs-cards .hs-modal-table > tbody > tr.hs-modal-card {
+  margin: 0;
+  border-left: 4px solid var(--hs-dc, var(--hs-border));
+}
+
+/* ---------- 暗色 ---------- */
+@media (prefers-color-scheme: dark) {
+  html.hs-cards {
+    --hs-border: rgba(255, 255, 255, 0.18);
+    --hs-border-2: rgba(255, 255, 255, 0.24);
+    --hs-accent: #5ba382;
+    --hs-accent-light: rgba(91, 163, 130, 0.18);
+    --hs-muted: #a3aea8;
+  }
+  .hs-modal {
+    color: #e0e0e0;
+  }
+}

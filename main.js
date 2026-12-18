@@ -8464,6 +8464,14 @@ function initializeAppUI() {
         td3.appendChild(dummyAudio);
       }
       item.appendChild(td3);
+      // 辭書式卡片模式：加跨腔牌、同義詞行等（js/dict-cards.js；無開卡片模式就無動作）
+      if (window.HSDictCards && typeof window.HSDictCards.decorateRow === 'function') {
+        try {
+          window.HSDictCards.decorateRow(item, line, dialectInfo, isGip, currentVar, crossDialectResults);
+        } catch (err) {
+          console.error('辭書式卡片裝飾失敗', err);
+        }
+      }
       fragment.appendChild(item);
     }
 
@@ -8617,6 +8625,8 @@ function initializeAppUI() {
    * Helper function: Check if the layout is narrow (e.g. mobile stacked td).
    */
   function isNarrowLayout() {
+    // 辭書式卡片模式（js/dict-cards.js）：寬螢幕雙欄卡片乜照窄螢幕卡片个方式，放送時捲到該格
+    if (document.documentElement.classList.contains('hs-cards')) return true;
     return window.matchMedia('(max-width: 768px)').matches;
   }
 
