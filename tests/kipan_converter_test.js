@@ -184,7 +184,7 @@ test('多行轉換（含 \\r、\\u2028）與 email 小老鼠保留半形', () =>
   }
 });
 
-test('臺羅輕聲標記 --：羅馬字行 -- 前一律無空格，不誤傷諸夏字行', () => {
+test('雙連字號 --：兩行前後皆不留水平空白，並保護 --- 與處理無括號純文字行', () => {
   // 1. 上游臺語 rom-top 範例
   const taigi =
     'Guá (我) ū (有) khuànn (看) liáu (了), li̍k-sú (歷史) kèr-tîng (過程) lóng (攏) bat (捌) tha̍k (讀) --kèr (--過)';
@@ -234,7 +234,7 @@ test('臺羅輕聲標記 --：羅馬字行 -- 前一律無空格，不誤傷諸�
 
   const standalone = convertKipanText('讀 (tha̍k) -- (--) 過 (kèr)', { autoSpaceRomance: true });
   assert.equal(standalone.topText, '讀--過');
-  assert.equal(standalone.bottomText, 'tha̍k-- kèr');
+  assert.equal(standalone.bottomText, 'tha̍k--kèr');
 
   const bare = convertKipanText('-- (--)', { autoSpaceRomance: true });
   assert.equal(bare.topText, '--');
@@ -244,16 +244,82 @@ test('臺羅輕聲標記 --：羅馬字行 -- 前一律無空格，不誤傷諸�
   assert.equal(quoted.topText, '「讀」過');
   assert.equal(quoted.bottomText, '"tha̍k"--kèr');
 
-  // 6. 中文破折號 —— 轉 -- 與諸夏字行保護
+  // 6. 中文破折號 —— 轉 -- 與雙向對齊
   const dash = convertKipanText('好 (hò) —— 壞 (fài)', { autoSpaceRomance: true });
   assert.equal(dash.topText, '好——壞');
   assert.equal(dash.bottomText, 'hò--fài');
 
   const dashNote = convertKipanText('好 (hò)（註） —— 壞 (fài)', { autoSpaceRomance: true });
   assert.equal(dashNote.topText, '好（註）——壞');
-  assert.equal(dashNote.bottomText, 'hò (註)-- fài');
+  assert.equal(dashNote.bottomText, 'hò (註)--fài');
+
+  const dashRomTop = convertKipanText('hò (好) —— fài (壞)', { autoSpaceRomance: true });
+  assert.equal(dashRomTop.detectedOrder, 'rom-top');
+  assert.equal(dashRomTop.topText, 'hò--fài');
+  assert.equal(dashRomTop.bottomText, '好——壞');
 
   const neutralHan = convertKipanText('v0.0.5 --kèr (--過)', { autoSpaceRomance: true });
   assert.equal(neutralHan.topText, 'v0.0.5--kèr');
-  assert.equal(neutralHan.bottomText, 'v0.0.5 --過');
+  assert.equal(neutralHan.bottomText, 'v0.0.5--過');
+
+  // 7. 諸夏字行與羅馬字行中性 -- 前後皆不留空格，並避免兩側皆帶 -- 產出 ----
+  const hanNeutralSpaced = convertKipanText('了解 (liáu-kái) -- 矣 (ah)', { autoSpaceRomance: true });
+  assert.equal(hanNeutralSpaced.detectedOrder, 'han-top');
+  assert.equal(hanNeutralSpaced.topText, '了解--矣');
+  assert.equal(hanNeutralSpaced.bottomText, 'liáu-kái--ah');
+
+  const hanNeutralAttached = convertKipanText('了解 (liáu-kái) --矣 (ah)', { autoSpaceRomance: true });
+  assert.equal(hanNeutralAttached.topText, '了解--矣');
+  assert.equal(hanNeutralAttached.bottomText, 'liáu-kái--ah');
+
+  const hanBothMarked = convertKipanText('了解 (liáu-kái) --矣 (--ah)', { autoSpaceRomance: true });
+  assert.equal(hanBothMarked.topText, '了解--矣');
+  assert.equal(hanBothMarked.bottomText, 'liáu-kái--ah');
+
+  const romStandalone = convertKipanText('tha̍k (讀) -- (--) kèr (過)', { autoSpaceRomance: true });
+  assert.equal(romStandalone.detectedOrder, 'rom-top');
+  assert.equal(romStandalone.topText, 'tha̍k--kèr');
+  assert.equal(romStandalone.bottomText, '讀--過');
+
+  const romAttached = convertKipanText('tha̍k (讀) --kèr (--過)', { autoSpaceRomance: true });
+  assert.equal(romAttached.detectedOrder, 'rom-top');
+  assert.equal(romAttached.topText, 'tha̍k--kèr');
+  assert.equal(romAttached.bottomText, '讀--過');
+
+  const romBothMarked = convertKipanText('liáu-kái (了解) -- ah (--矣)', { autoSpaceRomance: true });
+  assert.equal(romBothMarked.detectedOrder, 'rom-top');
+  assert.equal(romBothMarked.topText, 'liáu-kái--ah');
+  assert.equal(romBothMarked.bottomText, '了解--矣');
+
+  // 8. 無括號純文字行亦套用精確 -- 前後去空白
+  const plainTaigi = convertKipanText(
+    'Guá ū khuànn liáu, li̍k-sú kèr-tîng lóng bat tha̍k --kèr',
+    { autoSpaceRomance: true },
+  );
+  assert.equal(
+    plainTaigi.topText,
+    'Guá ū khuànn liáu, li̍k-sú kèr-tîng lóng bat tha̍k--kèr',
+  );
+  assert.equal(
+    plainTaigi.bottomText,
+    'Guá ū khuànn liáu, li̍k-sú kèr-tîng lóng bat tha̍k--kèr',
+  );
+
+  const plainWs = convertKipanText('了解\u3000--\t矣\u00A0-- 過', { autoSpaceRomance: true });
+  assert.equal(plainWs.topText, '了解--矣--過');
+  assert.equal(plainWs.bottomText, '了解--矣--過');
+
+  // 9. 三連字號 --- 與單連字號 - 前後空白保留不動
+  const plainTriple = convertKipanText('a --- b - c', { autoSpaceRomance: true });
+  assert.equal(plainTriple.topText, 'a --- b - c');
+  assert.equal(plainTriple.bottomText, 'a --- b - c');
+
+  const hanTriple = convertKipanText('讀 (tha̍k) --- 過 (kèr)', { autoSpaceRomance: true });
+  assert.equal(hanTriple.topText, '讀 --- 過');
+  assert.equal(hanTriple.bottomText, 'tha̍k --- kèr');
+
+  const romTriple = convertKipanText('tha̍k (讀) --- kèr (過)', { autoSpaceRomance: true });
+  assert.equal(romTriple.detectedOrder, 'rom-top');
+  assert.equal(romTriple.topText, 'tha̍k --- kèr');
+  assert.equal(romTriple.bottomText, '讀 --- 過');
 });
