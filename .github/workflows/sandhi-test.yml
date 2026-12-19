@@ -216,3 +216,5 @@ jobs:
         run: node tests/pair_stage_test.js
       - name: Read mark tests
         run: node tests/read_mark_test.js
+      - name: Sentence order tests
+        run: node tests/sentence_order_test.js

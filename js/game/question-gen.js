@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.12.1';
+const QUESTION_GEN_VERSION = '4.13.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -536,6 +536,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // 淨看「練最少」會歸局都派去佢；上限到了就改出下一個練最少个題型，全部到頂正毋管上限。
   const session = [];
   const selected = wordTypes.length ? wordTypes : ['m'];
+  // 字卡排序要先載斷好詞个例句（判資格係同步个）
+  if (selected.includes('o')) await ensureSentenceCardsFor(picked.map(x => x.word));
   const wordTypeCount = Math.max(1, selected.filter(t => t !== 's').length);
   const perTypeCap = Math.max(2, Math.ceil(picked.length / wordTypeCount));
   const roundTypeCounts = {};
@@ -581,7 +583,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
       typeRepFloor,
       clozeSentence,
       clozeTarget,
-      ...(chosenType === 'r' ? pickReadMark(target) : {})
+      ...(chosenType === 'r' ? pickReadMark(target) : {}),
+      ...(chosenType === 'o' ? pickSentenceOrder(target) : {})
     };
   }
   session.push(...assigned);
@@ -594,7 +597,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   const PLANTING_GAP = 3; // 與 |m 題至少隔幾題
   // 打拼音（k）愛記得歸隻詞个音，頭擺看著个詞毋好同局就考，留後擺復習正出
   // 例句標詞（r）考个係華語義，頭前 m 題正看過，同局再考無意思，也留後擺正出
-  const otherTypes = wordTypes.filter(t => t !== 'm' && t !== 'k' && t !== 'r');
+  // 字卡排序（o）愛熟這隻詞正排得出句仔，新詞同局也毋考（打字題構思：當進階題）
+  const otherTypes = wordTypes.filter(t => t !== 'm' && t !== 'k' && t !== 'r' && t !== 'o');
   if (otherTypes.length > 0) {
     let planted = 0;
     for (let i = 0; i < session.length && planted < MAX_PLANTING; i++) {
@@ -866,6 +870,196 @@ function readSentenceWithMarkers(question) {
   return s.slice(0, a) + READ_MARK_OPEN + s.slice(a, b) + READ_MARK_CLOSE + s.slice(b);
 }
 
+// =====================================================================
+// 字卡排序（題型 o，看板 C1 階段 4，Duolingo 例句重組）
+// =====================================================================
+// 例句先用蘿蔓生菜離線斷好（scripts/segment_example_sentences.js → data/segmented/<腔級>.json），
+// 出題時拿這隻詞自家个一句例句，字卡打散，排轉通順个客話句。同一套介面三種題幹（orderMode）：
+//   t 譯句：看華語翻譯排客話句；l 聽句：播例句音檔，照順序點字卡；n 排序：無提示，排轉通順。
+// 平哥 20261219 決定：一題 3–8 張卡；長句挖一段 3–8 張出（前後毋出）；華語毋斷詞、淨做題幹。
+const ORDER_MIN_CARDS = 3;
+const ORDER_MAX_CARDS = 8;
+const ORDER_PUNCT_RE = /^[，。！？；：、「」『』〈〉《》（）()…—\s"'.,!?;:]+$/;
+// 換過 data/segmented 就升這隻版號（瀏覽器快取）
+const SENTENCE_CARDS_VERSION = '2026121902';
+const sentenceCardsCache = new Map(); // 腔級（dataVarName）→ { items } 抑係 null（尋無）
+const sentenceCardsPending = new Map();
+
+function setSentenceCards(varName, data) {
+  sentenceCardsCache.set(varName, data && data.items ? data : null);
+}
+
+async function loadSentenceCards(varName) {
+  if (!varName || sentenceCardsCache.has(varName)) return sentenceCardsCache.get(varName) || null;
+  if (sentenceCardsPending.has(varName)) return sentenceCardsPending.get(varName);
+  const p = (async () => {
+    try {
+      if (typeof fetch !== 'function') return null;
+      const res = await fetch(`data/segmented/${encodeURIComponent(varName)}.json?v=${SENTENCE_CARDS_VERSION}`);
+      setSentenceCards(varName, res.ok ? await res.json() : null);
+    } catch (e) {
+      console.warn('[HakSpring Game] 例句斷詞載毋著', varName, e);
+      setSentenceCards(varName, null);
+    } finally {
+      sentenceCardsPending.delete(varName);
+    }
+    return sentenceCardsCache.get(varName) || null;
+  })();
+  sentenceCardsPending.set(varName, p);
+  return p;
+}
+
+// 這兜詞用著个腔級全部先載好（出題、判資格係同步个）
+async function ensureSentenceCardsFor(words) {
+  const names = new Set((words || []).map(w => w && gameWordVarName(w)).filter(Boolean));
+  await Promise.all([...names].map(loadSentenceCards));
+}
+
+// 主寫法：括號裡肚个並列寫法／注解拿忒（摎斷詞腳本共樣）
+function orderMainForm(s) {
+  let out = String(s || '');
+  for (let k = 0; k < 4; k++) {
+    const next = out.replace(/（[^（）]*）|\([^()]*\)/g, '');
+    if (next === out) break;
+    out = next;
+  }
+  return out.replace(/\s+/g, '').trim();
+}
+
+const isOrderPunct = tok => ORDER_PUNCT_RE.test(tok);
+
+/**
+ * 這隻詞做得出个字卡題：[{ tokens, cards, whole, translation, listenable }]
+ *   tokens：顯示用（含標點）；cards：字卡（無標點）；whole：係毋係歸句（長句挖段就 false）。
+ * 斷詞資料摎現在个例句對毋著（資料改版）就毋出。
+ */
+function getSentenceOrderCandidates(word) {
+  const data = word && sentenceCardsCache.get(gameWordVarName(word));
+  const list = data && data.items && data.items[word.編號];
+  if (!list || !word.例句) return [];
+  const exLines = String(word.例句).split(/<br\s*\/?>|\n/i).map(x => x.trim());
+  const nonEmpty = exLines.filter(Boolean);
+  const trLines = String(word.翻譯 || '').split(/<br\s*\/?>|\n/i).map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+  const aligned = trLines.length === nonEmpty.length;
+  const isGip = String(gameWordVarName(word)).startsWith('教典');
+  const target = cleanClozeWord(word.客家語);
+  const out = [];
+  for (const item of list) {
+    const l = item.l || 0;
+    const p = item.p || 0;
+    const parts = readCleanSentenceLine(exLines[l] || '').split(/<br\s*\/?>/i).map(x => x.trim()).filter(Boolean);
+    const tokens = String(item.t || '').split(' ').filter(Boolean);
+    if (!parts[p] || orderMainForm(parts[p]) !== tokens.join('')) continue; // 資料改過，對毋著
+    // Romaine 羅馬字：h 用「/」分卡，摎 tokens 一對一（標點係空）；對毋著就無 ruby
+    const hs = typeof item.h === 'string' ? item.h.split('/') : null;
+    const romanOf = (hs && hs.length === tokens.length) ? (i => hs[i] || '') : (() => '');
+    const trust = item.v === 2 ? 'confirmed' : (item.v === 1 ? 'verified' : 'auto');
+    const pairs = tokens.map((t, i) => ({ t, r: romanOf(i) }));
+    const cardPairs = pairs.filter(x => !isOrderPunct(x.t));
+    const cards = cardPairs.map(x => x.t);
+    if (cards.length < ORDER_MIN_CARDS) continue;
+    const idx = nonEmpty.indexOf(exLines[l]);
+    let translation = '';
+    if (parts.length === 1 && idx >= 0) {
+      if (aligned) translation = trLines[idx];
+      else if (!isGip && nonEmpty.length === 1) translation = trLines.join('');
+    }
+    const mk = (tokPairs, cPairs, whole, tr, listenable) => ({
+      tokens: tokPairs.map(x => x.t),
+      cards: cPairs.map(x => x.t),
+      romans: cPairs.map(x => x.r),
+      trust,
+      whole,
+      translation: tr,
+      listenable
+    });
+    if (cards.length <= ORDER_MAX_CARDS) {
+      out.push(mk(pairs, cardPairs, true, translation, nonEmpty.length === 1 && parts.length === 1));
+      continue;
+    }
+    // 長句：照標點切做小句，3–8 張个小句做得出；全部忒長就挖一段 8 張（有本詞就包本詞）
+    const clauses = [];
+    let cur = [];
+    for (const x of pairs) {
+      if (isOrderPunct(x.t)) { if (cur.length) clauses.push(cur); cur = []; } else cur.push(x);
+    }
+    if (cur.length) clauses.push(cur);
+    const fit = clauses.filter(c => c.length >= ORDER_MIN_CARDS && c.length <= ORDER_MAX_CARDS);
+    if (fit.length) {
+      for (const c of fit) out.push(mk(c, c, false, '', false));
+    } else {
+      const at = Math.max(0, cards.indexOf(target));
+      const start = Math.min(Math.max(0, at - 3), cards.length - ORDER_MAX_CARDS);
+      const win = cardPairs.slice(start, start + ORDER_MAX_CARDS);
+      out.push(mk(win, win, false, '', false));
+    }
+  }
+  return out;
+}
+
+function isSentenceOrderEligible(word) {
+  return getSentenceOrderCandidates(word).length > 0;
+}
+
+// 這句做得用哪兜題幹
+function sentenceOrderModes(word, cand) {
+  const modes = ['n'];
+  if (cand.whole && cand.translation) modes.push('t');
+  if (cand.whole && cand.listenable && gameSentenceAudioUrl(word)) modes.push('l');
+  return modes;
+}
+
+// 打散字卡：盡量毋好摎原本順序共樣（全部共樣个字卡就無法度）
+function shuffleOrderCards(cards) {
+  const idx = cards.map((_, i) => i);
+  for (let tries = 0; tries < 8; tries++) {
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    if (idx.map(i => cards[i]).join('\u0000') !== cards.join('\u0000')) break;
+  }
+  return idx;
+}
+
+/**
+ * 出題：隨機揀一句、一種題幹，記字卡打散个順序。
+ */
+function pickSentenceOrder(word, { mode = null } = {}) {
+  const cands = getSentenceOrderCandidates(word);
+  if (cands.length === 0) return {};
+  // 歸句優先（有翻譯、音檔對得著）；無歸句正用挖段，挖段又以包本詞个優先
+  const target = cleanClozeWord(word.客家語);
+  const wholes = cands.filter(c => c.whole);
+  const withWord = cands.filter(c => c.cards.includes(target));
+  let pool = wholes.length ? wholes : (withWord.length ? withWord : cands);
+  // 指定題幹（測試頁）：先揀做得出該題幹个句
+  if (mode) {
+    const ok = cands.filter(c => sentenceOrderModes(word, c).includes(mode));
+    if (ok.length) pool = ok;
+  }
+  const c = pool[Math.floor(Math.random() * pool.length)];
+  const modes = sentenceOrderModes(word, c);
+  const orderMode = mode && modes.includes(mode) ? mode : modes[Math.floor(Math.random() * modes.length)];
+  return {
+    orderModes: modes,
+    orderTokens: c.tokens,
+    orderCards: c.cards,
+    orderRomans: c.romans,
+    orderTrust: c.trust,
+    orderBank: shuffleOrderCards(c.cards),
+    orderWhole: c.whole,
+    orderTranslation: c.translation,
+    orderMode
+  };
+}
+
+// 對答案：字串共樣就算著（共樣个字卡換位所也算）
+function checkSentenceOrder(question, chosenCards) {
+  const want = (question.orderCards || []).join('');
+  return (chosenCards || []).join('') === want;
+}
+
 // ---- 遊戲音檔網址（20261203）----
 // 遊戲各題型、各畫面要擺喇叭以前，一律經過這兩個函式，照「這個詞／這句」實際有無音檔決定。
 // 教典題目（dataVarName 以「教典」起頭）來源名用 gip，詞音檔另外對照 js/game/gip-audio-missing.js
@@ -925,6 +1119,7 @@ function isEligibleForType(targetWord, type) {
     return true;
   }
   if (type === 'r') return isReadMarkEligible(targetWord);
+  if (type === 'o') return isSentenceOrderEligible(targetWord);
   if (type === 'k') {
     // 打拼音題：讀音愛對得齊（才知哪兜拼法算著），主讀最多 3 個音節
     const accepted = getAcceptedSpellings(targetWord);
@@ -1022,8 +1217,8 @@ function buildOptionsForType(target, type, allWords) {
       }
     }
     options = [cleanTarget, ...distractors];
-  } else if (type === 'k') {
-    // 打拼音題無選項，使用者自家用鍵盤打
+  } else if (type === 'k' || type === 'o') {
+    // 打拼音題無選項，使用者自家用鍵盤打；字卡排序（o）用字卡，也無選項
     options = [];
   } else if (type === 'l') {
     // 聽力題：傳回整個 word 物件，且干擾項要是音節相同、拼音最相似的字
@@ -2027,6 +2222,18 @@ if (typeof module !== 'undefined' && module.exports) {
     READ_MARK_OPEN,
     READ_MARK_CLOSE,
     READ_SENTENCE_MAX_CHARS,
+    setSentenceCards,
+    loadSentenceCards,
+    ensureSentenceCardsFor,
+    orderMainForm,
+    getSentenceOrderCandidates,
+    isSentenceOrderEligible,
+    sentenceOrderModes,
+    pickSentenceOrder,
+    shuffleOrderCards,
+    checkSentenceOrder,
+    ORDER_MIN_CARDS,
+    ORDER_MAX_CARDS,
     buildPairStage,
     PAIR_STAGE_MIN,
     PAIR_STAGE_MAX,

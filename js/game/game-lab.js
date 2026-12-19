@@ -4,7 +4,8 @@
 // 出題流程（模擬「一直到期、一直復習」）：
 //   隨機抽一批新詞 → 認識新詞（|m）→ 這批詞个詞音題（|p）＋所有音節卡，
 //   一輪一輪出到逐張音節卡个聲母／韻腹／韻尾／聲調都答對過、組音節題（混合題位）也答對 → 正抽下一批新詞。
-//   「打拼音題」勾起來，這批詞也會考一擺打拼音（|k）；「例句標詞題」勾起來，有合用例句个詞也會考一擺（|r）；「直接組音節」勾起來，音節卡毋使先過四類，直接出組音節題。
+//   「打拼音題」勾起來，這批詞也會考一擺打拼音（|k）；「例句標詞題」勾起來，有合用例句个詞也會考一擺（|r）；
+//   「字卡排序題」勾起來，有斷好例句个詞，譯句／聽句／排序做得出个題幹各考一擺（|o）；「直接組音節」勾起來，音節卡毋使先過四類，直接出組音節題。
 // 音節題直接用正式个 selectSyllableQuestionsForSession 出，作答、記錄也係正式流程，淨「到期日」改做永遠今天。
 (function () {
   'use strict';
@@ -14,7 +15,8 @@
   const DIALECTS = [['四', '四縣'], ['南', '南四縣'], ['海', '海陸'], ['大', '大埔'], ['平', '饒平'], ['安', '詔安']];
   const LEVELS = [['基', '基礎'], ['初', '初級'], ['中', '中級'], ['中高', '中高'], ['高', '高級'], ['教典', '教典']];
   const CAT_NAMES = { i: '聲母', n: '韻腹', c: '韻尾', t: '聲調', x: '混合' };
-  const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題', a: '配對題', r: '例句標詞題' };
+  const TYPE_NAMES = { m: '新詞', p: '詞音題', k: '打拼音題', s: '音節題', a: '配對題', r: '例句標詞題', o: '字卡排序題' };
+  const ORDER_MODE_NAMES = { t: '譯句', l: '聽句', n: '排序' };
   const PAIR_FACE_NAMES = { m: '詞↔華語', p: '詞↔拼音', l: '聲音↔詞', lp: '聲音↔拼音' };
   const NOTE_KEY = 'gameLabNotes';   // sessionStorage：記下个問題題
   const STATE_KEY = 'gameLabState';  // sessionStorage：上擺个腔級摎選項
@@ -31,7 +33,7 @@
   const ui = {
     dialect: saved.dialect || '四',
     level: saved.level || '基',
-    types: { m: true, p: true, k: true, s: true, a: true, r: true, ...(saved.types || {}) },
+    types: { m: true, p: true, k: true, s: true, a: true, r: true, o: true, ...(saved.types || {}) },
     forceCompose: !!saved.forceCompose,
     batch: saved.batch || 3
   };
@@ -135,10 +137,10 @@
     const b = addToggle(row('level'), name, () => (ui.dialect === '南' ? '教典' : ui.level) === code, () => { ui.level = code; start(); });
     b._isDisabled = () => ui.dialect === '南' && code !== '教典'; // 南四縣淨有教典
   }
-  for (const code of ['m', 'p', 'k', 's', 'a', 'r']) {
+  for (const code of ['m', 'p', 'k', 's', 'a', 'r', 'o']) {
     addToggle(row('types'), TYPE_NAMES[code], () => ui.types[code], () => {
       const next = { ...ui.types, [code]: !ui.types[code] };
-      if (!next.p && !next.s && !next.m && !next.k && !next.a && !next.r) return; // 至少留一種
+      if (!next.p && !next.s && !next.m && !next.k && !next.a && !next.r && !next.o) return; // 至少留一種
       ui.types = next;
       start();
     });
@@ -181,7 +183,9 @@
     const all = await getWordsForDialectAndLevel(gameActiveDialect, varName);
     if (run !== runId) return;
     if (!all.length) { setInfo(`${varName} 沒有資料`); return; }
-    lab = { run, varName, all, rest: shuffled(all), learned: [], pending: new Set(), pendingP: [], pendingK: [], pendingR: [], batches: 0, answered: 0 };
+    if (ui.types.o) await ensureSentenceCardsFor(all); // 字卡排序要斷好个例句
+    if (run !== runId) return;
+    lab = { run, varName, all, rest: shuffled(all), learned: [], pending: new Set(), pendingP: [], pendingK: [], pendingR: [], pendingO: [], batches: 0, answered: 0 };
     currentSession = [];
     currentQuestionIndex = 0;
     score = 0;
@@ -221,6 +225,7 @@
     me.pendingP = ui.types.p ? words.filter(w => isEligibleForType(w, 'p')) : [];
     me.pendingK = ui.types.k ? words.filter(w => isEligibleForType(w, 'k')) : [];
     me.pendingR = ui.types.r ? words.filter(w => isEligibleForType(w, 'r')) : [];
+    me.pendingO = ui.types.o ? words.filter(w => isEligibleForType(w, 'o')) : [];
     if (ui.types.m) {
       pushQuestions(words.map(w => ({ targetWord: w, type: 'm', isNew: true, options: buildOptionsForType(w, 'm', me.all) })));
     }
@@ -237,9 +242,15 @@
       const round = me.pendingP.map(w => ({ targetWord: w, type: 'p', isNew: false, options: buildOptionsForType(w, 'p', me.all) }));
       round.push(...me.pendingK.map(w => ({ targetWord: w, type: 'k', isNew: false, options: [] })));
       round.push(...(me.pendingR || []).map(w => ({ targetWord: w, type: 'r', isNew: false, options: buildOptionsForType(w, 'r', me.all), ...pickReadMark(w) })));
+      for (const w of me.pendingO || []) {
+        // 測試頁：這隻詞做得出个題幹逐種出一擺
+        const modes = new Set(getSentenceOrderCandidates(w).flatMap(c => sentenceOrderModes(w, c)));
+        for (const mode of ['t', 'l', 'n'].filter(m => modes.has(m))) round.push({ targetWord: w, type: 'o', isNew: false, options: [], ...pickSentenceOrder(w, { mode }) });
+      }
       me.pendingP = [];
       me.pendingK = [];
       me.pendingR = [];
+      me.pendingO = [];
       if (me.pending.size > 0) {
         // 淨交有關个詞分正式出題函式（載體字也包含前背學過个同音字）
         const related = me.learned.filter(w => syllableKeysOf(w).some(x => me.pending.has(x.key)));
@@ -337,6 +348,10 @@
     if (q.type === 'r') {
       return `${head}｜${TYPE_NAMES.r}｜例句：${q.readSentence.slice(0, q.readStart)}【${q.readSentence.slice(q.readStart, q.readEnd)}】${q.readSentence.slice(q.readEnd)}｜正解：${w.華語詞義}｜選項：${q.options.join('、')}`;
     }
+    if (q.type === 'o') {
+      const placed = (q.orderPlaced || []).map(i => q.orderCards[i]).join('／');
+      return `${head}｜${TYPE_NAMES.o}（${ORDER_MODE_NAMES[q.orderMode] || q.orderMode}）｜正解：${q.orderCards.join('／')}${q.orderTranslation ? `｜翻譯：${q.orderTranslation}` : ''}｜排：${placed}`;
+    }
     if (q.type !== 's') {
       const correct = q.type === 'p' ? (w.客語標音_顯示 || w.標音) : w.華語詞義;
       return `${head}｜${TYPE_NAMES[q.type]}｜正解：${correct}｜選項：${q.options.join('、')}`;
@@ -406,6 +421,7 @@
       me.pending.clear();
       me.pendingP = [];
       me.pendingR = [];
+      me.pendingO = [];
       currentSession.length = 0;
       currentQuestionIndex = 0;
       renderQuestion();
