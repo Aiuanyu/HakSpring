@@ -2,7 +2,14 @@
 // 測試客源翠企盤打字並列格式轉換器（Kipan Converter）
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseKipanLine, convertKipanText, convertPunctToRomance, convertPunctToHan } = require('../js/kipan-converter.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { initWasm, convertKipanText, convertPunctToRomance, convertPunctToHan } = require('../js/kipan-converter.js');
+
+test.before(async () => {
+  const wasmBytes = fs.readFileSync(path.join(__dirname, '../wasm/two_line_wasm.wasm'));
+  await initWasm(wasmBytes);
+});
 
 test('平哥標準範例：漢字在頂高，頓號「、」轉「,」，保留羅馬字 hyphen、有縫、無縫', () => {
   const input =
@@ -152,4 +159,101 @@ test('邊界防禦：空字串或純文字不拋錯', () => {
   const resPlain = convertKipanText(plain);
   assert.equal(resPlain.topText, plain);
   assert.equal(resPlain.bottomText, plain);
+});
+
+test('多行轉換（含 \\r、\\u2028）與 email 小老鼠保留半形', () => {
+  const inputLf =
+    "Ngaigǎi [𠊎个] sǐnsiòng [信箱] hě [係] aiuanyu777@gmail.com,\n" +
+    "m [毋]dì [知] sìnsàng [先生] gám [敢] zǒded [做得] gǐ [寄] sǐn'er [信仔] ,\n" +
+    "ngai [𠊎] dǒ shi [到時] zǒded [做得] rhàuciáng [邀請] ngi [你] zedchǐ [測試] zhónvōn [轉換] háugó [效果] ~";
+
+  const expectedTop =
+    "Ngaigǎi sǐnsiòng hě aiuanyu777@gmail.com,\n" +
+    "m dì sìnsàng gám zǒded gǐ sǐn'er,\n" +
+    "ngai dǒ shi zǒded rhàuciáng ngi zedchǐ zhónvōn háugó~";
+  const expectedBottom =
+    "𠊎个信箱係 aiuanyu777@gmail.com，\n" +
+    "毋知先生敢做得寄信仔，\n" +
+    "𠊎到時做得邀請你測試轉換效果～";
+
+  for (const sep of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+    const res = convertKipanText(inputLf.replace(/\n/g, sep));
+    assert.equal(res.topText, expectedTop);
+    assert.equal(res.bottomText, expectedBottom);
+    assert.equal(res.combinedText, `${expectedTop}\n\n${expectedBottom}`);
+  }
+});
+
+test('臺羅輕聲標記 --：羅馬字行 -- 前一律無空格，不誤傷諸夏字行', () => {
+  // 1. 上游臺語 rom-top 範例
+  const taigi =
+    'Guá (我) ū (有) khuànn (看) liáu (了), li̍k-sú (歷史) kèr-tîng (過程) lóng (攏) bat (捌) tha̍k (讀) --kèr (--過)';
+  const resTaigi = convertKipanText(taigi, { autoSpaceRomance: true });
+  assert.equal(resTaigi.detectedOrder, 'rom-top');
+  assert.equal(
+    resTaigi.topText,
+    'Guá ū khuànn liáu, li̍k-sú kèr-tîng lóng bat tha̍k--kèr',
+  );
+  assert.equal(resTaigi.bottomText, '我有看了，歷史過程攏捌讀--過');
+
+  // 2. han-top 輕聲標記
+  const hanTop = convertKipanText('讀 (tha̍k) 過 (--kèr)', { autoSpaceRomance: true });
+  assert.equal(hanTop.detectedOrder, 'han-top');
+  assert.equal(hanTop.topText, '讀過');
+  assert.equal(hanTop.bottomText, 'tha̍k--kèr');
+
+  // 3. 連續與多處輕聲
+  const multi = convertKipanText(
+    'Guá (我) tha̍k (讀) --kèr (--過) --ah (--矣), kóng (講) --tshut-lâi (--出來)',
+    { autoSpaceRomance: true },
+  );
+  assert.equal(multi.topText, 'Guá tha̍k--kèr--ah, kóng--tshut-lâi');
+  assert.equal(multi.bottomText, '我讀--過--矣，講--出來');
+
+  // 4. 原本就無空格與單一詞內帶空格
+  const tight = convertKipanText('讀過 (tha̍k--kèr)', { autoSpaceRomance: true });
+  assert.equal(tight.topText, '讀過');
+  assert.equal(tight.bottomText, 'tha̍k--kèr');
+
+  const spacedInside = convertKipanText('讀過 (tha̍k --kèr)', { autoSpaceRomance: true });
+  assert.equal(spacedInside.topText, '讀過');
+  assert.equal(spacedInside.bottomText, 'tha̍k--kèr');
+
+  const spacedRomTop = convertKipanText('tha̍k --kèr (讀--過)', { autoSpaceRomance: true });
+  assert.equal(spacedRomTop.topText, 'tha̍k--kèr');
+  assert.equal(spacedRomTop.bottomText, '讀--過');
+
+  // 5. 句首、獨立與引號後之 --
+  const leading = convertKipanText('--kèr (--過) tha̍k (讀)', { autoSpaceRomance: true });
+  assert.equal(leading.topText, '--kèr tha̍k');
+  assert.equal(leading.bottomText, '--過讀');
+
+  const solo = convertKipanText('過 (--kèr)', { autoSpaceRomance: true });
+  assert.equal(solo.topText, '過');
+  assert.equal(solo.bottomText, '--kèr');
+
+  const standalone = convertKipanText('讀 (tha̍k) -- (--) 過 (kèr)', { autoSpaceRomance: true });
+  assert.equal(standalone.topText, '讀--過');
+  assert.equal(standalone.bottomText, 'tha̍k-- kèr');
+
+  const bare = convertKipanText('-- (--)', { autoSpaceRomance: true });
+  assert.equal(bare.topText, '--');
+  assert.equal(bare.bottomText, '--');
+
+  const quoted = convertKipanText('「讀 (tha̍k)」過 (--kèr)', { autoSpaceRomance: true });
+  assert.equal(quoted.topText, '「讀」過');
+  assert.equal(quoted.bottomText, '"tha̍k"--kèr');
+
+  // 6. 中文破折號 —— 轉 -- 與諸夏字行保護
+  const dash = convertKipanText('好 (hò) —— 壞 (fài)', { autoSpaceRomance: true });
+  assert.equal(dash.topText, '好——壞');
+  assert.equal(dash.bottomText, 'hò--fài');
+
+  const dashNote = convertKipanText('好 (hò)（註） —— 壞 (fài)', { autoSpaceRomance: true });
+  assert.equal(dashNote.topText, '好（註）——壞');
+  assert.equal(dashNote.bottomText, 'hò (註)-- fài');
+
+  const neutralHan = convertKipanText('v0.0.5 --kèr (--過)', { autoSpaceRomance: true });
+  assert.equal(neutralHan.topText, 'v0.0.5--kèr');
+  assert.equal(neutralHan.bottomText, 'v0.0.5 --過');
 });

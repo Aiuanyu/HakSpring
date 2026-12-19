@@ -361,6 +361,8 @@
       setTimeout(() => toastEl.classList.remove('show'), 2000);
     }
 
+    let lastCombinedText = '';
+
     function doConvert() {
       if (!KipanConverter.isWasmReady()) return;
       const text = inputEl.value;
@@ -373,6 +375,7 @@
         autoSpaceRomance,
       });
 
+      lastCombinedText = result.combinedText;
       topOutputEl.textContent = result.topText;
       bottomOutputEl.textContent = result.bottomText;
 
@@ -424,13 +427,13 @@
     });
 
     document.getElementById('copyAllBtn').addEventListener('click', () => {
-      const all = topOutputEl.textContent + '\n' + bottomOutputEl.textContent;
+      const all = lastCombinedText || (topOutputEl.textContent + '\n' + bottomOutputEl.textContent);
       copyToClipboard(all, '已複製兩行全文！');
     });
 
     // 初始預設載入範例並初始化 WASM 核心
     inputEl.value = sampleText;
-    KipanConverter.initWasm('wasm/two_line_wasm.wasm')
+    KipanConverter.initWasm('wasm/two_line_wasm.wasm?v=20261219')
       .then(() => doConvert())
       .catch(err => {
         console.error('WASM 載入失敗', err);
