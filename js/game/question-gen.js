@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.13.0';
+const QUESTION_GEN_VERSION = '4.13.1';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -881,7 +881,7 @@ const ORDER_MIN_CARDS = 3;
 const ORDER_MAX_CARDS = 8;
 const ORDER_PUNCT_RE = /^[，。！？；：、「」『』〈〉《》（）()…—\s"'.,!?;:]+$/;
 // 換過 data/segmented 就升這隻版號（瀏覽器快取）
-const SENTENCE_CARDS_VERSION = '2026121901';
+const SENTENCE_CARDS_VERSION = '2026121902';
 const sentenceCardsCache = new Map(); // 腔級（dataVarName）→ { items } 抑係 null（尋無）
 const sentenceCardsPending = new Map();
 
@@ -950,7 +950,13 @@ function getSentenceOrderCandidates(word) {
     const parts = readCleanSentenceLine(exLines[l] || '').split(/<br\s*\/?>/i).map(x => x.trim()).filter(Boolean);
     const tokens = String(item.t || '').split(' ').filter(Boolean);
     if (!parts[p] || orderMainForm(parts[p]) !== tokens.join('')) continue; // 資料改過，對毋著
-    const cards = tokens.filter(t => !isOrderPunct(t));
+    // Romaine 羅馬字：h 用「/」分卡，摎 tokens 一對一（標點係空）；對毋著就無 ruby
+    const hs = typeof item.h === 'string' ? item.h.split('/') : null;
+    const romanOf = (hs && hs.length === tokens.length) ? (i => hs[i] || '') : (() => '');
+    const trust = item.v === 2 ? 'confirmed' : (item.v === 1 ? 'verified' : 'auto');
+    const pairs = tokens.map((t, i) => ({ t, r: romanOf(i) }));
+    const cardPairs = pairs.filter(x => !isOrderPunct(x.t));
+    const cards = cardPairs.map(x => x.t);
     if (cards.length < ORDER_MIN_CARDS) continue;
     const idx = nonEmpty.indexOf(exLines[l]);
     let translation = '';
@@ -958,25 +964,34 @@ function getSentenceOrderCandidates(word) {
       if (aligned) translation = trLines[idx];
       else if (!isGip && nonEmpty.length === 1) translation = trLines.join('');
     }
+    const mk = (tokPairs, cPairs, whole, tr, listenable) => ({
+      tokens: tokPairs.map(x => x.t),
+      cards: cPairs.map(x => x.t),
+      romans: cPairs.map(x => x.r),
+      trust,
+      whole,
+      translation: tr,
+      listenable
+    });
     if (cards.length <= ORDER_MAX_CARDS) {
-      out.push({ tokens, cards, whole: true, translation, listenable: nonEmpty.length === 1 && parts.length === 1 });
+      out.push(mk(pairs, cardPairs, true, translation, nonEmpty.length === 1 && parts.length === 1));
       continue;
     }
     // 長句：照標點切做小句，3–8 張个小句做得出；全部忒長就挖一段 8 張（有本詞就包本詞）
     const clauses = [];
     let cur = [];
-    for (const t of tokens) {
-      if (isOrderPunct(t)) { if (cur.length) clauses.push(cur); cur = []; } else cur.push(t);
+    for (const x of pairs) {
+      if (isOrderPunct(x.t)) { if (cur.length) clauses.push(cur); cur = []; } else cur.push(x);
     }
     if (cur.length) clauses.push(cur);
     const fit = clauses.filter(c => c.length >= ORDER_MIN_CARDS && c.length <= ORDER_MAX_CARDS);
     if (fit.length) {
-      for (const c of fit) out.push({ tokens: c, cards: c, whole: false, translation: '', listenable: false });
+      for (const c of fit) out.push(mk(c, c, false, '', false));
     } else {
       const at = Math.max(0, cards.indexOf(target));
       const start = Math.min(Math.max(0, at - 3), cards.length - ORDER_MAX_CARDS);
-      const win = cards.slice(start, start + ORDER_MAX_CARDS);
-      out.push({ tokens: win, cards: win, whole: false, translation: '', listenable: false });
+      const win = cardPairs.slice(start, start + ORDER_MAX_CARDS);
+      out.push(mk(win, win, false, '', false));
     }
   }
   return out;
@@ -1030,6 +1045,8 @@ function pickSentenceOrder(word, { mode = null } = {}) {
     orderModes: modes,
     orderTokens: c.tokens,
     orderCards: c.cards,
+    orderRomans: c.romans,
+    orderTrust: c.trust,
     orderBank: shuffleOrderCards(c.cards),
     orderWhole: c.whole,
     orderTranslation: c.translation,

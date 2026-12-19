@@ -141,10 +141,72 @@ function headwordBook(word) {
   return m;
 }
 
+// 人工校對過个例句（蘿蔓生菜黃金語料，data/romaine/verified_sentences.json）：逐字攤開讀音，
+// 例句个主寫法在裡肚尋得著就用人工讀音（平哥 20261219：審過个毋斜體、有大寫个音節毋抹平）
+function loadVerifiedSyllables() {
+  const file = path.join(ROOT, 'data/romaine/verified_sentences.json');
+  if (!fs.existsSync(file)) return [];
+  const out = [];
+  for (const it of JSON.parse(fs.readFileSync(file, 'utf8')).items || []) {
+    const dialect = (it.cert_ref && it.cert_ref.dialect) || it.dialect || 'xiien';
+    const chars = [];
+    const syls = [];
+    let ok = true;
+    for (const tk of it.tokens || []) {
+      if (tk.punct || tk.nonCjk || tk.comment) continue;
+      const cs = Array.from(tk.han || '').filter((c) => CJK_RE.test(c));
+      let ss = String(tk.hpp || '').trim().split(/\s+/).filter(Boolean);
+      if (ss.length !== cs.length) ss = String(tk.hpp || '').trim().split(/[\s-]+/).filter(Boolean);
+      if (ss.length !== cs.length) { ok = false; break; }
+      chars.push(...cs);
+      syls.push(...ss.map((x) => x.replace(/[.,!?;:"'()]+$/g, '')));
+    }
+    if (ok && chars.length) out.push({ dialect, cjk: chars.join(''), syls, status: it.status || 'verified' });
+  }
+  return out;
+}
+
+function findVerified(list, dialect, sentence) {
+  const cjk = Array.from(sentence).filter((c) => CJK_RE.test(c)).join('');
+  if (!cjk) return null;
+  for (const v of list) {
+    if (v.dialect !== dialect) continue;
+    const at = v.cjk.indexOf(cjk);
+    if (at >= 0) return { syls: v.syls.slice(at, at + cjk.length), status: v.status };
+  }
+  return null;
+}
+
+// 逐字讀音（摎句仔个諸夏字一對一）：引擎每隻詞个讀音拆做音節；
+// 句首（頭一隻字、。！？後背頭一隻字）个大寫抹平，毋過詞庫本身就大寫个（專有名詞）留等（平哥 20261219）
+function charSyllables(engine, toks, verified) {
+  // 人工審過个句仔：音節照原樣（大寫毋抹平）。
+  // 程式產生个：句首、引號後背自動加个大寫抹平；詞庫本身有大寫（專有名詞）正留。
+  const syls = [];
+  for (const tk of toks) {
+    if (tk.isSpace || tk.isComment || tk.han === '\n') continue;
+    if (tk.punct || PUNCT_ONLY_RE.test(tk.han)) continue;
+    const cs = Array.from(tk.han || '').filter((c) => CJK_RE.test(c));
+    if (!cs.length) continue;
+    const ss = String(tk.hpp || '').trim().split(/\s+/).filter(Boolean);
+    const fit = ss.length === cs.length && !tk.oov;
+    const cands = (engine.lexicon && engine.lexicon.get(tk.han)) || [];
+    const lexCap = cands.some((c) => /[A-ZÀ-ÖØ-Þ]/.test(String(c.hpp || '').normalize('NFC')));
+    for (let k = 0; k < cs.length; k++) {
+      let x = fit ? ss[k] : null;
+      if (x && !lexCap) x = x.toLowerCase();
+      syls.push(x);
+    }
+  }
+  if (verified && verified.syls.length === syls.length) return verified.syls.slice();
+  return syls;
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const sb = makeSandbox();
   const cleanExampleSentence = sb.cleanExampleSentence;
+  const verifiedList = loadVerifiedSyllables();
   const engines = new Map();
   const getEngine = async (dialect) => {
     if (!engines.has(dialect)) {
@@ -187,10 +249,22 @@ async function main() {
           const mainS = mainForm(raw);
           const why = skipReason(raw, mainS);
           if (why) { stat.skipped[why] = (stat.skipped[why] || 0) + 1; return; }
-          const toks = segment(engine, mainS, book, mainForm(trAligned ? (trLines[l] || '') : trLines.join('')));
+          const verified = findVerified(verifiedList, src.engine, mainS);
+          const { cards: toks, syls } = segment(engine, mainS, book, mainForm(trAligned ? (trLines[l] || '') : trLines.join('')), verified);
           // 字卡用空白隔開存做一條字串（句仔主寫法本身無空白），省檔案大小
           const t = toks.map((x) => x.han).join(' ');
           const item = { t };
+          // 羅馬字：逐張卡个音節（空白隔開），卡摎卡用 / 隔開，標點係空个；有字讀音對毋著就該張空
+          let si = 0;
+          const h = toks.map((x) => {
+            const n = Array.from(x.han).filter((c) => CJK_RE.test(c)).length;
+            if (x.punct || !n) return '';
+            const part = syls.slice(si, si + n);
+            si += n;
+            return part.length === n && part.every(Boolean) ? part.join(' ') : '';
+          });
+          if (h.some(Boolean)) item.h = h.join('/');
+          if (verified) item.v = verified.status === 'confirmed' ? 2 : 1;
           if (l) item.l = l;
           if (p) item.p = p;
           list.push(item);
@@ -215,8 +289,9 @@ async function main() {
 }
 
 // 斷一句：標點獨立做一隻；同一隻詞目（本詞）保證整隻
-function segment(engine, s, book, tr = '') {
+function segment(engine, s, book, tr = '', verified = null) {
   const toks = engine.segmentAndConvert(s, book.size ? book : null);
+  const syls = charSyllables(engine, toks, verified);
   const out = [];
   for (const tk of toks) {
     if (tk.isSpace || tk.isComment || tk.han === '\n') continue;
@@ -241,7 +316,7 @@ function segment(engine, s, book, tr = '') {
     }
     merged.push({ ...tk });
   }
-  return mergeNames(mergeNumClassifier(merged), tr);
+  return { cards: mergeNames(mergeNumClassifier(merged), tr), syls };
 }
 
 // 平哥 20261219 決定：數詞＋量詞、「阿＋名」、專有名詞各合成一張卡

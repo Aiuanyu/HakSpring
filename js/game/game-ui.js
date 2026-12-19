@@ -1488,6 +1488,86 @@ const ORDER_STEM_TEXT = {
   n: '將卡仔排做一句話'
 };
 
+// ---- 卡仔頂高个 Romaine 羅馬字（ruby）----
+// 斷詞時 Romaine 自動產生；人工審過个句仔（verified／confirmed）毋斜體，大寫照原樣。
+// 小 i 擺在題幹邊仔、毋係例句邊仔，所以講明係「詞卡羅馬字」（平哥 20261219）
+const ORDER_TRUST_TEXT = {
+  auto: '詞卡羅馬字係程式自動產生个，還毋曾經過人工檢驗，請細義使用！',
+  verified: '詞卡羅馬字既經愛灣語初校（等社群回報確認）',
+  confirmed: '詞卡羅馬字既經愛灣語校對確認'
+};
+function orderTrustText(trust) {
+  return ORDER_TRUST_TEXT[trust] || ORDER_TRUST_TEXT.auto;
+}
+
+// 一張卡个顯示用音節：轉做現在个拼音方案（HPP／PFS／GIP），變調毋標（毋好洩漏順序）
+function orderCardSyllables(question, roman) {
+  if (!roman) return [];
+  const varName = getQuestionDataVarName(question);
+  let units = [];
+  try { units = splitPinyinUnits(formatGamePinyinWithSandhi(roman, varName)); } catch (e) { units = []; }
+  const out = units.map(u => u.text).filter(Boolean);
+  return out.length ? out : roman.split(/\s+/).filter(Boolean);
+}
+
+function orderEsc(s) {
+  return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+}
+
+// 卡仔字（含 ruby）：字數摎音節數對得著就逐字標，對毋著就歸張卡標一行
+function orderCardInnerHtml(question, text, roman) {
+  const syls = orderCardSyllables(question, roman);
+  const chars = Array.from(String(text));
+  if (!syls.length) return `<span class="game-order-text">${orderEsc(text)}</span>`;
+  if (syls.length === chars.length) {
+    return chars.map((ch, i) =>
+      `<ruby class="game-order-ruby"><span class="game-order-text">${orderEsc(ch)}</span><rt class="game-order-rt">${orderEsc(syls[i])}</rt></ruby>`
+    ).join('');
+  }
+  return `<ruby class="game-order-ruby"><span class="game-order-text">${orderEsc(text)}</span><rt class="game-order-rt">${orderEsc(syls.join(' '))}</rt></ruby>`;
+}
+
+// 主表共樣个三色小 i：撳一下講這句羅馬字係程式產生抑係人工審過
+let orderTipEl = null;
+let orderTipTimer = null;
+function closeOrderTrustTip() {
+  if (orderTipTimer) { clearTimeout(orderTipTimer); orderTipTimer = null; }
+  if (orderTipEl) { orderTipEl.remove(); orderTipEl = null; }
+}
+function showOrderTrustTip(targetEl, text) {
+  const reopen = !(orderTipEl && orderTipEl._target === targetEl);
+  closeOrderTrustTip();
+  if (!reopen || !text) return;
+  const tip = document.createElement('div');
+  tip.className = 'romaine-status-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.textContent = text;
+  tip._target = targetEl;
+  document.body.appendChild(tip);
+  const rect = targetEl.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+  let top = rect.top - tipRect.height - 8;
+  if (top < 8) top = rect.bottom + 8;
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+  orderTipEl = tip;
+  orderTipTimer = setTimeout(closeOrderTrustTip, 3800);
+}
+function buildOrderTrustIcon(trust) {
+  const text = orderTrustText(trust);
+  const icon = document.createElement('button');
+  icon.type = 'button';
+  icon.className = `romaine-status-icon game-order-trust ${ORDER_TRUST_TEXT[trust] ? trust : 'auto'}`;
+  icon.textContent = 'i';
+  icon.title = text;
+  icon.setAttribute('aria-label', text);
+  icon.onclick = (e) => { e.preventDefault(); e.stopPropagation(); showOrderTrustTip(icon, text); };
+  return icon;
+}
+const orderHasRomans = q => Array.isArray(q.orderRomans) && q.orderRomans.some(Boolean);
+
 // 題幹：譯句顯示華語翻譯；聽句擺一隻喇叭鈕（題目出來就播一擺）；排序淨講愛做麼个
 function buildSentenceOrderStem(question, targetWordElem) {
   targetWordElem.innerHTML = '';
@@ -1508,6 +1588,7 @@ function buildSentenceOrderStem(question, targetWordElem) {
   const stem = document.createElement('div');
   stem.className = 'game-mandarin-translation game-order-stem';
   stem.textContent = ORDER_STEM_TEXT[question.orderMode] || ORDER_STEM_TEXT.n;
+  if (orderHasRomans(question)) stem.appendChild(buildOrderTrustIcon(question.orderTrust));
   targetWordElem.appendChild(stem);
 }
 
@@ -1521,6 +1602,9 @@ function renderSentenceOrder(question, container) {
 
   const wrap = document.createElement('div');
   wrap.className = 'game-order';
+  if (orderHasRomans(question)) {
+    wrap.classList.add('has-roman', question.orderTrust === 'auto' || !question.orderTrust ? 'is-auto' : 'is-reviewed');
+  }
   const line = document.createElement('div');
   line.className = 'game-order-line';
   line.setAttribute('role', 'group');
@@ -1537,11 +1621,12 @@ function renderSentenceOrder(question, container) {
   submit.className = 'game-btn game-order-submit';
   submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
 
-  const textSpan = (text) => {
+  const romans = question.orderRomans || [];
+  const textSpan = (cardIdx) => {
     // 例句字型設到 span 本身（平哥 R6：body *、瀏覽器 userContent.css 會蓋掉繼承个字型）
     const span = document.createElement('span');
-    span.className = 'game-order-text';
-    span.textContent = text;
+    span.className = 'game-order-face';
+    span.innerHTML = orderCardInnerHtml(question, cards[cardIdx], romans[cardIdx] || '');
     return span;
   };
   const bankBtns = new Map();
@@ -1550,6 +1635,7 @@ function renderSentenceOrder(question, container) {
     btn.type = 'button';
     btn.className = 'game-order-card';
     btn.dataset.idx = String(cardIdx);
+    btn.setAttribute('aria-label', cards[cardIdx]);
     if (pos < 9) {
       btn.dataset.key = String(pos + 1);
       const key = document.createElement('span');
@@ -1558,7 +1644,7 @@ function renderSentenceOrder(question, container) {
       key.setAttribute('aria-hidden', 'true');
       btn.appendChild(key);
     }
-    btn.appendChild(textSpan(cards[cardIdx]));
+    btn.appendChild(textSpan(cardIdx));
     btn.onclick = () => take(cardIdx);
     bankBtns.set(cardIdx, btn);
     bank.appendChild(btn);
@@ -1578,7 +1664,7 @@ function renderSentenceOrder(question, container) {
       btn.className = 'game-order-card placed';
       btn.dataset.idx = String(cardIdx);
       btn.dataset.pos = String(pos);
-      btn.appendChild(textSpan(cards[cardIdx]));
+      btn.appendChild(textSpan(cardIdx));
       btn.setAttribute('aria-label', `${cards[cardIdx]}（撳一下放轉去）`);
       btn.onclick = () => giveBack(pos);
       btn.disabled = !!question.answered;
@@ -1656,11 +1742,19 @@ function markSentenceOrderResult(question) {
   document.querySelectorAll('.game-order-bank .game-order-card, .game-order-submit').forEach(b => { b.disabled = true; });
 }
 
-// 回饋：正確个句仔（例句字型，挖段就淨這段）
+// 回饋：正確个句仔（例句字型，挖段就淨這段；有羅馬字就共樣標 ruby）
 function sentenceOrderAnswerHtml(question) {
-  const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
-  const text = (question.orderTokens || question.orderCards || []).join('');
-  return `<div class="game-order-answer"><span class="game-order-text">${esc(text)}</span></div>`;
+  const tokens = question.orderTokens || question.orderCards || [];
+  const romans = question.orderRomans || [];
+  const hasRoman = orderHasRomans(question);
+  let ci = 0;
+  const body = tokens.map(t => {
+    if (typeof isOrderPunct === 'function' && isOrderPunct(t)) return `<span class="game-order-text">${orderEsc(t)}</span>`;
+    const r = romans[ci++] || '';
+    return orderCardInnerHtml(question, t, r);
+  }).join('');
+  const cls = hasRoman ? ` has-roman ${question.orderTrust === 'auto' || !question.orderTrust ? 'is-auto' : 'is-reviewed'}` : '';
+  return `<div class="game-order-answer${cls}">${body}</div>`;
 }
 
 // =====================================================================

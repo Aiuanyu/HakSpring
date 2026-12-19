@@ -46,7 +46,7 @@ const qg = require('../js/game/question-gen.js');
 const LEVELS = ['基', '初', '中', '中高', '高'];
 const DIALECTS = ['四', '南', '海', '大', '平', '安'];
 const report = [];
-let checked = 0, windows = 0, withTr = 0;
+let checked = 0, windows = 0, withTr = 0, withRoman = 0;
 for (const d of DIALECTS) {
   const sets = [];
   if (d !== '南') for (const lv of LEVELS) sets.push([d + lv, load(latest('data/cert', d + lv), d + lv)]);
@@ -70,6 +70,9 @@ for (const d of DIALECTS) {
           windows++;
           assert.ok(!c.translation, `${name} ${w.編號} 挖段毋好有翻譯`);
         }
+        assert.strictEqual(c.romans.length, c.cards.length, `${name} ${w.編號} 羅馬字摎卡數對毋著`);
+        assert.ok(['auto', 'verified', 'confirmed'].includes(c.trust));
+        if (c.romans.every(Boolean)) withRoman++;
       }
       if (cands.length) {
         const q = qg.pickSentenceOrder(w);
@@ -84,7 +87,7 @@ for (const d of DIALECTS) {
   }
 }
 console.log(`有例句个詞做得出字卡排序（詞數／有例句詞數）：${report.join('、')}`);
-console.log(`候選 ${checked} 句（挖段 ${windows}、有對得著翻譯 ${withTr}）`);
+console.log(`候選 ${checked} 句（挖段 ${windows}、有對得著翻譯 ${withTr}、卡卡有羅馬字 ${withRoman}）`);
 
 // ── 2. 斷詞資料摎例句對毋著（資料改版）就毋出 ──
 {
@@ -105,6 +108,27 @@ console.log(`候選 ${checked} 句（挖段 ${windows}、有對得著翻譯 ${wi
   assert.ok(!qg.checkSentenceOrder(q, ['食', '佢', '飯', '吂']));
   const dup = { orderCards: ['好', '好', '食'] };
   assert.ok(qg.checkSentenceOrder(dup, ['好', '好', '食']));
+}
+
+// ── 2b. Romaine 羅馬字：h 用「/」分卡，標點係空；挖段、小句摎卡對齊；v 係人工審過 ──
+{
+  qg.setSentenceCards('羅', { items: {
+    '1-1': [{ t: '佢 食 飯 吂 ？', h: 'gǐ/siid/fan/mǎng/', v: 1 }],
+    '1-2': [{ t: '佢 今晡日 歸日 都 在 屋下 ， 摎 老弟 共下 看 電視 。', h: 'gǐ/gín bú ngìd/gúi ngìd/du/cai/vùg ká//lau/lǒ tái/kiung ha/kon/tien sii/' }],
+    '1-3': [{ t: '佢 食 飯 吂 ？', h: 'gǐ/siid/fan' }]
+  } });
+  const base = { 客家語: '食飯', 翻譯: '', dataVarName: '羅' };
+  const c1 = qg.getSentenceOrderCandidates({ ...base, 編號: '1-1', 例句: '佢食飯吂？' })[0];
+  assert.deepStrictEqual(c1.romans, ['gǐ', 'siid', 'fan', 'mǎng']);
+  assert.strictEqual(c1.trust, 'verified');
+  const c2 = qg.getSentenceOrderCandidates({ ...base, 客家語: '電視', 編號: '1-2', 例句: '佢今晡日歸日都在屋下，摎老弟共下看電視。' });
+  assert.deepStrictEqual(c2.map(c => c.romans.join('/')), ['gǐ/gín bú ngìd/gúi ngìd/du/cai/vùg ká', 'lau/lǒ tái/kiung ha/kon/tien sii']);
+  assert.ok(c2.every(c => c.trust === 'auto'));
+  const c3 = qg.getSentenceOrderCandidates({ ...base, 編號: '1-3', 例句: '佢食飯吂？' })[0];
+  assert.deepStrictEqual(c3.romans, ['', '', '', ''], '對毋著就無羅馬字');
+  const q = qg.pickSentenceOrder({ ...base, 編號: '1-1', 例句: '佢食飯吂？' });
+  assert.deepStrictEqual(q.orderRomans, ['gǐ', 'siid', 'fan', 'mǎng']);
+  assert.strictEqual(q.orderTrust, 'verified');
 }
 
 // ── 3. 長句挖段：9 張以上切小句；小句全部忒長就挖包本詞个 8 張 ──

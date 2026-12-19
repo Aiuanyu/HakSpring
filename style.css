@@ -9244,6 +9244,30 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 }
 .game-btn.game-order-listen { font-size: 1.6rem; font-weight: normal; padding: 8px 20px; margin: 6px auto 2px; display: inline-block; }
 .game-order-answer { margin-top: 8px; }
+/* 卡仔頂高个 Romaine 羅馬字（ruby，20261219 平哥 R：程式產生斜體、人工審過正體；
+   主表个「還毋曾審查用竵體」設定 body.romaine-no-italic-auto 共樣有效）。
+   對比：#4a4a4a/#f5f5f5 8.36、暗色 #c8c8c8/#2d2d2d 9.4 */
+.game-order-ruby { ruby-position: over; ruby-align: center; }
+.game-order-rt,
+.game-order-card .game-order-rt,
+.game-order-answer .game-order-rt {
+  font-family: var(--roman-font) !important;
+  font-size: 0.78rem;
+  font-style: normal;
+  line-height: 1.1;
+  color: #4a4a4a;
+  /* 平哥 20261219：rt 摎字再離遠兜 */
+  padding-bottom: 0.4em;
+}
+.game-order.is-auto .game-order-rt,
+.game-order-answer.is-auto .game-order-rt { font-style: italic; }
+body.romaine-no-italic-auto .game-order.is-auto .game-order-rt,
+body.romaine-no-italic-auto .game-order-answer.is-auto .game-order-rt { font-style: normal; }
+.game-order.has-roman .game-order-card { min-height: 66px; padding-top: 12px; }
+.game-order.has-roman .game-order-line { min-height: 84px; }
+.game-order-card.correct .game-order-rt,
+.game-order-card.wrong .game-order-rt { color: inherit; }
+.game-order-stem .game-order-trust { margin-left: 8px; vertical-align: 0.1em; }
 @media (prefers-color-scheme: dark) {
   .game-order-line { border-color: #8a8a8a; background-color: rgba(0, 0, 0, 0.2); }
   .game-order-placeholder { color: #bbb; }
@@ -9253,6 +9277,9 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
   .game-order-card.correct { background-color: #1e4620; border-color: #2d6a2f; color: #c3e6cb; }
   .game-order-card.wrong { background-color: #5a1920; border-color: #842029; color: #ea868f; }
   .game-order-key { color: #bbb; }
+  .game-order-rt,
+  .game-order-card .game-order-rt,
+  .game-order-answer .game-order-rt { color: #c8c8c8; }
   .game-order-notice { color: #ffb3b3; }
   .game-btn.game-order-submit { background-color: #5ba382; color: #1a1a1a; }
   .game-btn.game-order-submit:hover:not(:disabled) { background-color: #6fb595; }
