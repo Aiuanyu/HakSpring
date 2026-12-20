@@ -323,3 +323,140 @@ test('雙連字號 --：兩行前後皆不留水平空白，並保護 --- 與處
   assert.equal(romTriple.topText, 'tha̍k --- kèr');
   assert.equal(romTriple.bottomText, '讀 --- 過');
 });
+
+test('阿拉伯數字詞條：與諸夏字相鄰補空格，數字自身相連不補空格且羅馬字以 - 連接', () => {
+  // 1. 諸夏字夾單一數字（方括號、圓括號、花括號、ruby、rom-top）
+  for (const input of [
+    '第 [tì] 1 [ìd] 個 [ge]',
+    '第 (tì) 1 (ìd) 個 (ge)',
+    '第 {tì} 1 {ìd} 個 {ge}',
+    '<ruby>第<rt>tì</rt></ruby><ruby>1<rt>ìd</rt></ruby><ruby>個<rt>ge</rt></ruby>',
+  ]) {
+    const res = convertKipanText(input);
+    assert.equal(res.detectedOrder, 'han-top', input);
+    assert.equal(res.topText, '第 1 個', input);
+    assert.equal(res.bottomText, 'tì ìd ge', input);
+  }
+
+  const romSingle = convertKipanText('tì [第] ìd [1] ge [個]');
+  assert.equal(romSingle.detectedOrder, 'rom-top');
+  assert.equal(romSingle.topText, 'tì ìd ge');
+  assert.equal(romSingle.bottomText, '第 1 個');
+
+  // 2. 相連數字（諸夏字行黏合、羅馬字行以 - 連接，含純數字 rom-top）
+  for (const input of [
+    '1 [ìd] 8 [bàd] 5 [ǹg] 9 [giù]',
+    '1 (ìd) 8 (bàd) 5 (ǹg) 9 (giù)',
+  ]) {
+    const res = convertKipanText(input);
+    assert.equal(res.detectedOrder, 'han-top', input);
+    assert.equal(res.topText, '1859', input);
+    assert.equal(res.bottomText, 'ìd-bàd-ǹg-giù', input);
+  }
+
+  const romDigits = convertKipanText('ìd [1] bàd [8] ǹg [5] giù [9]');
+  assert.equal(romDigits.detectedOrder, 'rom-top');
+  assert.equal(romDigits.topText, 'ìd-bàd-ǹg-giù');
+  assert.equal(romDigits.bottomText, '1859');
+
+  const threeDigits = convertKipanText('1 [ìd] 2 [ngi] 3 [sám]');
+  assert.equal(threeDigits.topText, '123');
+  assert.equal(threeDigits.bottomText, 'ìd-ngi-sám');
+
+  // 3. 諸夏字夾連續數字（雙向）
+  const hanWrap = convertKipanText('第 [tì] 1 [ìd] 2 [ngi] 3 [sám] 個 [ge]');
+  assert.equal(hanWrap.topText, '第 123 個');
+  assert.equal(hanWrap.bottomText, 'tì ìd-ngi-sám ge');
+
+  const romWrap = convertKipanText('tì [第] ìd [1] bàd [8] ǹg [5] giù [9] ge [個]');
+  assert.equal(romWrap.detectedOrder, 'rom-top');
+  assert.equal(romWrap.topText, 'tì ìd-bàd-ǹg-giù ge');
+  assert.equal(romWrap.bottomText, '第 1859 個');
+
+  // 4. 數字與標點／引號相鄰（不補空格、不連 -）
+  const comma = convertKipanText('1 [ìd]，2 [ngi]，3 [sám]');
+  assert.equal(comma.topText, '1，2，3');
+  assert.equal(comma.bottomText, 'ìd, ngi, sám');
+
+  const dunhao = convertKipanText('1 [ìd] 、 2 [ngi]');
+  assert.equal(dunhao.topText, '1、2');
+  assert.equal(dunhao.bottomText, 'ìd, ngi');
+
+  const quotedMid = convertKipanText('第 [tì]「1 [ìd]」個 [ge]');
+  assert.equal(quotedMid.topText, '第「1」個');
+  assert.equal(quotedMid.bottomText, 'tì "ìd" ge');
+
+  const quotedAdj = convertKipanText('「1 [ìd]」2 [ngi]');
+  assert.equal(quotedAdj.topText, '「1」2');
+  assert.equal(quotedAdj.bottomText, '"ìd" ngi');
+
+  const openQuoteAdj = convertKipanText('1 [ìd]「2 [ngi]」');
+  assert.equal(openQuoteAdj.topText, '1「2」');
+  assert.equal(openQuoteAdj.bottomText, 'ìd "ngi"');
+
+  const tilde = convertKipanText('1 [ìd] ～ 2 [ngi]');
+  assert.equal(tilde.topText, '1～2');
+  assert.equal(tilde.bottomText, 'ìd~ngi');
+
+  const slash = convertKipanText('1 [ìd] / 2 [ngi]');
+  assert.equal(slash.topText, '1／2');
+  assert.equal(slash.bottomText, 'ìd/ngi');
+
+  // 5. 多位數與年月日組合
+  const multiAdj = convertKipanText('12 [siib-ngi] 3 [sám]');
+  assert.equal(multiAdj.topText, '123');
+  assert.equal(multiAdj.bottomText, 'siib-ngi-sám');
+
+  const yearOnly = convertKipanText('2026 [ngi-lǎng-ngi-liùg]');
+  assert.equal(yearOnly.topText, '2026');
+  assert.equal(yearOnly.bottomText, 'ngi-lǎng-ngi-liùg');
+
+  const yearMonth = convertKipanText('2026 [ngi-lǎng-ngi-liùg] 年 [ngiǎn] 12 [siib-ngi] 月 [ngièd]');
+  assert.equal(yearMonth.topText, '2026 年 12 月');
+  assert.equal(yearMonth.bottomText, 'ngi-lǎng-ngi-liùg ngiǎn siib-ngi ngièd');
+
+  // 6. 中立前綴、括號註解與 -- 混用
+  const py = convertKipanText('Python 1 [ìd] 個 [ge]');
+  assert.equal(py.topText, 'Python 1 個');
+  assert.equal(py.bottomText, 'Python ìd ge');
+
+  const iphoneAnn = convertKipanText('iPhone 16 [siib-liùg] 好 [hò]');
+  assert.equal(iphoneAnn.topText, 'iPhone 16 好');
+  assert.equal(iphoneAnn.bottomText, 'iPhone siib-liùg hò');
+
+  const noteBetween = convertKipanText('1 [ìd] (註) 2 [ngi]');
+  assert.equal(noteBetween.topText, '1（註）2');
+  assert.equal(noteBetween.bottomText, 'ìd (註) ngi');
+
+  const doubleHyphen = convertKipanText('1 [ìd] -- 2 [ngi]');
+  assert.equal(doubleHyphen.topText, '1--2');
+  assert.equal(doubleHyphen.bottomText, 'ìd--ngi');
+
+  // 7. 陰性對照：諸夏字數字、未標註中立數字、日期時間、無調符多音節 rom-top
+  const hanNum = convertKipanText('一 [ìd] 八 [bàd]');
+  assert.equal(hanNum.topText, '一八');
+  assert.equal(hanNum.bottomText, 'ìd bàd');
+
+  const neutralNums = convertKipanText('第 [tì] 1 2 個 [ge]');
+  assert.equal(neutralNums.topText, '第 1 2 個');
+  assert.equal(neutralNums.bottomText, 'tì 1 2 ge');
+
+  const dateTime = convertKipanText('2026-12-20 好 [hò] 12:30 食 [siid]');
+  assert.equal(dateTime.topText, '2026-12-20 好 12:30 食');
+  assert.equal(dateTime.bottomText, '2026-12-20 hò 12:30 siid');
+
+  const tonelessRomMulti = convertKipanText('siib ngi [12]');
+  assert.equal(tonelessRomMulti.detectedOrder, 'rom-top');
+  assert.equal(tonelessRomMulti.topText, 'siib ngi');
+  assert.equal(tonelessRomMulti.bottomText, '12');
+
+  // 8. 帶前綴 rom-top 與多行混合順序保護
+  const prefixedRom = convertKipanText('試驗：ìd [1] bàd [8]');
+  assert.equal(prefixedRom.detectedOrder, 'rom-top');
+  assert.equal(prefixedRom.topText, '試驗: ìd-bàd');
+  assert.equal(prefixedRom.bottomText, '試驗：18');
+
+  const multiline = convertKipanText('Ngǎi (𠊎)。\n1 [ìd] 8 [bàd] 5 [ǹg] 9 [giù]');
+  assert.deepEqual(multiline.topLines, ['Ngǎi.', '1859']);
+  assert.deepEqual(multiline.bottomLines, ['𠊎。', 'ìd-bàd-ǹg-giù']);
+});
