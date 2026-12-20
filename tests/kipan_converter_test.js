@@ -460,3 +460,81 @@ test('阿拉伯數字詞條：與諸夏字相鄰補空格，數字自身相連�
   assert.deepEqual(multiline.topLines, ['Ngǎi.', '1859']);
   assert.deepEqual(multiline.bottomLines, ['𠊎。', 'ìd-bàd-ǹg-giù']);
 });
+
+test('附著單連字號與 rom-top 句中／句首 emoji（含複合 emoji）無空白前綴', () => {
+  // 1. 附著單連字號（-word 與 word-，雙向與 ()/[] 括號）
+  for (const input of [
+    "Fàblí (法理) -Gian'guèd (建國) -Pai (派) me (乜) iú (有) Hàgngǐn (客人) 😀",
+    "Fàblí [法理] -Gian'guèd [建國] -Pai [派] me [乜] iú [有] Hàgngǐn [客人] 😀",
+    "Fàblí (法理)-Gian'guèd (建國)-Pai (派) me (乜) iú (有) Hàgngǐn (客人) 😀",
+    "Fàblí- (法理) Gian'guèd- (建國) Pai (派) me (乜) iú (有) Hàgngǐn (客人) 😀",
+  ]) {
+    const res = convertKipanText(input);
+    assert.equal(res.detectedOrder, 'rom-top', input);
+    assert.equal(res.topText, "Fàblí-Gian'guèd-Pai me iú Hàgngǐn 😀", input);
+    assert.equal(res.bottomText, '法理建國派乜有客人 😀', input);
+  }
+
+  for (const input of [
+    "法理 (Fàblí) 建國 (-Gian'guèd) 派 (-Pai) 乜 (me) 有 (iú) 客人 (Hàgngǐn) 😀",
+    "法理 (Fàblí-) 建國 (Gian'guèd-) 派 (Pai) 乜 (me) 有 (iú) 客人 (Hàgngǐn) 😀",
+  ]) {
+    const res = convertKipanText(input);
+    assert.equal(res.detectedOrder, 'han-top', input);
+    assert.equal(res.topText, '法理建國派乜有客人 😀', input);
+    assert.equal(res.bottomText, "Fàblí-Gian'guèd-Pai me iú Hàgngǐn 😀", input);
+  }
+
+  // 2. 陰性對照：獨立 -、--- 與輕聲 --kèr 維持原行為
+  const standaloneDash = convertKipanText("Fàblí (法理) - Gian'guèd (建國)");
+  assert.equal(standaloneDash.topText, "Fàblí - Gian'guèd");
+  assert.equal(standaloneDash.bottomText, '法理 - 建國');
+
+  const standaloneAnn = convertKipanText("Fàblí (法理) - (—) Gian'guèd (建國)");
+  assert.equal(standaloneAnn.topText, "Fàblí - Gian'guèd");
+  assert.equal(standaloneAnn.bottomText, '法理—建國');
+
+  const tripleDash = convertKipanText('tha̍k (讀) --- kèr (過)');
+  assert.equal(tripleDash.topText, 'tha̍k --- kèr');
+  assert.equal(tripleDash.bottomText, '讀 --- 過');
+
+  const neutralTone = convertKipanText('tha̍k (讀) --kèr (--過)', { autoSpaceRomance: true });
+  assert.equal(neutralTone.topText, 'tha̍k--kèr');
+  assert.equal(neutralTone.bottomText, '讀--過');
+
+  // 3. rom-top 句中／句首 emoji（無尾空白、接標點、複合 emoji）兩行完整保留且標點正確轉換
+  const noSpaceMid = convertKipanText(
+    "Fàblí-Gian'guèd-Pai (法理建國派) me (乜) iú (有) Hàgngǐn (客人)😀hò (好)",
+  );
+  assert.equal(noSpaceMid.topText, "Fàblí-Gian'guèd-Pai me iú Hàgngǐn 😀 hò");
+  assert.equal(noSpaceMid.bottomText, '法理建國派乜有客人 😀 好');
+
+  const emojiFullComma = convertKipanText(
+    "Fàblí-Gian'guèd-Pai (法理建國派) me (乜) iú (有) Hàgngǐn (客人) 😀，hò (好)",
+  );
+  assert.equal(emojiFullComma.topText, "Fàblí-Gian'guèd-Pai me iú Hàgngǐn 😀, hò");
+  assert.equal(emojiFullComma.bottomText, '法理建國派乜有客人 😀，好');
+
+  for (const [input, expTop, expBottom] of [
+    ['Hàgngǐn (客人) 😀,hò (好)', 'Hàgngǐn 😀, hò', '客人 😀，好'],
+    ['Hàgngǐn (客人) 😀。hò (好)', 'Hàgngǐn 😀. hò', '客人 😀。好'],
+    ['Hàgngǐn (客人) 😀！hò (好)', 'Hàgngǐn 😀! hò', '客人 😀！好'],
+    ['😀hò (好)', '😀 hò', '😀 好'],
+    ["Hàgngǐn (客人) 😀，-Gian'guèd (建國)", "Hàgngǐn 😀, -Gian'guèd", '客人 😀，建國'],
+    ['me (乜) 👍🏽hò (好)', 'me 👍🏽 hò', '乜 👍🏽 好'],
+    ['me (乜) ❤️hò (好)', 'me ❤️ hò', '乜 ❤️ 好'],
+    ['me (乜) 🇹🇼hò (好)', 'me 🇹🇼 hò', '乜 🇹🇼 好'],
+    ['me (乜) 👨‍👩‍👧‍👦，hò (好)', 'me 👨‍👩‍👧‍👦, hò', '乜 👨‍👩‍👧‍👦，好'],
+  ]) {
+    const res = convertKipanText(input);
+    assert.equal(res.detectedOrder, 'rom-top', input);
+    assert.equal(res.topText, expTop, input);
+    assert.equal(res.bottomText, expBottom, input);
+  }
+
+  // 4. 英數中立詞（5G、3C、v0.0.5）不誤切
+  const asciiTok = convertKipanText('5G hò (好) 3C hò (好) v0.0.5 hò (好)');
+  assert.equal(asciiTok.detectedOrder, 'rom-top');
+  assert.equal(asciiTok.topText, '5G hò 3C hò v0.0.5 hò');
+  assert.equal(asciiTok.bottomText, '5G 好 3C 好 v0.0.5 好');
+});
