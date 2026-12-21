@@ -4741,8 +4741,17 @@ function initializeAppUI() {
         if (nowPlayingRow) {
           nowPlayingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-      } else if (shouldScrollToCenter && lastCenteredRow && document.body.contains(lastCenteredRow)) {
-        lastCenteredRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (shouldScrollToCenter) {
+        // 暫停時：使用者暫停後有捲過就以畫面中央該列為準；無捲過（lastCenteredRow 為 null，
+        // 因為放送中每擺 scroll 都會清掉）就退到暫停个該列（#nowPlaying 暫停時猶原在）。
+        const pausedRow = document.getElementById('nowPlaying');
+        const target =
+          lastCenteredRow && document.body.contains(lastCenteredRow)
+            ? lastCenteredRow
+            : isPlaying && isPaused
+              ? pausedRow
+              : null;
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, 0);
 
