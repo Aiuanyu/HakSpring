@@ -1,0 +1,24 @@
+name: All tests
+
+# 全部自動測試（tests/run_all.sh 自動揣 tests/*_test.js、*_test.py）。
+# sandhi-test.yml 係照路徑觸發，清單漏列个測試（2026-12 健檢時有 23 隻）就毋會在 CI 跑；
+# 這隻無設路徑過濾，每隻 PR 摎 push main 都全部跑一擺。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run all tests
+        run: bash tests/run_all.sh
