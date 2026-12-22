@@ -270,7 +270,8 @@ const DailyWord = (function () {
       if (s && NAME_TO_CODE[s]) return NAME_TO_CODE[s];
       
       const g = localStorage.getItem('hakkaGameLastDataVarName');
-      if (g && g !== 'ALL_OVERDUE') return g.charAt(0);
+      // 教典級名係「教典海」這款，腔別在第三字
+      if (g && g !== 'ALL_OVERDUE') return g.startsWith('教典') ? g.charAt(2) : g.charAt(0);
     } catch(e) {}
     
     return '四';
@@ -1071,6 +1072,11 @@ const DailyWord = (function () {
     }
   }
 
+  // 收藏 id 會對雲端同步、備份匯入來，塞入 innerHTML 進前愛跳脫
+  function escapeFavHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   function renderFavoritesPanel() {
     if (!dailyModalBody) return;
     const favsObj = DailyFavManager.getFavs().items;
@@ -1093,8 +1099,8 @@ const DailyWord = (function () {
         // favId format: g海中高123:打早
         const wordFav = favId.substring(favId.indexOf(':') + 1);
         html += `
-          <div class="daily-fav-list-item" data-favid="${favId}" style="padding: 12px 16px; border-radius: 8px; background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.05); cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-family: var(--title-font); font-size: 1.2rem; font-weight: bold; color: var(--daily-card-text);">${wordFav}</span>
+          <div class="daily-fav-list-item" data-favid="${escapeFavHtml(favId)}" style="padding: 12px 16px; border-radius: 8px; background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.05); cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-family: var(--title-font); font-size: 1.2rem; font-weight: bold; color: var(--daily-card-text);">${escapeFavHtml(wordFav)}</span>
             <i class="fas fa-chevron-right" style="color: #ccc; font-size: 0.8em;"></i>
           </div>
         `;

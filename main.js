@@ -3371,6 +3371,15 @@ function convertPinyinQueryToNumeric(queryText, dialect) {
   };
 }
 
+// URLSearchParams.get 已經解碼過，舊連結可能還有二擺編碼；`%` 這款無效序列毋好拋錯害初始化斷忒（健檢 2026-12-22）
+function safeDecodeURIComponent(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch (e) {
+    return s;
+  }
+}
+
 function debounce(func, wait, immediate) {
   let timeout;
   return function () {
@@ -3545,7 +3554,17 @@ function dbPut(db, storeName, value, key) {
  */
 function parseUnifiedCsv(csvString) {
   if (!csvString) return [];
-  const rows = csvString.trim().split('\n');
+  // 引號肚有真个換行（例：115安基 6-5 阿姊个備註）時，同後一行接轉來，
+  // 毋然一筆會拆做兩筆亂碼（健檢 2026-12-22）。引號成對个行照舊。
+  const rows = [];
+  for (const line of csvString.trim().split('\n')) {
+    const last = rows.length - 1;
+    if (last >= 0 && (rows[last].split('"').length - 1) % 2 === 1) {
+      rows[last] += '\n' + line;
+    } else {
+      rows.push(line);
+    }
+  }
   if (rows.length < 2) return [];
 
   const headers = rows[0].split(',');
@@ -3992,8 +4011,17 @@ function handleDataImport() {
       }
 
       // --- Handle other settings (overwrite) ---
+      // 淨收 handleDomainMigration 會送个設定 key；毋限制个話，一條連結就做得蓋忒同步金鑰（hakkaSyncKey）等任何 key（健檢 2026-12-22）
+      const allowedMigrateKeys = new Set([
+        'dontShowInfoModalAgain',
+        'lastSearchMode',
+        'lastSearchDialect',
+        'hideInfoModal',
+        'autoBookmarkMode',
+        'certAdvancedRepeatCount',
+      ]);
       for (const key in parsedData) {
-        if (Object.prototype.hasOwnProperty.call(parsedData, key)) {
+        if (Object.prototype.hasOwnProperty.call(parsedData, key) && allowedMigrateKeys.has(key)) {
           let value = parsedData[key];
           // Other values are directly set
           localStorage.setItem(
@@ -6408,7 +6436,8 @@ function initializeAppUI() {
     document.body.appendChild(helper);
 
     // --- 2. Reset styles and get initial state ---
-    summaryText.innerHTML = summaryText.dataset.originalText;
+    // originalText 係純文字（含使用者輸入个查詢詞），一律用 textContent，毋好 innerHTML（反射型 XSS，健檢 2026-12-22）
+    summaryText.textContent = summaryText.dataset.originalText;
     summaryText.style.fontSize = '';
     summaryText.style.lineHeight = '';
     summaryText.style.whiteSpace = 'nowrap';
@@ -6447,7 +6476,7 @@ function initializeAppUI() {
 
     // --- 3. First Pass: Use helper to find single-line font size ---
     helper.style.font = window.getComputedStyle(summaryText).font;
-    helper.innerHTML = summaryText.dataset.originalText;
+    helper.textContent = summaryText.dataset.originalText;
 
     for (let i = 0; i < 30; i++) {
       helper.style.fontSize = `${currentSize}px`;
@@ -6479,9 +6508,9 @@ function initializeAppUI() {
         currentSize = initialFontSize; // Reset for second pass
         for (let i = 0; i < 30; i++) {
           helper.style.fontSize = `${currentSize}px`;
-          helper.innerHTML = line1;
+          helper.textContent = line1;
           const width1 = helper.scrollWidth;
-          helper.innerHTML = line2;
+          helper.textContent = line2;
           const width2 = helper.scrollWidth;
 
           if (Math.max(width1, width2) <= containerWidth) {
@@ -6490,7 +6519,7 @@ function initializeAppUI() {
           if (currentSize <= minFontSize) break;
           currentSize -= 0.5;
         }
-        summaryText.innerHTML = `${line1}<br>${line2}`;
+        summaryText.replaceChildren(document.createTextNode(line1), document.createElement('br'), document.createTextNode(line2));
         summaryText.style.whiteSpace = 'normal';
         summaryText.style.lineHeight = g_summary_tightLineHeight.toString();
       }
@@ -7380,7 +7409,7 @@ function initializeAppUI() {
 
     if (initialCategory) {
       const targetRadio = document.querySelector(
-        `input[name="category"][value="${initialCategory}"]`,
+        `input[name="category"][value="${CSS.escape(initialCategory)}"]`,
       );
       if (targetRadio) {
         targetRadio.checked = true;
@@ -10557,7 +10586,7 @@ function initializeAppUI() {
         if (dataVarName) {
           const dataObject = window[dataVarName];
           if (typeof dataObject !== 'undefined') {
-            const decodedCategory = decodeURIComponent(categoryParam);
+            const decodedCategory = safeDecodeURIComponent(categoryParam);
 
             if (rowParam) {
               // **情境：有 row 參數，需要自動播放 -> 所有裝置都顯示 Modal**
@@ -10666,7 +10695,7 @@ function initializeAppUI() {
       }
 
       if (window.romaineWorkbench && typeof window.romaineWorkbench.openWithText === 'function') {
-        window.romaineWorkbench.openWithText(decodeURIComponent(romParam), currentActiveMainDialectName);
+        window.romaineWorkbench.openWithText(safeDecodeURIComponent(romParam), currentActiveMainDialectName);
       }
 
       const learningPanel = document.getElementById('learningSelectionPanel');
@@ -12597,6 +12626,8 @@ if (typeof module !== 'undefined' && module.exports) {
     adjustAllRubyFontSizes,
     convertPinyinQueryToNumeric,
     isRomanizedHakka,
-    normalizePhonetics
+    normalizePhonetics,
+    parseUnifiedCsv,
+    safeDecodeURIComponent
   };
 }

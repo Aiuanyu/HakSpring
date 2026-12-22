@@ -1851,6 +1851,9 @@ function renderPairStage(question, container) {
       document.removeEventListener('keydown', onKey, true);
       return;
     }
+    // 遊戲視窗關忒後牌面還連等，毋檢查就會食忒主畫面个按鍵（摎組字、排序題共樣）
+    const gameModal = document.getElementById('gameModal');
+    if (gameModal && gameModal.style.display === 'none') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const btn = [...cards.left, ...cards.right].find(b => b.dataset.key === e.key);

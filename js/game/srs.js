@@ -33,7 +33,8 @@ function computeSM2(prev, grade, todayEpochDay) {
     } else if (reps === 1) {
       interval = 6;
     } else {
-      interval = Math.round(interval * (ef / 100));
+      // 至少加 1 日：interval=1、ef<150 時 round(1×ef/100) 還係 1，毋加就永久日日出（健檢 2026-12-22）
+      interval = Math.max(interval + 1, Math.round(interval * (ef / 100)));
     }
     reps += 1;
     // ef remains unchanged
