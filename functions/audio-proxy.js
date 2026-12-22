@@ -8,10 +8,9 @@ export async function onRequest(context) {
   }
 
   // Basic security: only proxy from elearning.hakka.gov.tw or localhost for development
-  const isHakkaGov = targetUrl.startsWith('https://elearning.hakka.gov.tw/');
-  const isLocalhost = /^https?:\/\/localhost([:/]|$)/.test(targetUrl);
-
-  if (!isHakkaGov && !isLocalhost) {
+  // 愛用 URL 解析後个 hostname 判斷，毋好對原始字串做比對：
+  // `http://localhost:x@evil.example/` 對字串看起來係 localhost，實際連个係 evil.example（userinfo 繞過）。
+  if (!isAllowedTarget(targetUrl)) {
     return new Response('Invalid target URL', { status: 403 });
   }
 
@@ -57,6 +56,19 @@ export async function onRequest(context) {
 
     return newResponse;
   } catch (err) {
-    return new Response('Proxy error: ' + err.message, { status: 500 });
+    // 內部錯誤訊息毋好回分呼叫者
+    return new Response('Proxy error', { status: 500 });
   }
+}
+
+function isAllowedTarget(targetUrl) {
+  let u;
+  try {
+    u = new URL(targetUrl);
+  } catch (e) {
+    return false;
+  }
+  if (u.username || u.password) return false;
+  if (u.protocol === 'https:' && u.hostname === 'elearning.hakka.gov.tw' && u.port === '') return true;
+  return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname === 'localhost';
 }
