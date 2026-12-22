@@ -16,7 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # variant_render 等測試用著 Node 21+ 个全域 navigator，Node 20 會失敗
+          node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
