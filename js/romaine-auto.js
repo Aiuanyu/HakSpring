@@ -1399,6 +1399,9 @@
 
       const tokens = [];
       let cjkBuf = '';
+      // cjkBuf 每隻字在原文个 code point 位置；`#` `~` `+` `=` 標記毋入 cjkBuf，
+      // 單用 cjkStartCp 加長度推算會漂移（健檢 2026-12-22）
+      let cjkBufSrcCp = [];
       let cjkStartCp = -1;
       let cjkBufNoSandhi = new Set();
       let cjkBufBoundaryAfter = new Map();
@@ -1471,7 +1474,9 @@
       const flushCjk = () => {
         if (!cjkBuf) return;
         const segments = cjkBuf.split(COMPOUND_RE).filter(Boolean);
-        let segCpOffset = cjkStartCp;
+        let segCpOffset = 0; // cjkBuf 肚个位置，原文位置查 cjkBufSrcCp
+        const srcStartAt = (bufIdx) => cpToUtf16[cjkBufSrcCp[bufIdx]];
+        const srcEndAt = (bufIdx, len) => cpToUtf16[cjkBufSrcCp[bufIdx + len - 1] + 1];
         let pureIdx = 0;
         let lastBufToken = null;
         const pushBufToken = (tok, startPureIdx, pureLen) => {
@@ -1487,8 +1492,8 @@
           const segCpLen = Array.from(seg).length;
           if (seg.includes('-')) {
             const tok = this._resolveForcedCompound(seg, needCap);
-            tok.srcStart = cpToUtf16[segCpOffset];
-            tok.srcEnd = cpToUtf16[segCpOffset + segCpLen];
+            tok.srcStart = srcStartAt(segCpOffset);
+            tok.srcEnd = srcEndAt(segCpOffset, segCpLen);
             if (!tok.oov) needCap = false;
             const pLen = applyTokenMarkers(tok, pureIdx);
             pureIdx = pushBufToken(tok, pureIdx, pLen);
@@ -1515,8 +1520,8 @@
                 han: w,
                 hpp,
                 nanHpp,
-                srcStart: cpToUtf16[wordCpOffset],
-                srcEnd: cpToUtf16[wordCpOffset + wCpLen],
+                srcStart: srcStartAt(wordCpOffset),
+                srcEnd: srcEndAt(wordCpOffset, wCpLen),
                 candidates: picked.candidates,
                 isPolyphone: picked.candidates.length > 1,
                 oov: picked.oov,
@@ -1532,6 +1537,7 @@
           segCpOffset += segCpLen;
         }
         cjkBuf = '';
+        cjkBufSrcCp = [];
         cjkStartCp = -1;
         cjkBufNoSandhi = new Set();
         cjkBufBoundaryAfter = new Map();
@@ -1566,12 +1572,14 @@
           flushNonCjk();
           if (cjkStartCp < 0) cjkStartCp = i;
           cjkBuf += ch;
+          cjkBufSrcCp.push(i);
           cjkBufPureCount++;
         } else if (isNoSandhiChar(ch) && CJK_CHAR_RE.test(prev) && cjkBufPureCount > 0) {
           // `#` 或 `~` 標記前一個音節不變調（若後面緊接漢字仍維持同詞，不拆詞）
           cjkBufNoSandhi.add(cjkBufPureCount - 1);
         } else if (ch === '-' && (CJK_CHAR_RE.test(prev) || isNoSandhiChar(prev)) && CJK_CHAR_RE.test(next)) {
           cjkBuf += ch;
+          cjkBufSrcCp.push(i);
         } else if ((ch === '+' || ch === '=') && (CJK_CHAR_RE.test(prev) || isNoSandhiChar(prev)) && CJK_CHAR_RE.test(next)) {
           // `+` 強制加空格、`=` 強制加連字號；兩者皆不改變原本斷詞與查讀音
           if (cjkBufPureCount > 0) cjkBufBoundaryAfter.set(cjkBufPureCount - 1, ch === '+' ? 'space' : 'hyphen');
@@ -1967,15 +1975,16 @@
 
     formatTokensToVariantHtml(tokens, joiningMode = 'none', variant = 'zhuk', italicUnverified = false, script = 'hpp') {
       const resolved = this._resolveDisplayScript(script);
-      if (variant === 'zhuk' || this.dialect !== 'ngiaupin') {
-        return this.formatTokensToHpp(tokens, joiningMode, resolved);
-      }
       const esc = (s) =>
         String(s)
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
+      if (variant === 'zhuk' || this.dialect !== 'ngiaupin') {
+        // 呼叫端係塞入 innerHTML，純文字愛跳脫（健檢 2026-12-22）
+        return esc(this.formatTokensToHpp(tokens, joiningMode, resolved));
+      }
       const hppField = variant === 'zhuolan' ? 'zhuolanHpp' : 'taoyuanHpp';
       const trustField = variant === 'zhuolan' ? 'zhuolanTrust' : 'taoyuanTrust';
       let out = '';
@@ -2135,7 +2144,7 @@
         }
         if (prevWasWord) stream.push({ type: 'word-space' });
         if (tok.nonCjk) {
-          stream.push({ type: 'block', text: tok.hpp });
+          stream.push({ type: 'block', text: tok.hpp, nonCjk: true });
         } else {
           const syls = (tok.hpp || '').trim().split(/\s+/).filter(Boolean);
           const dispSyls = syls.map((s) => this._convertSyllableForScript(s, resolved));
@@ -2209,7 +2218,8 @@
         } else if (item.type === 'block' || item.type === 'punct') {
           if (item.type === 'block') prevSyl = '';
           if (item.type === 'punct' && item.text === ')') nanPrevSyl = '';
-          out = out.replace(/[ ]+$/, '') + esc(item.text);
+          // 非漢字詞（英文等）毋係標點，前背个空格愛留等（健檢 2026-12-22）
+          out = (item.nonCjk ? out : out.replace(/[ ]+$/, '')) + esc(item.text);
         } else if (item.type === 'nan-syl') {
           const disp = item.dispText || item.text;
           if (item.noSandhi) {

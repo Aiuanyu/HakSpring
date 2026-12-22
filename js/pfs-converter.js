@@ -381,7 +381,8 @@
     const resultTokens = [];
     for (let i = 0; i < convertedTokens.length; i++) {
       const cur = convertedTokens[i];
-      if (/^\s+$/.test(cur) && i > 0 && i + 1 < convertedTokens.length) {
+      // 淨空白／Tab 正係詞肚个空格；換行毋好變做連字號（健檢 2026-12-22）
+      if (/^[ \t]+$/.test(cur) && i > 0 && i + 1 < convertedTokens.length) {
         const prev = convertedTokens[i - 1];
         const next = convertedTokens[i + 1];
         if (isHakfaSyllable(prev) && isHakfaSyllable(next)) {

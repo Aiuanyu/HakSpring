@@ -129,16 +129,17 @@ document.addEventListener('DOMContentLoaded', () => {
           const prevText = prevEl.textContent.trim();
           const nextText = nextEl.textContent.trim();
           // 情況一：刪忒後淨剩下空括弧: 【】
-          if (("【（(".includes(prevText)) && ("】）)".includes(nextText))) {
+          // 用陣列比對：字串 .includes('') 永遠係 true，鄰居係空元素也會誤刪（健檢 2026-12-22）
+          if (['【', '（', '('].includes(prevText) && ['】', '）', ')'].includes(nextText)) {
             prevEl.remove();
             nextEl.remove();
           }
           // 情況二：刪忒後斜線變做括弧个頭: 【/sii】 -> 【sii】
-          else if (("【（(".includes(prevText)) && nextText === '/') {
+          else if (['【', '（', '('].includes(prevText) && nextText === '/') {
             nextEl.remove();
           }
           // 情況三：刪忒後斜線變做括弧个尾: 【sii/】 -> 【sii】
-          else if (prevText === '/' && ("】）)".includes(nextText))) {
+          else if (prevText === '/' && ['】', '）', ')'].includes(nextText)) {
             prevEl.remove();
           }
         }
