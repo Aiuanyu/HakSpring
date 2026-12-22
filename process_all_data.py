@@ -270,21 +270,35 @@ def expand_reverse_map(dialect_reverse_map, vowel_map):
     return expanded_map
 
 def convert_diacritic_to_numeric(text, dialect_map, vowel_map, vowel_priority):
-    """使用 re.findall 提取所有音節，再轉換並用空白重組。"""
+    """使用 re.findall 提取所有音節，再轉換並用空白重組。
+
+    成音節鼻音（m̌、ńg、ǹg…）个調符有兜係「字母＋組合附加符號」兩隻 code point，
+    舊版逐字比對永遠對毋著，致使查詢欄殘留調符、聲調丟忒（ňg→ng）或字母丟忒（ńg→g）。
+    這下全部先轉 NFC，再先比兩字个 key、正比一字个 key（健檢 2026-12-22）。
+    """
     if not text: return ""
+    text = unicodedata.normalize('NFC', text)
+    nfc_vowel_map = {unicodedata.normalize('NFC', k): v for k, v in vowel_map.items()}
+    nfc_dialect_map = {unicodedata.normalize('NFC', k): v for k, v in dialect_map.items()}
+
+    def find_diacritic(word):
+        for i, char in enumerate(word):
+            pair = word[i:i + 2]
+            if len(pair) == 2 and pair in nfc_vowel_map:
+                return pair
+            if char in nfc_vowel_map:
+                return char
+        return None
 
     def convert_one_word(word):
         # This is the core conversion logic for a single, isolated syllable.
         if not word or word.isnumeric(): return ""
-        is_checked = word.endswith(('b', 'd', 'g')) and not word.endswith('ng')
-        diacritic_char, base_word = None, word
+        diacritic_char, base_word = find_diacritic(word), word
+        if diacritic_char:
+            base_word = word.replace(diacritic_char, nfc_vowel_map[diacritic_char], 1)
+        # 入聲判斷愛看拿忒調符後个音節（ǹg 尾係 ng，毋係入聲 g）
+        is_checked = base_word.endswith(('b', 'd', 'g')) and not base_word.endswith('ng')
 
-        for char in word:
-            if char in vowel_map:
-                diacritic_char = char
-                base_word = word.replace(diacritic_char, vowel_map[char], 1)
-                break
-        
         key = None
         if diacritic_char:
             key = diacritic_char + 'd' if is_checked else diacritic_char
@@ -293,11 +307,11 @@ def convert_diacritic_to_numeric(text, dialect_map, vowel_map, vowel_priority):
             if main_vowel:
                 key = main_vowel + 'd' if is_checked else main_vowel
 
-        tone = dialect_map.get(key)
+        tone = nfc_dialect_map.get(key)
         return base_word + tone if tone else base_word
 
     # 1. 定義一個音節包含个所有合法字元
-    syllable_chars = "a-zA-Z'" + "".join(vowel_map.keys())
+    syllable_chars = "a-zA-Z'" + "".join(sorted(set("".join(nfc_vowel_map.keys()))))
     syllable_pattern = re.compile(f"[{syllable_chars}]+")
 
     # 2. 尋出所有个音節
@@ -342,6 +356,10 @@ def get_js_variable_name(filename, source_type):
 
 # --- Parsing Functions ---
 
+# 處理失敗个檔案；有就結尾 exit 1，CI 正毋會當做綠燈
+PROCESS_ERRORS = []
+
+
 def parse_cert_csv(file_path, dialect_reverse_map, vowel_map, vowel_priority):
     data = []
     source_name = get_cert_source_name(os.path.basename(file_path))
@@ -351,21 +369,24 @@ def parse_cert_csv(file_path, dialect_reverse_map, vowel_map, vowel_priority):
             header = next(reader)
         except StopIteration:
             print(f"  ✗ 警告：檔案 {os.path.basename(file_path)} 係空个，跳過。")
-            return []
+            # 回 None 毋係 []：[] 會共原本好好个 .json 蓋做空个（健檢 2026-12-22）
+            return None
 
         dialect_prefix = ''
         if len(header) > 1 and header[1].endswith('客家語'):
             dialect_prefix = header[1].replace('客家語', '')
         if not dialect_prefix:
             print(f"  ✗ 錯誤：無法從 {os.path.basename(file_path)} 的標頭偵測腔調前綴。")
-            return []
+            PROCESS_ERRORS.append(file_path)
+            return None
 
         dialect_char = REVERSE_DIALECT_MAP.get(dialect_prefix)
         dialect_code = CHAR_TO_CODE_MAP.get(dialect_char)
 
         if not dialect_code or dialect_code not in dialect_reverse_map:
             print(f"  ✗ 錯誤：尋無腔調 '{dialect_prefix}' ({dialect_code or '無'}) 个反向對應規則。")
-            return []
+            PROCESS_ERRORS.append(file_path)
+            return None
         specific_dialect_map = dialect_reverse_map[dialect_code]
 
         dict_reader = csv.DictReader(f, fieldnames=header)
@@ -671,7 +692,8 @@ def process_directory(directory_path, source_type, all_maps):
     if not os.path.isdir(directory_path):
         print(f"  ✗ 錯誤：尋無目錄 '{directory_path}'。")
         return
-    csv_files = [f for f in os.listdir(directory_path) if f.endswith('.csv')]
+    # 排序：listdir 順序看檔案系統，勘誤報告个順序會跟等走
+    csv_files = sorted(f for f in os.listdir(directory_path) if f.endswith('.csv'))
     if not csv_files:
         print("  - 在該目錄下尋無任何 .csv 檔案。")
         return
@@ -701,6 +723,7 @@ def process_directory(directory_path, source_type, all_maps):
             print(f"  ✓ 成功產生檔案: {output_path}")
         except Exception as e:
             print(f"  ✗ 錯誤：處理檔案 {filename} 時發生意外：{e}")
+            PROCESS_ERRORS.append(file_path)
 
 def build_cross_dialect_map(script_dir):
     """
@@ -716,7 +739,7 @@ def build_cross_dialect_map(script_dir):
     all_records = []  # [{d, idx, word, def_norm, hk}, ...]
     for d in dialects:
         csv_path = None
-        for f in os.listdir(gip_dir):
+        for f in sorted(os.listdir(gip_dir)):
             if f.endswith(f'-{d}.csv'):
                 csv_path = os.path.join(gip_dir, f)
                 break
@@ -796,8 +819,9 @@ def build_cross_dialect_map(script_dir):
             if rid in parent:
                 existing_gids.add(parent[rid])
         if existing_gids:
-            gid = existing_gids.pop()
-            for other_gid in existing_gids:
+            # 排序後取第一隻：set.pop() 看 PYTHONHASHSEED，每擺輸出無共樣
+            gid, *others = sorted(existing_gids)
+            for other_gid in others:
                 gid = merge_groups(gid, other_gid, 'word')
         else:
             gid = new_group('word')
@@ -822,8 +846,9 @@ def build_cross_dialect_map(script_dir):
                 existing_gids.add(parent[rid])
 
         if existing_gids:
-            gid = existing_gids.pop()
-            for other_gid in existing_gids:
+            # 排序後取第一隻：set.pop() 看 PYTHONHASHSEED，每擺輸出無共樣
+            gid, *others = sorted(existing_gids)
+            for other_gid in others:
                 gid = merge_groups(gid, other_gid, 'hk')
         else:
             gid = new_group('hk')
@@ -862,8 +887,9 @@ def build_cross_dialect_map(script_dir):
                 existing_gids.add(parent[rid])
 
         if existing_gids:
-            gid = existing_gids.pop()
-            for other_gid in existing_gids:
+            # 排序後取第一隻：set.pop() 看 PYTHONHASHSEED，每擺輸出無共樣
+            gid, *others = sorted(existing_gids)
+            for other_gid in others:
                 gid = merge_groups(gid, other_gid, 'def')
         else:
             gid = new_group('def')
@@ -938,10 +964,10 @@ if __name__ == '__main__':
         all_maps['vowel_priority'] = all_maps['tone_map_data'].get('vowel_priority', [])
     except FileNotFoundError as e:
         print(f"✗ 嚴重錯誤：尋無必要个規則檔 ({e.filename})，腳本無法執行。")
-        exit()
+        sys.exit(1)
     except json.JSONDecodeError as e:
         print(f"✗ 嚴重錯誤：規則檔格式毋著: {e}")
-        exit()
+        sys.exit(1)
 
     source_map = {
         'cert': os.path.join(script_dir, 'data', 'cert'),
@@ -978,3 +1004,8 @@ if __name__ == '__main__':
     build_review_queue.main()
 
     
+    if PROCESS_ERRORS:
+        print(f"\n✗ 有 {len(PROCESS_ERRORS)} 隻檔案處理失敗，對應个 .json 無更新：")
+        for p in PROCESS_ERRORS:
+            print(f"  - {p}")
+        sys.exit(1)
