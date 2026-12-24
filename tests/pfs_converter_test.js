@@ -238,5 +238,51 @@ console.log('  ✅ 9. 對照表範例與引擎一致 PASS');
 
 console.log('  ✅ 10. 詞組範例（空格輸入）PASS');
 
+// 11. 彎引號（“ ” ‘ ’）摎直引號共樣愛切開：黏在字詞頭前就轉毋著
+{
+  const { toHPP, toGIPFromPFS } = require('../js/pfs-converter.js');
+  const straight = (s) => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  const nfc = (s) => s.normalize('NFC');
+  for (const [pfs, hpp] of [
+    ['“Yâ', '“Iá'],
+    ['‘Kîm', '‘Gím'],
+    ['‘Kîm’, “se-moi-ngìn”', '‘Gím’, “semoi\'ngǐn”'],
+  ]) {
+    assert.strictEqual(nfc(toHPP(pfs)), nfc(hpp), pfs);
+    // 除忒引號本身，結果愛摎直引號完全共樣
+    assert.strictEqual(nfc(straight(toHPP(pfs))), nfc(toHPP(straight(pfs))), pfs);
+    assert.strictEqual(nfc(straight(toGIPFromPFS(pfs))), nfc(toGIPFromPFS(straight(pfs))), pfs);
+  }
+}
+
+console.log('  ✅ 11. 彎引號斷詞 PASS');
+
+// 12. getPfsSyllableOffsets：音節位置（客語聖經閱讀器逐字對齊用），輸出摎 toHPP／toGIPFromPFS 共一套
+{
+  const { getPfsSyllableOffsets, toHPP, toGIPFromPFS } = require('../js/pfs-converter.js');
+  const samples = ['“Yâ-lu-sat-lâng，”', '‘Kîm-pu-ngit’ 1:2 天<b>Sṳn-Lìn</b>', 'se-moi-ngìn / kûng'];
+  for (const s of samples) {
+    for (const script of ['pfs', 'hpp', 'gip']) {
+      const { text, syllables } = getPfsSyllableOffsets(s, script);
+      if (script === 'pfs') assert.strictEqual(text, s, 'pfs 模式原樣');
+      if (script === 'hpp') assert.strictEqual(text, toHPP(s));
+      if (script === 'gip') assert.strictEqual(text, toGIPFromPFS(s));
+      syllables.forEach((syl, i) => {
+        assert.strictEqual(syl.index, i);
+        assert.strictEqual(text.slice(syl.start, syl.end), syl.text, `${script} 位置愛對得著`);
+        assert.ok(!/[“”‘’"'<>，\s]/.test(syl.text + syl.pfs), `引號、標點毋好算入音節：${syl.text}`);
+      });
+    }
+  }
+  const { text, syllables } = getPfsSyllableOffsets('“Yâ-lu-sat-lâng，”', 'hpp');
+  assert.strictEqual(text.normalize('NFC'), '“Iálusàdláng，”'.normalize('NFC'));
+  assert.deepStrictEqual(syllables.map((x) => x.pfs), ['Yâ', 'lu', 'sat', 'lâng']);
+  assert.strictEqual(syllables[0].start, 1);
+  assert.strictEqual(getPfsSyllableOffsets('Sṳn-Lìn', 'hpp').text.normalize('NFC'), 'Siin-Lǐn'.normalize('NFC'));
+  assert.deepStrictEqual(getPfsSyllableOffsets('', 'hpp'), { text: '', syllables: [] });
+}
+
+console.log('  ✅ 12. 音節位置（共用斷詞函式）PASS');
+
 console.log('🎉 All PFS converter tests passed successfully!');
 process.exit(0);

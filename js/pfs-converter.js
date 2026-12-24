@@ -628,43 +628,87 @@
 
   /**
    * 整串文字切成「原樣保留」摎「愛轉換个詞」兩種：
-   * HTML 標籤、空白、漢字、全半形標點、數字原樣；其他（白話字詞）交給 convertWord。
+   * HTML 標籤、空白、漢字、全半形標點、數字原樣；其他（白話字詞）正愛轉換。
+   *
+   * 斷詞規則淨這一份：toHPP、toGIPFromPFS、getPfsSyllableOffsets 共用，
+   * 需要逐音節對位个外部頁面也係呼叫 getPfsSyllableOffsets，毋好另外抄正則。
    */
   const PFS_TOKEN_SPLIT =
-    /(<[^>]+>|\s+|[\u3400-\u9fff]+|[,.;:!?"'()\[\]{}—…【】（）「」『』，。、；：！？~～/／]+|[0-9.]+)/g;
+    /(<[^>]+>|\s+|[\u3400-\u9fff]+|[,.;:!?"'“”‘’()\[\]{}—…【】（）「」『』，。、；：！？~～/／]+|[0-9.]+)/g;
   const PFS_TOKEN_KEEP =
-    /^(?:<[^>]+>|\s+|[,.;:!?"'()\[\]{}—…【】（）「」『』，。、；：！？~～/／]+|[0-9.]+)$/;
+    /^(?:<[^>]+>|\s+|[,.;:!?"'“”‘’()\[\]{}—…【】（）「」『』，。、；：！？~～/／]+|[0-9.]+)$/;
 
-  function mapPfsWords(text, convertWord) {
-    if (!text || typeof text !== 'string') return text || '';
-    return text
-      .split(PFS_TOKEN_SPLIT)
-      .map((token) => (!token || PFS_TOKEN_KEEP.test(token) ? token || '' : convertWord(token)))
-      .join('');
+  /**
+   * 一隻白話字音節照標音方案轉換
+   * @param {string} syllable
+   * @param {string} script - 'hpp'、'gip'；其他（'pfs'）原樣
+   * @param {object} [gip] - 淨 'gip' 用著
+   */
+  function convertPfsSyllable(syllable, script, gip) {
+    if (script === 'hpp') return convertSyllableToHPP(syllable);
+    if (script === 'gip') return gip.convertSyllableToGIP(convertSyllableToHPP(syllable));
+    return syllable;
+  }
+
+  /**
+   * 同一個詞肚，兩隻相鄰音節（已經轉換過）中間愛放麼个
+   * 鐵律：HagPinPlus 嚴禁 CamelCase！兩隻相鄰音節都首字大寫時，必須以連字號（hyphen）相接（如 Sṳn-Lìn → Siin-Lǐn）。
+   */
+  function getSyllableSeparator(prev, curr, script, gip) {
+    if (script === 'hpp') {
+      if (isFirstCharUpper(prev) && isFirstCharUpper(curr)) return '-';
+      return needsApostrophe(prev, curr) ? "'" : '';
+    }
+    if (script === 'gip') return gip.endsWithToneSymbol(prev) ? '' : ' '; // 有調符直接相連，沒調符加空格
+    return '-';
+  }
+
+  /**
+   * 整串 臺灣客語白話字（PFS）轉做指定標音，並記每隻音節在輸出字串个位置（逐字對齊、點字反白用）。
+   * 標點、HTML 標籤、空白、漢字、數字原樣保留，毋算音節。
+   * @param {string} text
+   * @param {'pfs'|'hpp'|'gip'} [script='pfs'] - 毋識个值當做 'pfs'
+   * @param {object} [gipConverterObj] - 省略就用 gip-converter.js
+   * @returns {{text: string, syllables: Array<{start: number, end: number, index: number, text: string, pfs: string}>}}
+   *   start／end：在輸出 text 个位置；text：轉換後个音節；pfs：原本个白話字音節
+   */
+  function getPfsSyllableOffsets(text, script, gipConverterObj) {
+    if (!text || typeof text !== 'string') return { text: '', syllables: [] };
+    const gip = script === 'gip' ? gipConverterObj || getGip() : null;
+    const syllables = [];
+    let out = '';
+    for (const token of text.split(PFS_TOKEN_SPLIT)) {
+      if (!token) continue;
+      if (PFS_TOKEN_KEEP.test(token)) {
+        out += token;
+        continue;
+      }
+      let prev = null;
+      for (const pfs of token.split('-')) {
+        const curr = convertPfsSyllable(pfs, script, gip);
+        if (prev !== null) out += getSyllableSeparator(prev, curr, script, gip);
+        syllables.push({ start: out.length, end: out.length + curr.length, index: syllables.length, text: curr, pfs });
+        out += curr;
+        prev = curr;
+      }
+    }
+    return { text: out, syllables };
+  }
+
+  /** 單一白話字詞（毋斷詞）逐音節轉換後接起來 */
+  function joinPfsWord(word, script, gip) {
+    const syllables = word.split('-').map((s) => convertPfsSyllable(s, script, gip));
+    return syllables.reduce((acc, curr, i) => acc + getSyllableSeparator(syllables[i - 1], curr, script, gip) + curr);
   }
 
   /**
    * 單一白話字詞（包含 hyphen 複合詞）轉 HagPinPlus（HPP）
    * HPP 依照 Romaine 連寫加撇號規則緊密結合。
-   * 鐵律：HagPinPlus 嚴禁 CamelCase！兩隻相鄰音節都首字大寫時，必須以連字號（hyphen）相接（如 Sṳn-Lìn → Siin-Lǐn）。
    * @param {string} word
    * @returns {string}
    */
   function convertWordPfsToHpp(word) {
-    if (!word) return '';
-    const syllables = word.split('-').map((s) => convertSyllableToHPP(s));
-    let result = syllables[0] || '';
-    for (let i = 1; i < syllables.length; i++) {
-      const prev = syllables[i - 1];
-      const curr = syllables[i];
-      if (isFirstCharUpper(prev) && isFirstCharUpper(curr)) {
-        result += '-';
-      } else if (needsApostrophe(prev, curr)) {
-        result += "'";
-      }
-      result += curr;
-    }
-    return result;
+    return word ? joinPfsWord(word, 'hpp') : '';
   }
 
   /**
@@ -674,7 +718,7 @@
    * @returns {string}
    */
   function toHPP(text) {
-    return mapPfsWords(text, convertWordPfsToHpp);
+    return getPfsSyllableOffsets(text, 'hpp').text;
   }
 
   /**
@@ -685,17 +729,7 @@
    * @returns {string}
    */
   function convertWordPfsToGip(word, gipConverterObj) {
-    if (!word) return '';
-    const gip = gipConverterObj || getGip();
-    const syllables = word
-      .split('-')
-      .map((s) => gip.convertSyllableToGIP(convertSyllableToHPP(s)));
-    let result = syllables[0] || '';
-    for (let i = 1; i < syllables.length; i++) {
-      if (!gip.endsWithToneSymbol(syllables[i - 1])) result += ' '; // 沒調符加空格
-      result += syllables[i]; // 有調符直接相連
-    }
-    return result;
+    return word ? joinPfsWord(word, 'gip', gipConverterObj || getGip()) : '';
   }
 
   /**
@@ -705,7 +739,7 @@
    * @returns {string}
    */
   function toGIPFromPFS(text, gipConverterObj) {
-    return mapPfsWords(text, (word) => convertWordPfsToGip(word, gipConverterObj));
+    return getPfsSyllableOffsets(text, 'gip', gipConverterObj).text;
   }
 
   return {
@@ -716,6 +750,7 @@
     toHPP,
     convertWordPfsToGip,
     toGIPFromPFS,
+    getPfsSyllableOffsets,
     needsApostrophe,
     isFirstCharUpper,
     isSiXianDialect,
