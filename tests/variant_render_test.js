@@ -14,6 +14,8 @@ global.window = {
   )
 };
 global.history = {};
+// Node 20（CI）無內建 navigator，main.js 个 isFirefox() 會用著
+if (typeof navigator === 'undefined') global.navigator = { userAgent: '' };
 
 // 引入 variant-parser，掛到 global
 const { parseVariants, getLineVariants } = require('../js/variant-parser.js');
