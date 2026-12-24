@@ -2511,7 +2511,9 @@ function classifyTone(syllable, dialectCode) {
     gipSymbol = gipMatch[2];
   }
   // -b/-d 或 -p/-t 結尾是入聲；-g 或 -k 結尾但前面是 n（即 -ng）是鼻音韻尾，不是入聲
-  const hasStop = /[bdpt]$/i.test(syllable) || (/[gk]$/i.test(syllable) && !syllable.toLowerCase().endsWith('ng'));
+  // 先拆忒調符正比：成音節鼻音个調符在 n 摎 g 中央（n̂g、ǹg），毋拆就會認做入聲
+  const bareSyllable = syllable.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hasStop = /[bdpt]$/i.test(bareSyllable) || (/[gk]$/i.test(bareSyllable) && !/ng$/i.test(bareSyllable));
   // 捨棄逐字元 vowel_map 比對，改用 NFD 拆解提取調號
   // 支援預先組合字元（如 á）以及獨立注音符號（如 ˊ）
   // 註：下面 .replace 非全域、只換第一個調號——呼叫端一律傳「單一音節」，每音節至多一個調號故安全；
@@ -3247,6 +3249,9 @@ function normalizePhonetics(text) {
   if (!text) return '';
   return text
     .toLowerCase()
+    // m̌、m̀、n̂ 這兜無單隻字元，ḿ 也無在下背表內，先拆開調符正拿忒
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[áàăâāǎ]/g, 'a')
     .replace(/[éèĕêēě]/g, 'e')
     .replace(/[íìĭîīǐ]/g, 'i')
