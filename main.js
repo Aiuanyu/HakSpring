@@ -2162,6 +2162,42 @@ function getSubDialectFill(line, label = '南') {
 }
 
 /**
+ * 四縣詞條有美濃音（認證自家標个抑係推導个）、又無南四縣音：主音係北、南四縣共用，標籤改「北南」。
+ * 毋改著傳入來个物件；無合條件就原樣還轉去。
+ * @param {object} v - parseVariants／getLineVariants 个結果
+ * @returns {object}
+ */
+function withSharedMainLabel(v) {
+  if (!v || !v.main || v.main.label !== '北' || !Array.isArray(v.variants)) return v;
+  const has = (label) => v.variants.some((x) => x.label === label);
+  if (!has('美') || has('南')) return v;
+  return { ...v, main: { ...v.main, label: '北南', title: '北四縣、南四縣' } };
+}
+
+// 教典南四縣个「詞目 → 標音」對照；教典南資料換過正重做
+let gipNanPhoneticsIndex = { content: null, map: new Map() };
+
+/**
+ * 教典四縣這條詞，教典南四縣有同詞目、標音欄卻無共樣（主音抑係又讀、俗音有差）。
+ * 尋無同詞目、教典南資料還無載入，攏回傳 false。
+ */
+function isGipNanPhoneticDifferent(line) {
+  const content = window['教典南'] && window['教典南'].content;
+  if (!Array.isArray(content)) return false;
+  if (gipNanPhoneticsIndex.content !== content) {
+    const map = new Map();
+    content.forEach((row) => {
+      const word = (row['客家語'] || '').trim();
+      if (!map.has(word)) map.set(word, new Set());
+      map.get(word).add((row['客語標音_顯示'] || '').trim());
+    });
+    gipNanPhoneticsIndex = { content, map };
+  }
+  const phonetics = gipNanPhoneticsIndex.map.get((line['客家語'] || '').trim());
+  return !!phonetics && !phonetics.has((line['客語標音_顯示'] || '').trim());
+}
+
+/**
  * 教典詞條个變體區塊：教典本身無【】變體，淨在設定「美濃腔」開等時，加一列美濃推導音（詞彙性差異个）。
  * @returns {HTMLElement|null}
  */
@@ -2170,12 +2206,15 @@ function buildGipFillVariantsElement(line, dialectName, highlightOptions) {
   if (!fill) return null;
   const src = String(line.sourceName || line.dataVarName || '');
   const word = line['客家語'] || '';
+  // 教典四縣（非南四縣）標「北南」；教典南四縣標音無共樣个詞，正標「北」
+  let mainLabel = { label: '北南', title: '北四縣、南四縣' };
+  if (src === '教典南') mainLabel = { label: '南', title: '南四縣' };
+  else if (isGipNanPhoneticDifferent(line)) mainLabel = { label: '北', title: '北四縣' };
   const container = document.createElement('div');
   container.className = 'vocab-variants';
   container.appendChild(
     createVariantBlock(
-      { label: src === '教典南' ? '南' : '北', title: src === '教典南' ? '南四縣' : '北四縣',
-        word, phonetic: line['客語標音_顯示'] || '', phoneticOnly: false },
+      { ...mainLabel, word, phonetic: line['客語標音_顯示'] || '', phoneticOnly: false },
       dialectName, /* isGipData */ true, /* isMain */ true, highlightOptions, word,
     ),
   );
@@ -2244,6 +2283,8 @@ function buildVariantsElement(line, dialectInfo, isGipData, highlightOptions) {
     return null;
   }
 
+  v = withSharedMainLabel(v);
+
   // 決定傳入 createVariantBlock 的 dialectName
   let finalDialectName = dialectName;
   if (!finalDialectName) {
@@ -2284,7 +2325,7 @@ function buildVariantsCompactHTML(rawWord, rawPhonetic, dialectName, opts) {
   if (!dialectType) return null;
 
   if (typeof parseVariants !== 'function') return null;
-  const parsed = parseVariants(rawWord || '', rawPhonetic || '', dialectType);
+  const parsed = withSharedMainLabel(parseVariants(rawWord || '', rawPhonetic || '', dialectType));
   if (!parsed || !parsed.hasVariants) return null;
 
   const lines = [];
@@ -2920,6 +2961,7 @@ function showPronunciationPopup(
         const LABEL_TITLE_MAP = {
           '北': '北四縣',
           '南': '南四縣',
+          '北南': '北四縣、南四縣',
           '美': '美濃',
           '竹': '新竹',
           '卓': '卓蘭',
@@ -2994,13 +3036,17 @@ function showPronunciationPopup(
 
             const mainDialectSource = reading.variantType || reading.source;
             const formattedMainP = ensurePhoneticScript(reading.mainVariant, reading.mainVariant.phonetic, mainDialectSource);
-            const mainLabelTitle = reading.mainVariant.title || LABEL_TITLE_MAP[reading.mainVariant.label] || reading.mainVariant.label;
+            const { label: mainLabel, title: mainTitle } = withSharedMainLabel({
+              main: reading.mainVariant,
+              variants: reading.variants,
+            }).main;
+            const mainLabelTitle = mainTitle || LABEL_TITLE_MAP[mainLabel] || mainLabel;
             const mainSandhi = getSandhiPronunciation(formattedMainP, reading.source);
             const mainPhonetic = mainSandhi ? mainSandhi.sandhi : formattedMainP;
             const mainWord = reading.mainVariant.word || reading.originalTerm;
             const hasDiffWordMain = mainWord !== baseWord;
             const mainWordHtml = hasDiffWordMain ? `<span class="popup-variant-word">${mainWord}</span>` : '';
-            const mainLineHtml = `<div class="popup-variant-line"><span class="variant-label variant-label-${reading.mainVariant.label}" title="${mainLabelTitle}">${reading.mainVariant.label}</span><span class="pronunciation-text">${renderNote(mainPhonetic)}</span>${mainWordHtml}</div>`;
+            const mainLineHtml = `<div class="popup-variant-line"><span class="variant-label variant-label-${mainLabel}" title="${mainLabelTitle}">${mainLabel}</span><span class="pronunciation-text">${renderNote(mainPhonetic)}</span>${mainWordHtml}</div>`;
 
             const subLinesHtml = reading.variants.map((v) => {
               const subDialectSource = v.label === '南' ? '南四縣' : mainDialectSource;
