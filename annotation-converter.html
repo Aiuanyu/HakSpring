@@ -75,6 +75,24 @@
       gap: 8px;
     }
 
+    .page-nav {
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .page-nav a {
+      display: inline-block;
+      padding: 6px 0;
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .page-nav a:hover,
+    .page-nav a:focus-visible {
+      text-decoration: underline;
+    }
+
     .subtitle {
       font-size: 0.95rem;
       color: var(--text-muted);
@@ -269,6 +287,7 @@
 <body>
   <div class="container">
     <header>
+      <nav class="page-nav"><a href="./">🌱 來去客源翠</a></nav>
       <h1>客源翠企盤・雙行文字轉換器</h1>
       <p class="subtitle">同企盤打出个「字詞 (拼音)」混排文字，自動轉換做整齊乾淨个兩行</p>
     </header>

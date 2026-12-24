@@ -1823,9 +1823,6 @@ function showManualSyncModal() {
           <h3 style="margin: 0; font-size: 18px;"><i class="fas fa-arrows-rotate"></i> 共步摎備份</h3>
           <button id="closeManualSyncModalBtn" aria-label="關忒" style="border: none; background: transparent; font-size: 22px; cursor: pointer;">&times;</button>
         </div>
-        <div class="sync-warning-banner" style="font-size: 13px; line-height: 1.6; margin-bottom: 12px; padding: 8px 12px; border-radius: 4px;">
-          Google 登入該套雲端共步因為後台超過免費額暫停，預計 11/24 後恢復。這段時間請用下背个「雲端同步金鑰」，抑係「手動共步與備份」。
-        </div>
 
         <details id="cloudKeySection" open style="margin-bottom: 10px; padding: 8px 12px;">
           <summary style="cursor: pointer; font-weight: bold; font-size: 15px;">雲端同步金鑰<span style="font-weight: normal; font-size: 12.5px;">（建議，免登入，自動共步）</span></summary>

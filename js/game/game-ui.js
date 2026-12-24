@@ -2825,11 +2825,11 @@ function renderSessionBreakdown(reviewCount, newCount, acc) {
   const dueCardHtml = renderDueSummaryCard();
   return `
     <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin:14px 0 4px;">
-      <span style="color:#3b82f6;">🔁 複習 ${reviewCount}</span>
+      <span style="color:#3b82f6;">🔁 復習 ${reviewCount}</span>
       <span style="color:#22c55e;">🌱 新進度 ${newCount}</span>
     </div>
     <div style="display:flex; height:20px; border-radius:10px; overflow:hidden; background:rgba(128,128,128,0.15);">
-      <div style="width:${reviewPct}%; background:#3b82f6;" title="複習 ${reviewCount}"></div>
+      <div style="width:${reviewPct}%; background:#3b82f6;" title="復習 ${reviewCount}"></div>
       <div style="width:${100 - reviewPct}%; background:#22c55e;" title="新進度 ${newCount}"></div>
     </div>
     <div style="text-align:center; margin-top:10px; font-size:1rem;">

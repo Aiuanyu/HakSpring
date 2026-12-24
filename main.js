@@ -5403,7 +5403,34 @@ function initializeAppUI() {
     return mapping[simplified] || null;
   }
 
+  // --- 變調標示範例：開个時節查詞框摎結果區會收起來，離開時愛放轉來 ---
+  function openSandhiShowcase() {
+    const showcase = document.getElementById('sandhi-showcase');
+    if (!showcase) return;
+    showcase.style.display = 'block';
+    searchContainer.style.display = 'none';
+    contentContainer.style.display = 'none';
+    const backBtn = document.getElementById('showcaseBackBtn');
+    if (backBtn) {
+      backBtn.hidden = false;
+      backBtn.focus({ preventScroll: true }); // 原本个焦點在收起來个小窗裡肚，毋接會跌走
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' }); // 範例表當長，滑溜捲會先看著中央一大段
+  }
+
+  function closeSandhiShowcase() {
+    const showcase = document.getElementById('sandhi-showcase');
+    if (!showcase || showcase.style.display === 'none') return false;
+    showcase.style.display = 'none';
+    searchContainer.style.display = '';
+    contentContainer.style.display = '';
+    const backBtn = document.getElementById('showcaseBackBtn');
+    if (backBtn) backBtn.hidden = true;
+    return true;
+  }
+
   function performSearch(page = 1, itemsPerPage = 50, options = {}) {
+    closeSandhiShowcase();
     const selectedDialect = document.querySelector(
       '#search-popup input[name="dialect"]:checked',
     ).value;
@@ -6550,6 +6577,32 @@ function initializeAppUI() {
     }
   }, 250);
 
+  // 目前浮在最頂高个視窗（z-index 大个贏；共樣就後背个贏）
+  function getTopOpenOverlay() {
+    let top = null;
+    let topZ = -Infinity;
+    document
+      .querySelectorAll('.modal-overlay, #dailyWordModal, #autoplayModal')
+      .forEach((el) => {
+        const style = getComputedStyle(el);
+        if (style.display === 'none') return;
+        const z = parseInt(style.zIndex, 10) || 0;
+        if (z >= topZ) {
+          top = el;
+          topZ = z;
+        }
+      });
+    return top;
+  }
+
+  // Esc 用各視窗自家个關閉鈕來關，收尾（儲存、記版本）正會同用手撳共樣
+  const ESC_CLOSE_BUTTONS = {
+    whatsNewModal: { close: 'whatsNewModalCloseBtn' },
+    settingsModal: { close: 'settingsCloseBtn', opener: 'settingsBtn' },
+    statsModal: { close: 'statsCloseBtn', opener: 'statsModalBtn' },
+    manualSyncModal: { close: 'closeManualSyncModalBtn', opener: 'manualSyncBtn' },
+  };
+
   function globalKeydownHandler(event) {
     const activeElement = document.activeElement;
 
@@ -6562,13 +6615,27 @@ function initializeAppUI() {
         activeElement.isContentEditable);
 
     if (event.key === 'Escape' || event.code === 'Escape') {
+      // 輸入法選字中个 Esc 係取消選字；導覽中个 Esc 由 driver.js 自家關導覽
+      if (event.isComposing || document.body.classList.contains('driver-active')) return;
+      const topOverlay = getTopOpenOverlay();
+      const escTarget = topOverlay && ESC_CLOSE_BUTTONS[topOverlay.id];
       if (activeSelectionPopup) {
         event.preventDefault();
         const popupEl = document.getElementById('selectionPopup');
         const backdropEl = document.getElementById('selectionPopupBackdrop');
         hidePronunciationPopup(popupEl, backdropEl);
         console.log('Global hotkey: Escape pressed, closing selection popup.');
-      } else if (infoModal && infoModal.classList.contains('is-visible')) {
+      } else if (escTarget) {
+        event.preventDefault();
+        document.getElementById(escTarget.close)?.click();
+        const opener = escTarget.opener && document.getElementById(escTarget.opener);
+        if (opener) opener.focus();
+        console.log('Global hotkey: Escape pressed, closing top modal:', topOverlay.id);
+      } else if (
+        infoModal &&
+        infoModal.classList.contains('is-visible') &&
+        topOverlay === infoModal // 分別隻視窗壓著就毋好先關下背這隻
+      ) {
         event.preventDefault();
         infoModal.classList.remove('is-visible');
         if (infoButton) infoButton.focus();
@@ -6645,6 +6712,7 @@ function initializeAppUI() {
 
         if (!hasOpenModal && searchInput) {
           event.preventDefault();
+          closeSandhiShowcase(); // 變調範例開等時查詞框係收起來个
           searchInput.focus();
           searchInput.select();
           openSearchPopup();
@@ -7251,11 +7319,61 @@ function initializeAppUI() {
     });
   }
 
+  // --- 載入類別以後，摎第一筆詞捲到看得著个位所 ---
+  // 使用者自家有捲過就毋搶。視窗（說明、最新消息）裡肚个捲動毋算。
+  let lastUserScrollAt = -1;
+  const noteUserScroll = (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('.modal-overlay, #dailyWordModal')) return;
+    lastUserScrollAt = performance.now();
+  };
+  window.addEventListener('wheel', noteUserScroll, { passive: true, capture: true });
+  window.addEventListener('touchmove', noteUserScroll, { passive: true, capture: true });
+  window.addEventListener('keydown', (event) => {
+    if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) {
+      noteUserScroll(event);
+    }
+  }, true);
+  window.addEventListener('pointerdown', (event) => {
+    if (event.clientX >= document.documentElement.clientWidth) noteUserScroll(event); // 拖捲軸
+  }, true);
+
+  const FIRST_WORD_SCROLL_DELAY_MS = 250; // 等表格排好、換過摘要列原本个捲動
+  const FIRST_WORD_SETTLE_DELAY_MS = 1200; // 等字型、說明橫幅落位，走位正補一擺
+
+  /**
+   * @param {number} since 這個時間（performance.now()）以後使用者有捲過，就毋徙畫面
+   */
+  function scrollToFirstWord(since) {
+    const table = document.getElementById('category-table');
+    if (!table) return;
+    const attempt = () => {
+      if (lastUserScrollAt > since || isPlaying || !table.isConnected) return;
+      const row = table.querySelector('tbody tr');
+      if (!row) return;
+      const bar = document.getElementById('results-summary');
+      const barBottom = bar && bar.offsetHeight
+        ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight
+        : 0;
+      const rect = row.getBoundingClientRect();
+      if (rect.top >= barBottom && rect.bottom <= window.innerHeight) return; // 本來就看得著
+      if (Math.abs(rect.top - barBottom - 8) <= 4) return; // 既經在定位
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + rect.top - barBottom - 8),
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      });
+    };
+    setTimeout(attempt, FIRST_WORD_SCROLL_DELAY_MS);
+    setTimeout(attempt, FIRST_WORD_SETTLE_DELAY_MS);
+  }
+
   // --- generate() 函式從這裡開始 ---
   // 頂層个 createContextJumpButton() 要用，函式宣告會提升，在這位掛出去就好
   window.generate = generate;
   function generate(content, initialCategory = null, targetRowId = null, focusRowId = null) {
     console.log('Generate called for:', content.name);
+    closeSandhiShowcase(); // 毋然詞表會畫在收起來个結果區
     lastCenteredRow = null; // Reset centered row on new data generation to prevent stale scrolling
     currentDataVarName = content.name; // Keep track of the active file var name
     currentActiveDialectLevelFullName = getFullLevelName(content.name);
@@ -7373,6 +7491,10 @@ function initializeAppUI() {
               g_currentLevelData,
               dialectInfo,
             );
+            // 用鍵盤方向鍵揀類別時（:focus-visible）畫面留在選單，正做得繼續揀
+            if (!this.matches(':focus-visible')) {
+              scrollToFirstWord(performance.now());
+            }
           }
         }
       });
@@ -10433,7 +10555,7 @@ function initializeAppUI() {
     });
   }
 
-  function handleUrlChange() {
+  function handleUrlChange(event) {
     const urlParams = new URLSearchParams(window.location.search);
     const kiongParam = urlParams.get('kiong');
     const lastUsedDialect = localStorage.getItem('lastSearchDialect');
@@ -10640,6 +10762,8 @@ function initializeAppUI() {
               // **情境：無 row 參數，僅顯示類別列表**
               console.log('[handleUrlChange] 偵測到無 row 參數，僅載入類別。');
               generate(dataObject, decodedCategory, null, focusParam); // rowId 傳 null；focus 只載入定位毋播放
+              // 淨打開連結該擺捲去第一筆；popstate（上一頁）由瀏覽器自家還原位置
+              if (!event && !focusParam) scrollToFirstWord(0);
               successfullyLoadedFromUrl = true;
             }
           } else {
@@ -10902,15 +11026,17 @@ function initializeAppUI() {
     const showcaseBtn = document.getElementById('showcase-btn');
     if (showcaseBtn) {
       showcaseBtn.addEventListener('click', () => {
-        document.getElementById('sandhi-showcase').style.display = 'block';
-        document.getElementById('search-container').style.display = 'none';
-        document.getElementById('generated').style.display = 'none';
-        if (typeof window.scrollTo === 'function') {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-        if (searchPopup) {
-          searchPopup.classList.remove('active');
-        }
+        closeSearchPopup();
+        openSandhiShowcase();
+      });
+    }
+    const showcaseBackBtn = document.getElementById('showcaseBackBtn');
+    if (showcaseBackBtn) {
+      showcaseBackBtn.addEventListener('click', (event) => {
+        closeSandhiShowcase();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        // 用鍵盤撳个（detail 係 0）正徙焦點轉查詞框，手機毋會跳出鍵盤
+        if (event.detail === 0 && searchInput) searchInput.focus({ preventScroll: true });
       });
     }
     const closeInfoModal = () => {
