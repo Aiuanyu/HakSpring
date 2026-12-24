@@ -631,7 +631,7 @@
    * HTML 標籤、空白、漢字、全半形標點、數字原樣；其他（白話字詞）正愛轉換。
    *
    * 斷詞規則淨這一份：toHPP、toGIPFromPFS、getPfsSyllableOffsets 共用，
-   * 客語聖經閱讀器（HakSpring-Bible）也係呼叫 getPfsSyllableOffsets，毋好另外抄正則。
+   * 需要逐音節對位个外部頁面也係呼叫 getPfsSyllableOffsets，毋好另外抄正則。
    */
   const PFS_TOKEN_SPLIT =
     /(<[^>]+>|\s+|[\u3400-\u9fff]+|[,.;:!?"'“”‘’()\[\]{}—…【】（）「」『』，。、；：！？~～/／]+|[0-9.]+)/g;
