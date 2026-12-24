@@ -12,7 +12,7 @@ const cases = {
 };
 for (const [k, v] of Object.entries(cases)) assert.strictEqual(varNameFromProgressKey(k), v, k);
 
-// 舊誤產个教典鍵名轉新格式；到期統計略過孤兒紀錄（平哥 20261214：南四縣教典 4 題、海陸中高級 1 題到期一直消毋掉）
+// 舊誤產个教典鍵名轉新格式；到期統計略過孤兒紀錄（20261214：南四縣教典 4 題、海陸中高級 1 題到期一直消毋掉）
 const vm = require('vm');
 const fs = require('fs');
 const path = require('path');

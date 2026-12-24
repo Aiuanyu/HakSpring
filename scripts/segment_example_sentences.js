@@ -142,7 +142,7 @@ function headwordBook(word) {
 }
 
 // 人工校對過个例句（蘿蔓生菜黃金語料，data/romaine/verified_sentences.json）：逐字攤開讀音，
-// 例句个主寫法在裡肚尋得著就用人工讀音（平哥 20261219：審過个毋斜體、有大寫个音節毋抹平）
+// 例句个主寫法在裡肚尋得著就用人工讀音（20261219：審過个毋斜體、有大寫个音節毋抹平）
 function loadVerifiedSyllables() {
   const file = path.join(ROOT, 'data/romaine/verified_sentences.json');
   if (!fs.existsSync(file)) return [];
@@ -178,7 +178,7 @@ function findVerified(list, dialect, sentence) {
 }
 
 // 逐字讀音（摎句仔个諸夏字一對一）：引擎每隻詞个讀音拆做音節；
-// 句首（頭一隻字、。！？後背頭一隻字）个大寫抹平，毋過詞庫本身就大寫个（專有名詞）留等（平哥 20261219）
+// 句首（頭一隻字、。！？後背頭一隻字）个大寫抹平，毋過詞庫本身就大寫个（專有名詞）留等（20261219）
 function charSyllables(engine, toks, verified) {
   // 人工審過个句仔：音節照原樣（大寫毋抹平）。
   // 程式產生个：句首、引號後背自動加个大寫抹平；詞庫本身有大寫（專有名詞）正留。
@@ -319,7 +319,7 @@ function segment(engine, s, book, tr = '', verified = null) {
   return { cards: mergeNames(mergeNumClassifier(merged), tr), syls };
 }
 
-// 平哥 20261219 決定：數詞＋量詞、「阿＋名」、專有名詞各合成一張卡
+// 20261219 決定：數詞＋量詞、「阿＋名」、專有名詞各合成一張卡
 const NUM_ONLY_RE = /^[一二三四五六七八九十百千萬億兩幾零〇半]+$/u;
 const CLASSIFIERS = new Set(Array.from('隻個儕條粒蕊頭領張本枝支擔袋碗杯口句擺下片間臺架部尾樣種堆斤箍塊對雙節層次點日年月輪步寸尺丈里包罐瓶盒套件首幅座棟坵甲分角銀到搭擎把坪餐垤封行串籠桶盤盆畦遍場陣駁站轉面頂葉'));
 function mergeNumClassifier(list) {

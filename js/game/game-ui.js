@@ -947,10 +947,10 @@ function renderQuestion() {
 // =====================================================================
 // 組音節題（音節卡混合題 x，看板 C1 階段 1）：點（抑係拖）聲母、韻腹、韻尾、聲調卡入框
 // =====================================================================
-// 框仔無印專業名稱（平哥 20261212 R2），淨報讀器用
+// 框仔無印專業名稱（20261212 R2），淨報讀器用
 const COMPOSE_ARIA = { i: '頭框', n: '腹框', c: '尾框', t: '調框' };
 
-// 調卡顯示調符；無調符个調（55、5…）係完全空个卡（平哥 R3）
+// 調卡顯示調符；無調符个調（55、5…）係完全空个卡（需求 R3）
 function composePartText(question, cat, val) {
   if (val === null || val === undefined) return '';
   if (cat !== 't') return val;
@@ -959,7 +959,7 @@ function composePartText(question, cat, val) {
 }
 
 /**
- * 數字打調符（平哥 R8、R9）：摎企盤「打調號 數字＝調符」接軌，單碼 2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +），1 係 ○ 無調符，
+ * 數字打調符（需求 R8、R9）：摎企盤「打調號 數字＝調符」接軌，單碼 2 3 5 6 7 依次係 ˊ ˋ ˆ ˇ ˉ（GIP 顯示 +），1 係 ○ 無調符，
  * 打下去就轉做調符，同撳調符鈕共樣；毋使 Ctrl，也毋再收五度調值。
  */
 const DIGIT_TONE_GLYPH = { 1: TONE_GLYPH_NONE, 2: 'ˊ', 3: 'ˋ', 5: 'ˆ', 6: 'ˇ', 7: 'ˉ' };
@@ -971,7 +971,7 @@ function toneKeyHintHtml(glyph) {
 }
 
 /**
- * 調符卡、調符鈕顯示用个字：GIP 模式下長音（ˉ）改用 GIP 个 +（同 gip-converter.js 共樣），平哥 R7。
+ * 調符卡、調符鈕顯示用个字：GIP 模式下長音（ˉ）改用 GIP 个 +（同 gip-converter.js 共樣），需求 R7。
  * 內部判斷照舊用 ˉ，淨換畫面上个字。
  */
 function displayToneGlyph(glyph) {
@@ -982,7 +982,7 @@ function displayToneGlyph(glyph) {
 
 /**
  * 組音節題：框仔照答案个音節結構出（頭、腹、尾），聲調框扁扁仔擺韻腹頂高；
- * 頭腹尾个卡仔逐組 2×3 放框仔下背，調符卡一橫排放調框頂高（平哥 R3）。
+ * 頭腹尾个卡仔逐組 2×3 放框仔下背，調符卡一橫排放調框頂高（需求 R3）。
  * 點卡仔放入框、點框仔拿走，也做得拖；Enter／對答案送出，答案在提示區顯示。
  */
 function renderComposeBuilder(question, container) {
@@ -1000,7 +1000,7 @@ function renderComposeBuilder(question, container) {
   const submit = document.createElement('button');
   submit.className = 'game-btn game-compose-submit';
   submit.innerHTML = '對答案 <kbd class="kbd-shortcut">Enter</kbd>';
-  // 防呆（平哥 R4）：鈕仔毋反灰，還吂填好就撳／Enter 正提醒
+  // 防呆（需求 R4）：鈕仔毋反灰，還吂填好就撳／Enter 正提醒
   const notice = document.createElement('div');
   notice.className = 'game-compose-notice';
   notice.setAttribute('role', 'status');
@@ -1062,7 +1062,7 @@ function renderComposeBuilder(question, container) {
       chip.dataset.cat = cat;
       chip.dataset.val = val;
       const chipText = composePartText(question, cat, val);
-      // 拼音包一層 span 明寫羅馬字字型：body * 同瀏覽器 userContent.css 會蓋掉繼承來个字型（平哥 R6）
+      // 拼音包一層 span 明寫羅馬字字型：body * 同瀏覽器 userContent.css 會蓋掉繼承來个字型（需求 R6）
       const chipGlyph = cat === 't' ? ((question.compose.toneGlyphs || {})[val] || val) : '';
       chip.innerHTML = (chipText ? `<span class="game-roman">${escapeSpellingHtml(chipText)}</span>` : '') + (cat === 't' ? toneKeyHintHtml(chipGlyph) : '');
       if (chipText === '') chip.setAttribute('aria-label', '無調符');
@@ -1095,7 +1095,7 @@ function renderComposeBuilder(question, container) {
     grid.append(slot, chips);
   });
 
-  // 鍵盤（平哥 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打單碼數字揀調卡（R9：2 3 5 6 7，○ 卡係 1），
+  // 鍵盤（需求 R3，像 Duolingo 網頁版）：打字母揀頭腹尾卡、打單碼數字揀調卡（R9：2 3 5 6 7，○ 卡係 1），
   // 淨一張卡對得著就直接放入（換掉原本揀个）；對著兩張以上就愛用點个。Backspace 拿走上一張。
   const keyCands = [];
   for (const cat of cats) if (cat !== 't') for (const val of question.compose.parts[cat]) keyCands.push({ cat, val, key: val });
@@ -1247,7 +1247,7 @@ function renderSpellingInput(question, container) {
   wrap.className = 'game-spelling';
   const n = (getAcceptedSpellings(question.targetWord)[0] || '').split(' ').filter(Boolean).length;
   const dChar = getDialectCharForWord(question.targetWord);
-  // 無調符个調毋使鈕仔：打字就好（平哥 R4）
+  // 無調符个調毋使鈕仔：打字就好（需求 R4）
   const glyphs = getDialectToneGlyphs(dChar).filter(g => g !== TONE_GLYPH_NONE);
   wrap.innerHTML = `
     <label class="game-spelling-label" for="game-spelling-input">打出拼音（撳調符抑係打數字 2 3 5 6 7 標調，音節中間空一格）</label>
@@ -1490,7 +1490,7 @@ const ORDER_STEM_TEXT = {
 
 // ---- 卡仔頂高个 Romaine 羅馬字（ruby）----
 // 斷詞時 Romaine 自動產生；人工審過个句仔（verified／confirmed）毋斜體，大寫照原樣。
-// 小 i 擺在題幹邊仔、毋係例句邊仔，所以講明係「詞卡羅馬字」（平哥 20261219）
+// 小 i 擺在題幹邊仔、毋係例句邊仔，所以講明係「詞卡羅馬字」（20261219）
 const ORDER_TRUST_TEXT = {
   auto: '詞卡羅馬字係程式自動產生个，還毋曾經過人工檢驗，請細義使用！',
   verified: '詞卡羅馬字既經愛灣語初校（等社群回報確認）',
@@ -1623,7 +1623,7 @@ function renderSentenceOrder(question, container) {
 
   const romans = question.orderRomans || [];
   const textSpan = (cardIdx) => {
-    // 例句字型設到 span 本身（平哥 R6：body *、瀏覽器 userContent.css 會蓋掉繼承个字型）
+    // 例句字型設到 span 本身（需求 R6：body *、瀏覽器 userContent.css 會蓋掉繼承个字型）
     const span = document.createElement('span');
     span.className = 'game-order-face';
     span.innerHTML = orderCardInnerHtml(question, cards[cardIdx], romans[cardIdx] || '');
@@ -1914,7 +1914,7 @@ function finishPairStage(question) {
   const words = question.pairWords;
   const cleanCount = words.length - state.missed.size;
   score += cleanCount;
-  // 每一對各記一擺（平哥 R2）
+  // 每一對各記一擺（需求 R2）
   words.forEach((word, i) => {
     const ok = !state.missed.has(i);
     bumpDailyStat(ok, false, 'a', getQuestionDataVarName({ targetWord: word }));
@@ -1995,7 +1995,7 @@ function sessionAnswerCount(session) {
   return session.reduce((sum, q) => sum + questionAnswerCount(q), 0);
 }
 
-// 題數提示：摎結算共樣照作答數算，配對關顯示「5–9 / 18」（平哥 20261215：邊玩 14 題、結算 18 題對毋著）
+// 題數提示：摎結算共樣照作答數算，配對關顯示「5–9 / 18」（20261215：邊玩 14 題、結算 18 題對毋著）
 function questionCounterText(session, index) {
   const start = session.slice(0, index).reduce((sum, q) => sum + questionAnswerCount(q), 0) + 1;
   const n = session[index] ? questionAnswerCount(session[index]) : 1;
@@ -2184,7 +2184,7 @@ async function handleAnswer(selectedOption, btnElement) {
   feedback.innerHTML = ''; // clear previous
   
   const replayAudioPromise = currentQuestionAudioPromise.then(() => {
-    // 音節題、打拼音題答了也播例句（平哥 R6）；詞音題、克漏字照舊播詞
+    // 音節題、打拼音題答了也播例句（需求 R6）；詞音題、克漏字照舊播詞
     if (question.type === 'c' || question.type === 'p') {
       return playCurrentQuestionAudio();
     } else {
@@ -2333,7 +2333,7 @@ async function handleAnswer(selectedOption, btnElement) {
   }
 
   // 自動捲動到評估區，讓評估區保持在上緣。
-  // 答錯時提示區（例句羅馬字等）常常忒長，改捲到「下一題」鈕歸隻完全出現、下背還留一息仔空，毋使自家再往下滑（平哥 20261214）
+  // 答錯時提示區（例句羅馬字等）常常忒長，改捲到「下一題」鈕歸隻完全出現、下背還留一息仔空，毋使自家再往下滑（20261214）
   const wrongNextBtn = feedback.querySelector('.game-next-btn');
   if (wrongNextBtn) {
     scrollNextBtnFullyIntoView(wrongNextBtn);

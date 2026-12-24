@@ -182,7 +182,7 @@ assert.ok(!qg.isPairFaceEligible({ 客家語: '一二三四', 客語標音_顯�
   const none = await qg.generateGameSession('四', '四基', { types: ['m', 'a'], reviewOnly: true });
   assert.ok(none.every(q => q.type !== 'a'), '學過个詞無夠 4 隻就無配對關');
 
-  // 20261215 平哥回報：今晡玩過幾局（詞都今晡復習過）、到期詞又分這局出淨，配對關就無出。
+  // 20261215 回報：今晡玩過幾局（詞都今晡復習過）、到期詞又分這局出淨，配對關就無出。
   // 一般局（非純復習）：40 隻學過，10 隻到期，其他 30 隻今晡復習過抑係長天期
   const mixed = siJi.slice(200, 240);
   const mixedProgress = Object.fromEntries(mixed.map((w, i) => {

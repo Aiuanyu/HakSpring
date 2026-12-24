@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 客委會《客語外來語》（LW）：
-  --from-pdf : 從本機 PDF（/Users/gjrobert/NAS/lingua/客語/客委會客語外來語/）解析產生 data/loanwords/外來語-{腔}.csv 與 .json
+  --from-pdf : 從本機 PDF（目錄見 PDF_DIR）解析產生 data/loanwords/外來語-{腔}.csv 與 .json
   預設       : 從 data/loanwords/外來語-{腔}.csv 產生對應 .json（供 process_all_data.py 呼叫，不依賴 PDF）
 """
 import csv
