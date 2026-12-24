@@ -429,6 +429,29 @@ async function deleteCloudData() {
 }
 
 /**
+ * 內容比對用：物件个鍵排好正轉字串，鍵次序無共樣也當作共樣。陣列照原本次序。
+ * 淨用來決定「愛上傳無」，毋會改著要存抑係要上傳个資料。
+ */
+function stableStringify(value) {
+  return JSON.stringify(value, (key, v) => (
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]]))
+      : v
+  ));
+}
+
+/** 學習進度比對用：arr[7]（音節卡載體字）係集合，字个次序無意義，也排好正比。 */
+function progressFingerprint(progress) {
+  const normalized = {};
+  for (const [key, item] of Object.entries(progress || {})) {
+    normalized[key] = Array.isArray(item) && typeof item[7] === 'string'
+      ? [...item.slice(0, 7), [...item[7]].sort().join(''), ...item.slice(8)]
+      : item;
+  }
+  return stableStringify(normalized);
+}
+
+/**
  * 核心合併邏輯：雲端拉取 (syncFromCloud) 與手動匯入 (Import) 100% 共用
  * @param {object} data - 外部傳入之同步資料包
  * @param {boolean} isFromManual - 是否為手動匯入
@@ -644,12 +667,12 @@ async function applyIncomingSyncData(data, isFromManual = false, options = {}) {
       finalUserName !== (incomingPrefs.userName || '') ||
       finalUserLocation !== (incomingPrefs.userLocation || '');
     const progressChanged =
-      JSON.stringify(mergedProgress) !== JSON.stringify(incomingProgress);
+      progressFingerprint(mergedProgress) !== progressFingerprint(incomingProgress);
     const statsChanged =
       JSON.stringify(mergedStats) !== JSON.stringify(incomingStats) ||
       JSON.stringify(mergedStatsByLevel) !== JSON.stringify(incomingStatsByLevel);
     const favsChanged =
-      JSON.stringify(mergedFavs) !== JSON.stringify(incomingFavs);
+      stableStringify(mergedFavs) !== stableStringify(incomingFavs);
     const familiarityChanged =
       JSON.stringify(mergedFamiliarity) !== JSON.stringify(incomingFamiliarity);
     const audioProfilesChanged =
