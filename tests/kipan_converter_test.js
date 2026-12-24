@@ -11,7 +11,7 @@ test.before(async () => {
   await initWasm(wasmBytes);
 });
 
-test('平哥標準範例：漢字在頂高，頓號「、」轉「,」，保留羅馬字 hyphen、有縫、無縫', () => {
+test('標準範例：漢字在頂高，頓號「、」轉「,」，保留羅馬字 hyphen、有縫、無縫', () => {
   const input =
     "𠊎 (Ngǎi) 無 (mǒ) 幾愛 (gì oi) 客委會 (Hàg-Ví-Fi) 認 (ngin) 證辭彙 (ziin cǐifi)裡肚 (dídù)有兜仔 (iúdéu'è)个 (ge)例 (li) 句 (gi)會 (voi)講 (gòng)體 (tì) 罰 (fad)、權 (kiǎn) 威 (ví)教育 (gau'iùg)个 (ge)感覺 (gàmgòg)";
 

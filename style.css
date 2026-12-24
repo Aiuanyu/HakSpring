@@ -145,7 +145,7 @@
 .game-type-o { background-color: var(--game-type-o); transition: background-color 0.3s; padding: 2px 8px; border-radius: 1em; }
 
 /* 音節題、例句標詞題「做記號」个字：用墨色反白，避開例句變體標色（南四縣橘、卓蘭紫、桃園綠）
-   摎各腔標籤色。淺色 #fff 字 / #2b2b2b 底 14.16:1；暗色 #111 字 / #e2e2e2 底 14.58:1（平哥 20261217）。 */
+   摎各腔標籤色。淺色 #fff 字 / #2b2b2b 底 14.16:1；暗色 #111 字 / #e2e2e2 底 14.58:1（20261217）。 */
 .syllable-target-char {
   background-color: #2b2b2b;
   color: #ffffff;
@@ -5291,7 +5291,7 @@ mark {
   flex-direction: column;
   gap: 12px;
 }
-.game-compose { align-items: center; text-align: center; } /* 整體置中（平哥 R3） */
+.game-compose { align-items: center; text-align: center; } /* 整體置中（需求 R3） */
 .game-compose-grid {
   display: grid;
   align-items: start;
@@ -5319,13 +5319,13 @@ mark {
   min-height: 34px;
   padding: 0 4px;
 }
-.game-compose-slot.filled { border-style: solid; border-color: #b35c00; } /* 選中／填入改琥珀橘（平哥：少用深藍），深琥珀框 #b35c00/#fff 4.72 */
+.game-compose-slot.filled { border-style: solid; border-color: #b35c00; } /* 選中／填入改琥珀橘（少用深藍），深琥珀框 #b35c00/#fff 4.72 */
 .game-compose-slot.drag-over { border-color: #b35c00; background-color: #fff3e0; }
 .game-compose-slot-value { font-family: var(--roman-font); font-size: 1.3em; line-height: 1.3; }
 .game-compose-slot.correct { background-color: #d4edda; border: 2px solid #c3e6cb; color: #155724; }
 .game-compose-slot.wrong { background-color: #f8d7da; border: 2px solid #f5c6cb; color: #721c24; }
 .game-compose-slot:disabled { cursor: default; }
-/* 防呆（平哥 R4）：還吂填个框仔標紅、提醒字 #a3191f（亮色底 #b8ece9 5.97、#fff 7.73；暗色 #ffb3b3 / #1f5957 4.71） */
+/* 防呆（需求 R4）：還吂填个框仔標紅、提醒字 #a3191f（亮色底 #b8ece9 5.97、#fff 7.73；暗色 #ffb3b3 / #1f5957 4.71） */
 .game-compose-slot.missing { border-color: #a3191f; border-style: dashed; }
 .game-compose-notice { min-height: 1.2em; font-weight: bold; color: #a3191f; }
 /* 頭腹尾个卡：框仔下背 2×3 */
@@ -5334,7 +5334,7 @@ mark {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
-/* 調符卡：一橫排放調框頂高（平哥 R3）；無調符个調係空卡 */
+/* 調符卡：一橫排放調框頂高（需求 R3）；無調符个調係空卡 */
 .game-compose-tones {
   display: flex;
   flex-wrap: wrap;
@@ -5352,7 +5352,7 @@ mark {
 .game-spelling-code .diff-highlight,
 .pinyin-text .diff-highlight,
 .game-tone-key,
-.game-roman { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（平哥 R3）；!important 壓過 modal/reset（R5）；.game-roman 包在文字 span 本身，免得 body *、瀏覽器 userContent.css 蓋掉（R6） */
+.game-roman { font-family: var(--roman-font) !important; } /* 拼音、調符一律羅馬字字型（需求 R3）；!important 壓過 modal/reset（R5）；.game-roman 包在文字 span 本身，免得 body *、瀏覽器 userContent.css 蓋掉（R6） */
 .game-compose-chip {
   min-width: 44px;
   min-height: 44px;
@@ -5378,7 +5378,7 @@ mark {
 .game-btn.game-spelling-submit:hover:not(:disabled) { background-color: #1a4535; }
 .game-btn.game-compose-submit:disabled,
 .game-btn.game-spelling-submit:disabled { opacity: 0.5; cursor: not-allowed; }
-/* 對答案鈕裡肚个鍵盤提示（平哥 R5）：毋好用 body * 个字色，跈按鈕字色（inherit）、白色半透明底；
+/* 對答案鈕裡肚个鍵盤提示（需求 R5）：毋好用 body * 个字色，跈按鈕字色（inherit）、白色半透明底；
    亮色 字 #fff / 底 ≈ #3e705e（#245d48 疊 12% 白）5.67；暗色見下背 */
 .game-btn.game-compose-submit .kbd-shortcut,
 .game-btn.game-next-btn .kbd-shortcut {
@@ -5419,14 +5419,14 @@ mark {
 .game-spelling-tone:disabled { cursor: default; opacity: 0.6; }
 .game-spelling-tone:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .game-spelling-numeric { font-size: 0.85em; color: #555; }
-/* 調符卡、調符鈕个數字提示（平哥 R9）：#555/#f5f5f5 6.84；暗色 #bbb/#2d2d2d 7.17；揀著卡跈卡字 #1a1a1a/#ff9800 8.08 */
+/* 調符卡、調符鈕个數字提示（需求 R9）：#555/#f5f5f5 6.84；暗色 #bbb/#2d2d2d 7.17；揀著卡跈卡字 #1a1a1a/#ff9800 8.08 */
 .game-tone-key { margin-left: 3px; font-size: 0.6em; line-height: 1; vertical-align: super; color: #555; }
 .game-compose-chip.selected .game-tone-key { color: inherit; }
 .game-spelling-compare,
 .game-spelling-note,
 .game-spelling-display { margin-top: 8px; font-size: 0.92em; font-weight: normal; }
 /* 字色：body * 會將每隻元素直接設做 --main-text-color，裡肚个 span／s／div 毋會繼承外背个字色，
-   在藍底卡、對錯框、回饋區會走色；明寫 inherit（平哥 R7）。亮暗色對比全部 ≥4.5，見 PR #328 說明 */
+   在藍底卡、對錯框、回饋區會走色；明寫 inherit（需求 R7）。亮暗色對比全部 ≥4.5，見 PR #328 說明 */
 .game-roman,
 .game-compose-slot-value,
 .game-spelling-compare,
@@ -5499,7 +5499,7 @@ mark {
 .game-pair-card.selected .game-pair-key,
 .game-pair-card.matched .game-pair-key,
 .game-pair-card.wrong .game-pair-key { color: inherit; }
-/* body * 直接設字色，裡肚个 span 愛明寫 inherit（平哥 R7） */
+/* body * 直接設字色，裡肚个 span 愛明寫 inherit（需求 R7） */
 .game-pair-han,
 .game-pair-meaning,
 .game-pair-roman,
@@ -5511,7 +5511,7 @@ mark {
 .game-pair-roman,
 .game-pair-audio { line-height: 1.3; }
 .game-pair-han { font-family: var(--title-font); font-size: 1.25em; }
-/* 變調 ruby 等內層元素也愛明寫羅馬字字型（平哥 R6：字型愛落到文字 span 本身） */
+/* 變調 ruby 等內層元素也愛明寫羅馬字字型（需求 R6：字型愛落到文字 span 本身） */
 .game-pair-card .game-roman *,
 .game-pair-missed .game-roman * { font-family: var(--roman-font) !important; color: inherit; }
 .game-pair-roman { font-size: 1.1em; }
@@ -7690,7 +7690,7 @@ ruby.ruby-multi-reading rtc > rt {
   color: inherit;
 }
 
-/* 往下排个 rtc 層：離漢字遠一點（平哥 Firefox 實測 20261120：margin-top 0.5em 有效），
+/* 往下排个 rtc 層：離漢字遠一點（Firefox 實測 20261120：margin-top 0.5em 有效），
    教典別讀小標（.phonetic-note-label）个 vertical-align 改 text-top，免得蓋著漢字 */
 ruby.ruby-multi-reading rtc > rt {
   margin-top: 0.5em;
@@ -9157,7 +9157,7 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 
 /* ---- 字卡排序題（o，看板 C1 階段 4，20261219）----
    上背答案行、下背字卡堆；卡仔底、框同配對卡共樣，答過後逐張標對錯（答對綠、答錯紅）。
-   例句字型一路設到 span 本身（!important，平哥 R6）。
+   例句字型一路設到 span 本身（!important，需求 R6）。
    對比（WCAG）：卡字 #222/#f5f5f5 14.59、鍵盤提示 #555/#f5f5f5 6.84、提示字 #666/#fff 5.74、
    著 #155724/#d4edda 6.99、毋著 #721c24/#f8d7da 8.25、提醒字 #a3191f/#fff 7.73；
    暗色：卡字 #eee/#2d2d2d 12.6、鍵盤提示 #bbb/#2d2d2d 7.17 */
@@ -9244,7 +9244,7 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
 }
 .game-btn.game-order-listen { font-size: 1.6rem; font-weight: normal; padding: 8px 20px; margin: 6px auto 2px; display: inline-block; }
 .game-order-answer { margin-top: 8px; }
-/* 卡仔頂高个 Romaine 羅馬字（ruby，20261219 平哥 R：程式產生斜體、人工審過正體；
+/* 卡仔頂高个 Romaine 羅馬字（ruby，20261219：程式產生斜體、人工審過正體；
    主表个「還毋曾審查用竵體」設定 body.romaine-no-italic-auto 共樣有效）。
    對比：#4a4a4a/#f5f5f5 8.36、暗色 #c8c8c8/#2d2d2d 9.4 */
 .game-order-ruby { ruby-position: over; ruby-align: center; }
@@ -9256,7 +9256,7 @@ body.no-sandhi-color .sandhi-sup[class*="sandhi-t"] {
   font-style: normal;
   line-height: 1.1;
   color: #4a4a4a;
-  /* 平哥 20261219：rt 摎字再離遠兜 */
+  /* 20261219：rt 摎字再離遠兜 */
   padding-bottom: 0.4em;
 }
 .game-order.is-auto .game-order-rt,

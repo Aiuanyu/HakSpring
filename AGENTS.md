@@ -33,7 +33,7 @@
 - **搜尋索引 (Search Index)**: 應用程式會在記憶體中建立一個搜尋索引 (`indexedDataCache`) 以加速查詢。
 - **版本控制 (Versioning)**: 應用程式透過 `data/data_version.json` 檔案來追蹤資料版本。開發時可使用 `?force-refresh=true` URL 參數來強制清除快取。
 - **【鐵則】改資料愛 bump `data/data_version.json`**：凡是修改 `data/` 底下个 CSV／JSON（含重跑 `process_all_data.py` 產生个 `.json`），**必須**同步更新 `data/data_version.json` 个 `version`（格式 `YYYYMMDDHH`，例：`2026092913`）。前端係比對版本號來決定愛毋愛重抓資料，版本一樣，已經有 IndexedDB 快取个使用者（尤其手機）就**永遠看無新資料**。`process_all_data.py` 毋會自動 bump，愛人工（抑係 AI）記得改。（2026-09 詔安調符校正就係因為漏 bump，害使用者拖足久正更新著。）
-- **【工作流規範】資料清洗附 Before vs. After 概況報告（Data Cleaning Summary）**（平哥 20261106 指示）：凡涉及批次資料清洗、管線規則調整或詞典大規模修補時，收工回報毋好叫平哥手動逐筆盲測；必須產出「處理前 vs. 處理後的資料概況報告」，內容包含：異動總筆數、各腔分佈、Pattern 分類統計、經典代表 Before / After 抽樣比對，以及自然語言保護詞未受破壞之陰性對照。
+- **【工作流規範】資料清洗附 Before vs. After 概況報告（Data Cleaning Summary）**（20261106 指示）：凡涉及批次資料清洗、管線規則調整或詞典大規模修補時，收工回報毋好叫維護者手動逐筆盲測；必須產出「處理前 vs. 處理後的資料概況報告」，內容包含：異動總筆數、各腔分佈、Pattern 分類統計、經典代表 Before / After 抽樣比對，以及自然語言保護詞未受破壞之陰性對照。
 
 ### 音檔 URL 規則 (Audio URL Structure)
 
@@ -54,7 +54,7 @@
 
 ## 字詞代號與用語規範
 - **【鐵律】客語音韻字詞必查真值與讀《客語大補丸》（嚴禁憑記憶推導）**：
-    凡涉及客語文句撰寫、語料設計、新詞審音、跨腔音韻規則或 UI 客文化，動手前**必讀** Obsidian vault 的 `Hak/客語大補丸/00-總覽.md`（特別是 `05-AI 客語書寫指南.md`、`06-客語語法小抄.md`、`07-從四縣學他腔.md` 與 `10-常見錯誤實例.md`）。**絕對嚴禁 AI 憑空推導音韻或手打聲調**；一律執行 `python3 /Users/gjrobert/NAS/projects/HakSpring/scripts/hakfa_lookup.py <字或詞>` 查詢官方教典、認證與補字典之六腔真值。
+    凡涉及客語文句撰寫、語料設計、新詞審音、跨腔音韻規則或 UI 客文化，動手前**必讀** Obsidian vault 的 `Hak/客語大補丸/00-總覽.md`（特別是 `05-AI 客語書寫指南.md`、`06-客語語法小抄.md`、`07-從四縣學他腔.md` 與 `10-常見錯誤實例.md`）。**絕對嚴禁 AI 憑空推導音韻或手打聲調**；一律執行 `python3 scripts/hakfa_lookup.py <字或詞>` 查詢官方教典、認證與補字典之六腔真值。
 - `Romaine` = `Romanizer`、「蘿蔓生菜」= 羅馬字轉換工具模組
 - **【族名與語名規範】一律使用 `hakfa`（Hakfa）／嚴禁使用 `hakka`**：
     專案全體（包含程式碼命名、變數、檔名、路徑、文件與 UI），若涉及客語羅馬化代號或族語命名，**嚴禁使用 ❌ `hakka`，一律使用 ⭕ `hakfa`（有大寫時就大寫，如 `Hakfa`）**。原因：臺灣客人大體喊自家 Hagngin、喊族語 Hakfa。
@@ -69,19 +69,19 @@
 - **理解使用者意圖**: 若目標檔案已存在，應先用 `read_file` 讀取其內容。必須理解使用者的意圖很可能是要「修改」或「新增內容」到現有檔案，而不是完全「覆寫」。除非使用者明確指示要覆寫，否則應優先考慮使用 `replace_with_git_merge_diff` 或其他非破壞性的方式進行修改。
 
 ## 與 Obsidian 筆記庫个關係 (Obsidian Vault Rules)
-- 開發筆記放在 Obsidian vault：`/Users/gjrobert/NAS/Obsidian/Main/創作/程式/HakSpring/`（總覽 `HakSpring.md`，各功能一篇，如 `PFS.md`）。
+- 開發筆記放在 Obsidian vault（下背寫 `<vault>`，實際位置照本機設定，毋好寫入 repo）：`<vault>/創作/程式/HakSpring/`（總覽 `HakSpring.md`，各功能一篇，如 `PFS.md`）。
 - **【鐵律】有做事就要寫 Obsidian**：只要做了事（改程式、改文件、改設定、做研究、下決定），都愛在對應个筆記裡肚留下紀錄，寫清楚做了甚麼、為甚麼、動著哪兜檔案、哪兜驗證過吔、哪兜還無驗證。沿用該筆記既有个分段慣例（R／G／C 系列 h3），毋好淨在對話裡肚講煞。Commit message 係例外（見下背）。
 
 ## Development board (Obsidian vault)
 
-Work status for HakSpring (website) and Kipan lives on a kanban in the Obsidian vault, not in this repo: one note per card under `創作/程式/HakSpring/看板/` in the vault (`~/NAS/Obsidian/Main`), with frontmatter `project` / `status` (想做, 排定, 進行中, 等平哥, 完成) / `size`.
-- Before starting a substantial task, read its card; if none exists, ask the coordinating session (蒂兒) or create one following `AGENTS.md` in the vault.
+Work status for HakSpring (website) and Kipan lives on a kanban in the Obsidian vault, not in this repo: one note per card under `創作/程式/HakSpring/看板/` in the vault, with frontmatter `project` / `status` (use the exact values listed in `STATUS` of the board's `check.py`) / `size`.
+- Before starting a substantial task, read its card; if none exists, ask the coordinating session or create one following `AGENTS.md` in the vault.
 - When you start, finish, or get blocked, update the card's `status`. Do not edit `kanban_order`. The user's own drag-and-drop on the board wins over any other file.
 - Run `python3 <vault>/創作/程式/HakSpring/看板/check.py` (read-only) before wrapping up.
 - If you cannot reach the vault (e.g. a cloud session), say so in your report instead of skipping silently, so the coordinator can update the card.
 
 ## 測試網址回報慣例 (Cloudflare Test URL Reporting)
-- **【鐵則】commit 或開 PR 時，對話裡必須直接寫出 Cloudflare 測試網域網址**，方便平哥直接點開測試，毋使另外去翻 Cloudflare Dashboard。
+- **【鐵則】commit 或開 PR 時，對話裡必須直接寫出 Cloudflare 測試網域網址**，方便維護者直接點開測試，毋使另外去翻 Cloudflare Dashboard。
 - **網址規則**：
     - 正式站：`https://hakspring.pages.dev/`
     - 分支預覽站：`https://<分支名>.hakspring.pages.dev/`。分支名全部轉小寫，非英數字元（如 `/`、`_`、`.`）一律換成 `-`。例：目前分支 `ccr-6491c4a6-9nmdfi` → `https://ccr-6491c4a6-9nmdfi.hakspring.pages.dev/`。
@@ -100,9 +100,9 @@ Work status for HakSpring (website) and Kipan lives on a kanban in the Obsidian 
 - **Commit Message 審核與提交流程**：
     1. 先分析專案 Git 目前 staged 的 diff，歸納此次更新內容。
     2. 依對話記憶提及不同 AI 模型，分別列出每個 AI 模型的分工及貢獻。
-    3. 先寫在專案根目錄的臨時 `commit_msg.txt` 中，供平哥審閱、直接編輯；**嚴禁在對話中再輸出一次完整內容，以節省 token**（僅提供檔案連結即可）。
+    3. 先寫在專案根目錄的臨時 `commit_msg.txt` 中，供維護者審閱、直接編輯；**嚴禁在對話中再輸出一次完整內容，以節省 token**（僅提供檔案連結即可）。
     4. Commit message **毋使寫來 Obsidian 筆記裡肚**（避免筆記內容過度冗長繁雜、重複堆疊已存在於 git log 或專案檔案的內容）。
-    5. 平哥審核完成告知定稿後，再根據 `commit_msg.txt` 執行 commit。
+    5. 維護者審核完成告知定稿後，再根據 `commit_msg.txt` 執行 commit。
         - 絕對要小心避免那種會卡住終端機狀態的指令。
         - 愛細膩莫 commit 著 `commit_msg.txt`；commit 煞後，暫存檔案愛提掉（清理）。
 - **貢獻者樣板 (Co-authors Template)**：commit 最尾照下背寫。
@@ -307,35 +307,35 @@ If you need to create a new branch for your work (e.g., to recover from an error
 當使用者指示「多線並行開發」、「分開進行」或目前主 repo 存在另一個分支的未完成檔案（例如稽核腳本、臨時資料）時，**必須**使用 Git Worktree 機制，嚴禁在主 repo 硬切分支或踩踏檔案。
 
 ### 1. Worktree 建立原則
-- **目錄命名**：一律在 `/Users/gjrobert/NAS/projects/` 建立同層目錄，格式為 `HakSpring-<feature-name>`（例如 `HakSpring-cross-dialect`）。
+- **目錄命名**：一律在主 repo 个上一層目錄（下背寫 `<projects>`，實際位置照本機設定，毋好寫入 repo）建立同層目錄，格式為 `HakSpring-<feature-name>`（例如 `HakSpring-cross-dialect`）。
 - **建立指令**：
   ```bash
-  git worktree add /Users/gjrobert/NAS/projects/HakSpring-<feature-name> <branch-name>
+  git worktree add <projects>/HakSpring-<feature-name> <branch-name>
   ```
 - **主 Repo 復歸**：建立 worktree 前後，確保主 repo 乾淨切回原分支（如 `main`），不阻礙其他任務進行。
 
 ### 2. 本地測試與 FreeFileSync 同步慣例
-- **Web 測試對應目錄**：一律鏡像至 `/Users/gjrobert/web/plain/HakSpring-<feature-name>`。
+- **Web 測試對應目錄**：一律鏡像至 `<web-root>/HakSpring-<feature-name>`（`<web-root>`＝本機網站根目錄，照本機設定）。
 - **FreeFileSync 雙軌設定**：
   1. **一鍵雙同步（優先）**：在主目錄的 `HakSpring → localhost.ffs_gui` 內的 `<FolderPairs>` 中新增第二對 `<Pair>`：
      ```xml
      <Pair>
-         <Left>/Users/gjrobert/NAS/projects/HakSpring-<feature-name></Left>
-         <Right>/Users/gjrobert/web/plain/HakSpring-<feature-name></Right>
+         <Left><projects>/HakSpring-<feature-name></Left>
+         <Right><web-root>/HakSpring-<feature-name></Right>
      </Pair>
      ```
      讓使用者點一次「同步」即可同時更新主線與平行分支，零摩擦測試！
   2. **專屬獨立設定檔**：在該 worktree 根目錄建立獨立的 `HakSpring-<feature-name> → localhost.ffs_gui`，僅包含該分支之單一 `<Pair>`，方便單獨作業。
 - **生命週期結束清理（由 AI agent 負責執行，毋使等使用者開口）**：
   當分支 merge 完畢（或使用者明講毋愛該 worktree 吔），AI agent 愛**自家**做完下列清理，毋可以淨留 worktree 就算：
-  1. 刪掉主目錄 `HakSpring → localhost.ffs_gui` 內該分支个第二對 `<Pair>`（左邊係 `/Users/gjrobert/NAS/projects/HakSpring-<feature-name>` 該對）。
+  1. 刪掉主目錄 `HakSpring → localhost.ffs_gui` 內該分支个第二對 `<Pair>`（左邊係 `<projects>/HakSpring-<feature-name>` 該對）。
   2. 刪掉 worktree 根目錄个專屬設定檔 `HakSpring-<feature-name> → localhost.ffs_gui`。
   3. 移除 worktree 摎分支：
      ```bash
-     git worktree remove /Users/gjrobert/NAS/projects/HakSpring-<feature-name>
+     git worktree remove <projects>/HakSpring-<feature-name>
      git branch -d <branch-name>
      ```
-  4. `/Users/gjrobert/web/plain/HakSpring-<feature-name>` 這個網站鏡像目錄係刪除動作，愛先問過使用者正做。
+  4. `<web-root>/HakSpring-<feature-name>` 這個網站鏡像目錄係刪除動作，愛先問過使用者正做。
   改設定檔前先備份，改完用 diff 確認淨有該對 `<Pair>` 無去；注意保留原檔个行尾（CRLF），毋好改成 LF。
 
 ## 快取更新慣例 (Cache Busting Conventions)

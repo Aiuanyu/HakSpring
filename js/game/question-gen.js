@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.13.1';
+const QUESTION_GEN_VERSION = '4.13.2';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -492,8 +492,8 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   }).join(' '));
 
   // ── 音節卡池（types 含 'p' 時正出，佔在總題數內）──
-  // 原本純復習 7 題（大約佔一半，平哥 20261212 定）；加了組音節、打拼音後拼音類忒多，
-  // 平哥 20261213 定純復習也降到 5 題。
+  // 原本純復習 7 題（大約佔一半，20261212 定）；加了組音節、打拼音後拼音類忒多，
+  // 20261213 定純復習也降到 5 題。
   const MAX_SYLLABLE_QUESTIONS = 5;
   let syllableQuestions = [];
   if ((types || ['m']).includes('p')) {
@@ -532,7 +532,7 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   // 一詞一卡制：SM-2 排程只有詞卡（|m key）一條，題型是「這次複習用哪種形式提取」。
   // 形式選擇＝「勾選題型中 typeReps 最少者」（同分隨機）——長期自動均衡，不需權重骰子。
   // 錨點規則不變：無詞卡紀錄的新詞，第一次一定出 |m（先認識它）。
-  // 每局每種題型設上限（平哥 20261213 定）：新題型（如打拼音）所有舊詞个次數都係 0，
+  // 每局每種題型設上限（20261213 定）：新題型（如打拼音）所有舊詞个次數都係 0，
   // 淨看「練最少」會歸局都派去佢；上限到了就改出下一個練最少个題型，全部到頂正毋管上限。
   const session = [];
   const selected = wordTypes.length ? wordTypes : ['m'];
@@ -655,7 +655,7 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
   if (wantPairStage) {
     // 候選：學過个詞全部做得上桌。這局無出著个先（到期 → 未到期 → 今晡復習過 → 長天期熟詞），
     // 湊毋夠正用這局出過个詞。未到期个詞一擺就配著淨記題型次數、毋推 SM-2（見 game-ui.js savePairStageProgress）。
-    // 20261215 平哥回報玩兩三局都無出：舊版淨用這局以外个到期／30 日內未到期詞，今晡玩過幾局後就湊毋夠 4 隻。
+    // 20261215 回報玩兩三局都無出：舊版淨用這局以外个到期／30 日內未到期詞，今晡玩過幾局後就湊毋夠 4 隻。
     const usedKeys = new Set(picked.map(x => x.word.progressKey));
     const byDue = (a, b) => getEffectiveDue(a) - getEffectiveDue(b);
     const learned = wordsWithM.filter(x => x.mProgress);
@@ -690,11 +690,11 @@ async function generateGameSession(dialect, dataVarName, { orderMode = 'random',
 // 配對小關（看板 C1 階段 2，Tap the pairs）
 // =====================================================================
 // 一關 4–5 對，同一套引擎換卡面：客話詞 ↔ 華語義（m）、客話詞 ↔ 拼音（p）、聲音 ↔ 客話詞（l）。
-// 平哥 R2：配對係一局裡肚个獨立小關，每一對各記一擺 SM-2（記在該詞个詞卡 |m 上，題型碼 a）。
+// 需求 R2：配對係一局裡肚个獨立小關，每一對各記一擺 SM-2（記在該詞个詞卡 |m 上，題型碼 a）。
 // 規則：同音字、同詞个其他合法讀音毋好同時上桌（免得兩片都配得著）。
 const PAIR_STAGE_MAX = 5;
 const PAIR_STAGE_MIN = 4;
-const PAIR_FACES = ['m', 'p', 'l', 'lp']; // lp：聲音 ↔ 拼音（平哥 20261215）
+const PAIR_FACES = ['m', 'p', 'l', 'lp']; // lp：聲音 ↔ 拼音（20261215）
 const PAIR_MEANING_MAX_CHARS = 20; // 教典个華語義常常係一整句解說，忒長个毋上桌
 const PAIR_PINYIN_MAX_SYLLABLES = 3;
 
@@ -876,7 +876,7 @@ function readSentenceWithMarkers(question) {
 // 例句先用蘿蔓生菜離線斷好（scripts/segment_example_sentences.js → data/segmented/<腔級>.json），
 // 出題時拿這隻詞自家个一句例句，字卡打散，排轉通順个客話句。同一套介面三種題幹（orderMode）：
 //   t 譯句：看華語翻譯排客話句；l 聽句：播例句音檔，照順序點字卡；n 排序：無提示，排轉通順。
-// 平哥 20261219 決定：一題 3–8 張卡；長句挖一段 3–8 張出（前後毋出）；華語毋斷詞、淨做題幹。
+// 20261219 決定：一題 3–8 張卡；長句挖一段 3–8 張出（前後毋出）；華語毋斷詞、淨做題幹。
 const ORDER_MIN_CARDS = 3;
 const ORDER_MAX_CARDS = 8;
 const ORDER_PUNCT_RE = /^[，。！？；：、「」『』〈〉《》（）()…—\s"'.,!?;:]+$/;
@@ -1129,7 +1129,7 @@ function isEligibleForType(targetWord, type) {
 }
 
 /**
- * 新題型補到最低次數（平哥 20261213 定）：這個詞其他候選題型裡最低个練習次數。
+ * 新題型補到最低次數（20261213 定）：這個詞其他候選題型裡最低个練習次數。
  * 答完時這隻題型个次數若比這低，先補到這，再 +1（見 game-ui.js saveProgressAndNext），
  * 新加个題型（如打拼音）就毋使從 0 追起，出一擺就回歸正常輪流。
  */
@@ -1617,7 +1617,7 @@ function toneMarkOf(tone, dialectChar) {
 }
 
 /**
- * 韻尾題个干擾項（平哥 20261212 R3 定），分三種：
+ * 韻尾題个干擾項（20261212 R3 定），分三種：
  *   nasal 換別個鼻音尾；stop 換塞音尾（該腔有同調符个調正做得）；
  *   open  收掉韻尾、換元音韻尾，開尾韻另外做得換別個母音。
  * @returns {Array<{raw: string, kind: string, score: number}>}
@@ -1686,7 +1686,7 @@ function buildSingleCategoryDistractors(syllable, category, syllableIndex, exclu
   const wider = shuffleByScore(listSyllableCandidates(syllable, syllableIndex, excludedSyllables, 2));
   const { coda, tone } = parseSyllable(syllable);
   if (category === 't' && isStopCoda(coda)) {
-    // 入聲淨有兩個調：隨機揀「換兩個聲母」抑係「換兩個韻腹」來補（平哥 20261212 定）。
+    // 入聲淨有兩個調：隨機揀「換兩個聲母」抑係「換兩個韻腹」來補（20261212 定）。
     // 補个兩個選項一個同正解共調、一個無共調，免得看哪個調較多就猜著
     for (const cat of getRandomItems(['i', 'n'], 2)) {
       const pool = wider.filter(c => c.cats.includes(cat) && c.cats.every(x => x === cat || x === 't'));
@@ -1776,7 +1776,7 @@ function buildSyllableDistractors(syllable, category, applicableCats, syllableIn
 // =====================================================================
 
 const COMPOSE_CATS = ['i', 'n', 'c', 't'];
-const COMPOSE_MAX_PARTS = 6; // 頭、腹、尾逐組最多 6 張卡（2×3，平哥 20261212 R2）
+const COMPOSE_MAX_PARTS = 6; // 頭、腹、尾逐組最多 6 張卡（2×3，20261212 R2）
 
 function syllablePartOf(parsed, cat) {
   return { i: parsed.onset, n: parsed.nucleus, c: parsed.coda, t: parsed.tone }[cat];
@@ -1949,7 +1949,7 @@ function getAcceptedSpellings(word) {
 }
 
 const SPELLING_SEPARATORS = /[\s\-‐‑‒–—―_,，、.。]+/;
-const SPELLING_TONE_GLYPH_ALIASES = { '´': 'ˊ', '`': 'ˋ', '^': 'ˆ', 'ˉ': 'ˉ', '¯': 'ˉ', 'ˊ': 'ˊ', 'ˇ': 'ˇ', 'ˋ': 'ˋ', 'ˆ': 'ˆ', '+': 'ˉ' }; // + 係 GIP 个長音（平哥 R7）
+const SPELLING_TONE_GLYPH_ALIASES = { '´': 'ˊ', '`': 'ˋ', '^': 'ˆ', 'ˉ': 'ˉ', '¯': 'ˉ', 'ˊ': 'ˊ', 'ˇ': 'ˇ', 'ˋ': 'ˋ', 'ˆ': 'ˆ', '+': 'ˉ' }; // + 係 GIP 个長音（需求 R7）
 
 /**
  * 把使用者打个拼音拆做音節：全形轉半形、大寫轉細寫，空格、連字號、逗號都當分隔。
@@ -2113,7 +2113,7 @@ async function selectSyllableQuestionsForSession(learnedEntries, allWords, today
 
     const typeReps = (sProgress && sProgress.typeReps) || {};
     const allLearned = applicableCats.every(cat => (typeReps[cat] || 0) > 0);
-    // 四類都答著過个音節，改出組音節題（記在混合題 x 个位，舊進度照用；平哥 20261212 R2 定）
+    // 四類都答著過个音節，改出組音節題（記在混合題 x 个位，舊進度照用；20261212 R2 定）
     const chosenCat = (allLearned || forceCompose) ? 'x' : pickLeastPracticedType(applicableCats, sProgress);
 
     // 混合題優先挑這張卡無出過个同音字；分類題挑有這類干擾項个載體

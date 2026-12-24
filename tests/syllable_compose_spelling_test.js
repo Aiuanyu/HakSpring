@@ -178,7 +178,7 @@ for (const d of DIALECTS) {
   const learnedQ = qs.find(q => q.progressKey === q1.progressKey);
   assert.ok(learnedQ && learnedQ.compose, '學會个音節出組音節題');
 
-  // ── 4. 題型平衡（平哥 20261213）：新題型補到最低次數＋每局每種題型上限 ──
+  // ── 4. 題型平衡（20261213）：新題型補到最低次數＋每局每種題型上限 ──
   assert.strictEqual(qg.getTypeRepFloor(['m', 'd', 'k'], 'k', { reps: 5, typeReps: { m: 5, d: 4 } }), 4);
   assert.strictEqual(qg.getTypeRepFloor(['m', 'k'], 'k', { reps: 7, typeReps: {} }), 7, '舊詞卡無 typeReps.m 用 reps');
   assert.strictEqual(qg.getTypeRepFloor(['m', 'k'], 'k', null), 0);

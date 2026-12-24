@@ -711,7 +711,7 @@
     activeSylPopover = pop;
 
     // popover 係 position: fixed，超出畫面个部分捲毋著（送出鈕會捲毋著）。
-    // 打備註後 Turnstile 會撐高，所以尺寸一變就重排，整個框一定留在畫面內（平哥 20261214）。
+    // 打備註後 Turnstile 會撐高，所以尺寸一變就重排，整個框一定留在畫面內（20261214）。
     const placePopover = () => {
       const rect = targetEl.getBoundingClientRect();
       const popRect = pop.getBoundingClientRect();

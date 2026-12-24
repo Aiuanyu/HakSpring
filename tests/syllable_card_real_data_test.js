@@ -81,7 +81,7 @@ assert.ok(qg.extractWordSyllables(find('教典海', '客話'), '海').every(x =>
 assert.deepStrictEqual(qg.diffSyllableCategories('teu11', 'deu24'), ['i', 't']);
 assert.deepStrictEqual(qg.diffSyllableCategories('teu11', 'tam11'), ['n', 'c']);
 
-// 4. 韻尾題干擾項（平哥 20261212 R3）：無字个音節也做得，塞音尾愛該腔有同調符个調
+// 4. 韻尾題干擾項（20261212 R3）：無字个音節也做得，塞音尾愛該腔有同調符个調
 const kinds = (d, syl) => {
   const out = {};
   for (const c of qg.listCodaCandidates(syl, qg.buildDialectSyllableIndex(d), new Set())) (out[c.kind] ??= []).push(c.raw);
@@ -180,7 +180,7 @@ for (const [d, tones] of Object.entries(DIALECTS)) {
   console.log(`${d}：詞 ${words}、對齊 ${(100 * aligned / words).toFixed(1)}%、題 ${questions}、混合涵蓋 ${(100 * covered / mixed).toFixed(2)}%、韻尾題四選項 ${(100 * codaFull / codaAll).toFixed(1)}%、聲調題四選項 ${(100 * toneFull / toneAll).toFixed(1)}%`);
 }
 
-// 6. 一個音節淨一張 SRS 卡：每擺到期出一題、題類輪流換，混合題擺最尾（平哥 20261212 R4）
+// 6. 一個音節淨一張 SRS 卡：每擺到期出一題、題類輪流換，混合題擺最尾（20261212 R4）
 async function testOneCardPerSyllable() {
   // srs.js 無 module.exports
   const computeSM2 = new Function(`${fs.readFileSync(path.join(ROOT, 'js/game/srs.js'), 'utf8')}; return computeSM2;`)();

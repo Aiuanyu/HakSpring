@@ -6,7 +6,7 @@
  * 之後要用的話，可在 style.css／page.css 之前載入，再逐步把寫死的色碼換成 var(--…)。
  *
  * - 名稱沿用既有變數（--main-text-color、--title-font、--page-* 等）；註明「名稱是建議」的，原本是寫死的值。
- * - 註明「改版提案」的值和程式現況不同，是 2026-12-13 平哥定的方向（少用深藍）。
+ * - 註明「改版提案」的值和程式現況不同，是 2026-12-13 定的方向（少用深藍）。
  * - 註解裡的 style.css 行號是盤點當時（main @0969751）的，之後可能有偏移。
  * - 暗色沿用既有做法，只靠 prefers-color-scheme。
  */
@@ -102,7 +102,7 @@
   --page-link-hover: #124534; /* 說明頁連結 hover（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
   --page-code-bg: #f1f5f3; /* 說明頁程式碼底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
   --page-blockquote-bg: #f4f8f5; /* 說明頁引文底（page.css）。這套亮暗齊全、命名整齊，可當全站 token 的範本。 */
-  --game-btn-bg: var(--page-accent); /* 復習遊戲一般按鈕底（.game-btn：開始、換腔級、再過搞一局等，style.css:5068／5461）。改版提案（20261213 平哥：少用藍）：原本淺藍 #4a90e2／暗 #357abd，改站色 page… */
+  --game-btn-bg: var(--page-accent); /* 復習遊戲一般按鈕底（.game-btn：開始、換腔級、再過搞一局等，style.css:5068／5461）。改版提案（20261213：少用藍）：原本淺藍 #4a90e2／暗 #357abd，改站色 page… */
   --game-btn-bg-hover: #1a4535; /* 復習遊戲按鈕 hover 底。改版提案：照送出鈕 hover（style.css:5355／5438）；原本 #357abd／#285e92。名稱是建議。 */
   --game-btn-fg: #ffffff; /* 復習遊戲按鈕字。改版提案：亮白、暗黑字（暗色站色較淺）；原本暗色 #eeeeee。名稱是建議。 */
   --game-btn-highlight-bg: #ff9800; /* 強調按鈕底（.game-btn-highlight，style.css:5075／5267），配 #1a1a1a 字。名稱是建議。 */

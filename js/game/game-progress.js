@@ -264,7 +264,7 @@ function computeSrsSnapshot(todayEpochDay) {
   try {
     for (const key in data) {
       if (!key.endsWith('|m')) continue;      // 一詞一卡：只算詞卡（|m），別重複算題型
-      // 資料改版後出毋著个孤兒紀錄毋算，無遊戲消毋掉个到期數（平哥 20261214）
+      // 資料改版後出毋著个孤兒紀錄毋算，無遊戲消毋掉个到期數（20261214）
       if (typeof isPlayableWordCardKey === 'function' && !isPlayableWordCardKey(key)) continue;
       const arr = data[key];
       if (!Array.isArray(arr)) continue;
