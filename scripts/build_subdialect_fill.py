@@ -280,7 +280,8 @@ def write_rows(base, rows, extra=None):
     with open(base + '.json', 'w', encoding='utf-8') as f:
         f.write(head + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in rows) + '\n]}\n')
     buf = io.StringIO(newline='')
-    w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()), lineterminator='\n')
+    # rows 空个（審音佇列清空）時淨寫空檔，毋好 rows[0] IndexError 害管線斷忒
+    w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else [], lineterminator='\n')
     w.writeheader()
     w.writerows([{k: (' '.join(v) if isinstance(v, list) else v) for k, v in r.items()} for r in rows])
     with open(base + '.csv', 'w', encoding='utf-8-sig', newline='') as f:

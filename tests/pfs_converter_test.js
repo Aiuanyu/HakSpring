@@ -119,6 +119,9 @@ console.log('  ✅ 6. 大小寫保留測試 PASS');
 assert.strictEqual(toPFS('Hàg ngiěn cui'), 'Hak-ngièn-chhui');
 assert.strictEqual(toPFS('Pag fa sii'), 'Pha̍k-fa-sṳ');
 assert.strictEqual(toPFS('bàg gúng'), 'pak-kûng');
+// 換行毋好變做連字號（健檢 2026-12-22）
+assert.strictEqual(toPFS('bàg\ngúng'), 'pak\nkûng');
+assert.strictEqual(toPFS('bàg\tgúng'), 'pak-kûng');
 assert.strictEqual(toPFS('zo dèd'), 'cho-tet');
 assert.strictEqual(toPFS('sìd fan'), 'sit-fan');
 assert.strictEqual(toPFS('Tién gúng log sùi'), 'Thiên-kûng-lo̍k-súi');

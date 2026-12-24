@@ -1069,7 +1069,11 @@
           if (tk === 'zhuk') {
             bodyHtml = useSandhi
               ? engine.formatTokensToSandhiHtml(currentTokens, mode, null, script)
-              : engine.formatTokensToHpp(currentTokens, mode, script);
+              : // formatTokensToHpp 係純文字，塞入 innerHTML 進前愛跳脫（健檢 2026-12-22）
+                String(engine.formatTokensToHpp(currentTokens, mode, script) || '')
+                  .replace(/&/g, '&amp;')
+                  .replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;');
           } else {
             bodyHtml = engine.formatTokensToVariantHtml(currentTokens, mode, tk, italicUnverified, script);
             if (useSandhi) {

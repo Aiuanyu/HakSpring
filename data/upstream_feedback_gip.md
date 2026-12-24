@@ -30,6 +30,68 @@
 
 | 腔別 | 編號 | 詞目 | 教典原始標音 | 客源翠修正標音 | 問題類型 | 勘誤建議說明 |
 | :---: | :---: | :--- | :--- | :--- | :--- | :--- |
+| 南 | gip-1199 | 平分 | `piang11 fun24 又讀2.piang11 bun24` | `piang11 fun24 又讀piang11 bun24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 南 | gip-2733 | 哪有 | `nai55 iu24 俗音1.nai53 iu24` | `nai55 iu24 俗音nai53 iu24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 南 | gip-3154 | 排列 | `pai11 lied5 俗音2.bai11 lied5` | `pai11 lied5 俗音bai11 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 南 | gip-3496 | 結花 | `giad2 fa24 又讀2.gied2 fa24 又讀2.gad2 fa24` | `giad2 fa24 又讀gied2 fa24 又讀gad2 fa24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 南 | gip-4044 | 大頭确 | `特tai55 teu11 kog5 又俗音1.tai55 teu11 gog5` | `特tai55 teu11 kog5 又俗音tai55 teu11 gog5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 南 | gip-6891 | 番豆掊殼－－還有醫 | `fan24 teu55 boi24 hog2 van11 iu24 i24 ` | `fan24 teu55 boi24 hog2－－van11 iu24 i24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-9306 | 有錢親阿哥，無錢死孤盲 | `iu24 qien11 qin24 a24 go24 mo11 qien11 xi31 go24 mo24 ` | `iu24 qien11 qin24 a24 go24，mo11 qien11 xi31 go24 mo24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-10437 | 六月牛眼－－白咈（核） | `liug2 ngiad5 ngiu11 ngian31－－pag5 fud5 ` | `liug2 ngiad5 ngiu11 ngian31－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
+| 南 | gip-10525 | 老虎也會啄目睡－－難免 | `lo55 fu31 ia55 voi55 dug2 mug2 soi55 nan11 mien24 ` | `lo55 fu31 ia55 voi55 dug2 mug2 soi55－－nan11 mien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-10702 | 麻布做衫－－看現現 | `ma11 bu55 zo55 sam24 kon55 hian55 hian55 ` | `ma11 bu55 zo55 sam24－－kon55 hian55 hian55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-11624 | 人平不語，水平不流 | `ngin11 pin11 bud2 ngi24 sui31 pin11 bud2 liu11 ` | `ngin11 pin11 bud2 ngi24，sui31 pin11 bud2 liu11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-11641 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin11 lo31 sam24 kian55 vai24 hang11 lu55 teu11 lai11 lai11 da31 pi55 da31 cud2 sii31 o24 ngiau55 lim11 siib2 hai11 ` | `ngin11 lo31 sam24 kian55 vai24，hang11 lu55 teu11 lai11 lai11；da31 pi55 da31 cud2 sii31，o24 ngiau55 lim11 siib2 hai11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-11684 | 牛眼核摒屎胐－－看各人个本等 | `ngiu11 ngian31 fud5 bin31 sii55 fud2 kon55 gog2 ngin11 ge55 bun31 den31 ` | `ngiu11 ngian31 fud5 bin31 sii55 fud2－－kon55 gog2 ngin11 ge55 bun31 den31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-11940 | 棚頂高睡目－－高明 | `pang11 dang31 go24 soi55 mug2 go24 min11 ` | `pang11 dang31 go24 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-12666 | 三十暗晡个飯甑－－無閒 | `sam24 siib5 am55 bu24 ge55 fan55 zen55 mo11 han11 ` | `sam24 siib5 am55 bu24 ge55 fan55 zen55－－mo11 han11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-13518 | 水牛相打－－各打各 | `sui31 ngiu11 xiong24 da31 gog2 da31 gog2 ` | `sui31 ngiu11 xiong24 da31－－gog2 da31 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-14436 | 烏鴉無隔夜卵－－性急 | `vu24 a24 mo11 gag2 ia55 lon31 xin55 gib2 ` | `vu24 a24 mo11 gag2 ia55 lon31－－xin55 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-15831 | 伯公生鬚──老神 | `bag2 gung24 sang24 xi24 lo31 siin11 ` | `bag2 gung24 sang24 xi24－－lo31 siin11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-15885 | 茶葉翻渣－－淡核吔 | `ca11 iab5 fan24 za24 tam24 hed2 e24 ` | `ca11 iab5 fan24 za24－－tam24 hed2 e24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-15907 | 大新莊个番薯──自家說 | `tai55 xin24 zong24 ge55 fan24 su11 qid2 ga24 sod2 ` | `tai55 xin24 zong24 ge55 fan24 su11－－qid2 ga24 sod2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16042 | 東片出天弓會晴，西片出天弓會落雨 | `dung24 pien31 cud2 tien24 giung24 voi55 qiang11 xi24 pien31 cud2 tien24 giung24 voi55 log5 i31 ` | `dung24 pien31 cud2 tien24 giung24 voi55 qiang11，xi24 pien31 cud2 tien24 giung24 voi55 log5 i31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16080 | 狐狸莫話貓，話吔貓來牙牙叫 | `fu11 li11 mog5 va55 meu55 va55 e11 meu55 loi11 nga11 nga11 gieu55 ` | `fu11 li11 mog5 va55 meu55，va55 e11 meu55 loi11 nga11 nga11 gieu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16083 | 湖鰍仔搵沙──緊搵緊大條 | `fu11 qiu24 e31 vun55 sa24 gin31 vun55 gin31 tai55 tiau11 ` | `fu11 qiu24 e31 vun55 sa24－－gin31 vun55 gin31 tai55 tiau11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16176 | 過時个月曆仔──無效吔 | `go55 sii11 ge55 ngiad5 lag5 e31 mo11 hau31 e11 ` | `go55 sii11 ge55 ngiad5 lag5 e31－－mo11 hau31 e11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16179 | 棺材項打紙炮仔──嚇死人 | `gon24 coi11 hong55 da31 zii31 pau55 e31 hag2 xi31 ngin11 ` | `gon24 coi11 hong55 da31 zii31 pau55 e31－－hag2 xi31 ngin11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16200 | 客來掃地，賊走閂門 | `kied2 loi11 so55 ti55 ced5 zeu31 con24 mun11 ` | `kied2 loi11 so55 ti55，ced5 zeu31 con24 mun11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16205 | 還生食四兩，當過死後祭豬羊 | `van11 sang24 siid5 xi55 liong24 dong55 go55 xi31 heu55 ji55 zu24 iong11 又讀han11 sang24 siid5 xi55 liong24 dong55 go55 xi31 heu55 ji55 zu24 iong11` | `van11 sang24 siid5 xi55 liong24，dong55 go55 xi31 heu55 ji55 zu24 iong11 又讀han11 sang24 siid5 xi55 liong24，dong55 go55 xi31 heu55 ji55 zu24 iong11` | 標點缺漏 | 詞目有「，」，本調、又讀兩組音讀卻都無對應逗號；依前 5 字、後 6 字補上（自動補丁產生器淨處理單一讀音，這筆有又讀，故手動補）。 |
+| 南 | gip-16223 | 夜路行多吔，總會堵著鬼 | `ia55 lu55 hang11 do24 e11 zung31 voi55 du11 do31 gui31  ` | `ia55 lu55 hang11 do24 e11，zung31 voi55 du11 do31 gui31  ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16240 | 河壩跑馬－－壞蹄吔 | `ho11 ba55 pau24 ma24 fai55 tai11 le24 ` | `ho11 ba55 pau24 ma24－－fai55 tai11 le24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16267 | 一代親、二代表，三代閒了了 | `id2 toi55 qin24 ngi55 toi55 beu31 sam24 toi55 han11 liau31 liau31 ` | `id2 toi55 qin24、ngi55 toi55 beu31，sam24 toi55 han11 liau31 liau31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16329 | 冷湯冷飯好食，冷言冷語難聽 | `lang24 tong24 lang24 fan55 ho31 siid5 lang24 ngian11 lang24 ngi24 nan11 tang24 ` | `lang24 tong24 lang24 fan55 ho31 siid5，lang24 ngian11 lang24 ngi24 nan11 tang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16354 | 老鼠仔舐貓鼻公──毋知死 | `no55 cu31 e31 se24 meu55 pi55 gung24 m11 di24 xi31 ` | `no55 cu31 e31 se24 meu55 pi55 gung24－－m11 di24 xi31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16399 | 無食肚飢，食飽懶尸 | `mo11 siid5 du31 gi24 siid5 bau31 lan24 sii24 ` | `mo11 siid5 du31 gi24，siid5 bau31 lan24 sii24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16400 | 毋曾六十六，毋好笑人大腳目 | `m11 qien11 liug2 siib5 liug2 m11 ho31 seu55 ngin11 tai55 giog2 mug2 ` | `m11 qien11 liug2 siib5 liug2，m11 ho31 seu55 ngin11 tai55 giog2 mug2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16416 | 目瞎仔看戲，聽聲不見影 | `mug2 had2 e31 kon55 hi55 tang24 sang24 bud2 gian55 iang31 ` | `mug2 had2 e31 kon55 hi55，tang24 sang24 bud2 gian55 iang31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16491 | 人靚毋當命靚，跛腳仔嫁先生 | `ngin11 jiang24 m11 dong55 miang55 jiang24 bai24 giog2 e31 ga55 xin24 sang24 ` | `ngin11 jiang24 m11 dong55 miang55 jiang24，bai24 giog2 e31 ga55 xin24 sang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16492 | 人毋曾到，聲先到 | `ngin11 m11 qien11 do55 sang24 xien24 do55 ` | `ngin11 m11 qien11 do55，sang24 xien24 do55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16518 | 棚頂項睡目──高明 | `pang11 dang31 hong55 soi55 mug2 go24 min11 ` | `pang11 dang31 hong55 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16542 | 七坐、八爬、九生牙，十月蹀蹀 | `qid2 co24 bad2 pa11 giu31 sang24 nga11 siib5 ngiad5 dia11 dia55 ` | `qid2 co24、bad2 pa11、giu31 sang24 nga11，siib5 ngiad5 dia11 dia55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16593 | 三隻鼻公空－－閒管 | `sam24 zag2 pi55 gung24 kang24 han11 gon31 ` | `sam24 zag2 pi55 gung24 kang24－－han11 gon31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16620 | 小人報仇三日，君子報仇三年 | `seu31 ngin11 bo55 su11 sam24 ngid2 giun24 zii31 bo55 su11 sam24 ngian11 ` | `seu31 ngin11 bo55 su11 sam24 ngid2，giun24 zii31 bo55 su11 sam24 ngian11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16679 | 田螺取肚飽，毋知屎胐生溜苔 | `tien11 lo11 qi31 du31 bau31 m11 di24 sii55 fud2 sang24 liu24 toi11 ` | `tien11 lo11 qi31 du31 bau31，m11 di24 sii55 fud2 sang24 liu24 toi11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16742 | 朝朝三片薑，餓死賣藥郎 | `zeu24 zeu24 sam24 pien31 giong24 ngo55 xi31 mai55 iog5 long11 ` | `zeu24 zeu24 sam24 pien31 giong24，ngo55 xi31 mai55 iog5 long11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-16762 | 做無一調羹，愛食一碗公－－恁好空 | `zo55 mo11 id2 tiau11 gang24 oi55 siid5 id2 von31 gung24 an31 ho31 kang24 ` | `zo55 mo11 id2 tiau11 gang24，oi55 siid5 id2 von31 gung24－－an31 ho31 kang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 南 | gip-17962 | 瓦析仔 | `nga31 sag2 ` | `nga31 sag2 e31 ` | 少音節 | 詞目尾「仔」音讀漏標（3 字只有 2 音節）；補上「仔」小稱 e31（教典四縣同詞目音讀 nga31 sag2 e31）。 |
+| 四 | gip-196 | 下手 | `ha55 su31 又讀2.ha24 su31` | `ha55 su31 又讀ha24 su31` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 四 | gip-2299 | 大量 | `tai55 liong55 又讀2.tai55 liong11` | `tai55 liong55 又讀tai55 liong11` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 四 | gip-3261 | 排列 | `pai11 lied5 俗音2.bai11 lied5` | `pai11 lied5 俗音bai11 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 四 | gip-5278 | 畀 | `bi53 合音bun24 gi11 為「分佢」之合音，53為新調值。` | `bi53` | 讀音欄混入合音說明 | 教典原始音讀欄混入「合音bun24 gi11 為「分佢」之合音，53為新調值。」等詞源說明文字，導致 Romaine auto 無法正確解析出單音節讀音 bì。 |
+| 四 | gip-6992 | 番豆掊殼－－還有醫 | `fan24 teu55 boi24 hog2 han11 iu24 i55 ` | `fan24 teu55 boi24 hog2－－han11 iu24 i55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-10627 | 溜上溜下 | `liu55 song24 liu55 ha24 又讀2.liu24 song24 liu24 ha24` | `liu55 song24 liu55 ha24 又讀liu24 song24 liu24 ha24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 四 | gip-10633 | 六月牛眼－－白咈（核） | `liug2 ngied5 ngiu11 ngien31－－pag5 fud5 ` | `liug2 ngied5 ngiu11 ngien31－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
+| 四 | gip-10727 | 老虎也會啄目睡－－難免 | `lo55 fu31 ia55 voi55 dug2 mug2 soi55 nan11 mien24 ` | `lo55 fu31 ia55 voi55 dug2 mug2 soi55－－nan11 mien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-10913 | 麻布做衫－－看現現 | `ma11 bu55 zo55 sam24 kon55 hien55 hien55 ` | `ma11 bu55 zo55 sam24－－kon55 hien55 hien55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-11910 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin11 lo31 sam24 kien55 vai24 hang11 lu55 teu11 lai11 lai11 da31 pi55 da31 cud2 sii31 o24 ngiau55 lim11 siib2 hai11 ` | `ngin11 lo31 sam24 kien55 vai24，hang11 lu55 teu11 lai11 lai11；da31 pi55 da31 cud2 sii31，o24 ngiau55 lim11 siib2 hai11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-11954 | 牛眼核摒屎胐－－看各人个本等 | `ngiu11 ngien31 fud5 bin31 sii55 vud2 kon55 gog2 ngin11 ge55 bun31 den31 ` | `ngiu11 ngien31 fud5 bin31 sii55 vud2－－kon55 gog2 ngin11 ge55 bun31 den31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-12226 | 棚頂高睡目－－高明 | `pang11 dang31 go24 soi55 mug2 go24 min11 ` | `pang11 dang31 go24 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-12961 | 三十暗晡个飯甑－－無閒 | `sam24 siib5 am55 bu24 ge55 fan55 zen55 mo11 han11 ` | `sam24 siib5 am55 bu24 ge55 fan55 zen55－－mo11 han11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-13818 | 水牛相打－－各打各 | `sui31 ngiu11 xiong24 da31 gog2 da31 gog2 ` | `sui31 ngiu11 xiong24 da31－－gog2 da31 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-14774 | 烏鴉無隔夜卵－－性急 | `vu24 a24 mo11 gag2 ia55 lon31 xin55 gib2 ` | `vu24 a24 mo11 gag2 ia55 lon31－－xin55 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 四 | gip-16515 | 秤梗 | `ciin guang31 ` | `ciin55 guang31 ` | 缺聲調數字 | 第一個音節漏標聲調數字；補上 55（教典南四縣同詞目 ciin55 guang31，教典四縣單字「秤」ciin55）。 |
+| 四 | gip-17967 | 後生條仔 | `heu sang24 tiau11 e31 ` | `heu55 sang24 tiau11 e31 ` | 缺聲調數字 | 第一個音節漏標聲調數字；補上 55（認證 115 四高同詞目 heu55 sang24 tiau11 e31，教典南四縣亦同）。 |
 | 大 | gip-3095 | 排列 | `pai113 lied54 俗音2.bai113 lied54` | `pai113 lied54 俗音bai113 lied54` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
 | 大 | gip-4234 | 應話 | `en 53 fa53 ` | `en53 fa53 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 大 | gip-4396 | 豬公 | `zhu33 gung 33 ` | `zhu33 gung33 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
@@ -123,124 +185,6 @@
 | 大 | gip-16728 | 呵呵呷呷 | `特ho113 ho113 gab54 gab 54 ` | `特ho113 ho113 gab54 gab54 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 大 | gip-17461 | 寬寬 | `kuan33 kuan33 小稱變調讀kuan33 kuan 35` | `kuan33 kuan33 小稱變調讀kuan33 kuan35` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 大 | gip-17869 | 搣衰人 | `soi33 ngin113 ` | `med21 soi33 ngin113 ` | 少音節 | 音讀漏標「搣」（3 字只有 2 音節）；補上大埔「搣」个官方讀音 med21（認證 115 大中、教典）。 |
-| 南 | gip-1199 | 平分 | `piang11 fun24 又讀2.piang11 bun24` | `piang11 fun24 又讀piang11 bun24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 南 | gip-2733 | 哪有 | `nai55 iu24 俗音1.nai53 iu24` | `nai55 iu24 俗音nai53 iu24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 南 | gip-3154 | 排列 | `pai11 lied5 俗音2.bai11 lied5` | `pai11 lied5 俗音bai11 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 南 | gip-3496 | 結花 | `giad2 fa24 又讀2.gied2 fa24 又讀2.gad2 fa24` | `giad2 fa24 又讀gied2 fa24 又讀gad2 fa24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 南 | gip-4044 | 大頭确 | `特tai55 teu11 kog5 又俗音1.tai55 teu11 gog5` | `特tai55 teu11 kog5 又俗音tai55 teu11 gog5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 南 | gip-6891 | 番豆掊殼－－還有醫 | `fan24 teu55 boi24 hog2 van11 iu24 i24 ` | `fan24 teu55 boi24 hog2－－van11 iu24 i24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-9306 | 有錢親阿哥，無錢死孤盲 | `iu24 qien11 qin24 a24 go24 mo11 qien11 xi31 go24 mo24 ` | `iu24 qien11 qin24 a24 go24，mo11 qien11 xi31 go24 mo24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-10437 | 六月牛眼－－白咈（核） | `liug2 ngiad5 ngiu11 ngian31－－pag5 fud5 ` | `liug2 ngiad5 ngiu11 ngian31－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
-| 南 | gip-10525 | 老虎也會啄目睡－－難免 | `lo55 fu31 ia55 voi55 dug2 mug2 soi55 nan11 mien24 ` | `lo55 fu31 ia55 voi55 dug2 mug2 soi55－－nan11 mien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-10702 | 麻布做衫－－看現現 | `ma11 bu55 zo55 sam24 kon55 hian55 hian55 ` | `ma11 bu55 zo55 sam24－－kon55 hian55 hian55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-11624 | 人平不語，水平不流 | `ngin11 pin11 bud2 ngi24 sui31 pin11 bud2 liu11 ` | `ngin11 pin11 bud2 ngi24，sui31 pin11 bud2 liu11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-11641 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin11 lo31 sam24 kian55 vai24 hang11 lu55 teu11 lai11 lai11 da31 pi55 da31 cud2 sii31 o24 ngiau55 lim11 siib2 hai11 ` | `ngin11 lo31 sam24 kian55 vai24，hang11 lu55 teu11 lai11 lai11；da31 pi55 da31 cud2 sii31，o24 ngiau55 lim11 siib2 hai11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-11684 | 牛眼核摒屎胐－－看各人个本等 | `ngiu11 ngian31 fud5 bin31 sii55 fud2 kon55 gog2 ngin11 ge55 bun31 den31 ` | `ngiu11 ngian31 fud5 bin31 sii55 fud2－－kon55 gog2 ngin11 ge55 bun31 den31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-11940 | 棚頂高睡目－－高明 | `pang11 dang31 go24 soi55 mug2 go24 min11 ` | `pang11 dang31 go24 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-12666 | 三十暗晡个飯甑－－無閒 | `sam24 siib5 am55 bu24 ge55 fan55 zen55 mo11 han11 ` | `sam24 siib5 am55 bu24 ge55 fan55 zen55－－mo11 han11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-13518 | 水牛相打－－各打各 | `sui31 ngiu11 xiong24 da31 gog2 da31 gog2 ` | `sui31 ngiu11 xiong24 da31－－gog2 da31 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-14436 | 烏鴉無隔夜卵－－性急 | `vu24 a24 mo11 gag2 ia55 lon31 xin55 gib2 ` | `vu24 a24 mo11 gag2 ia55 lon31－－xin55 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-15831 | 伯公生鬚──老神 | `bag2 gung24 sang24 xi24 lo31 siin11 ` | `bag2 gung24 sang24 xi24－－lo31 siin11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-15885 | 茶葉翻渣－－淡核吔 | `ca11 iab5 fan24 za24 tam24 hed2 e24 ` | `ca11 iab5 fan24 za24－－tam24 hed2 e24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-15907 | 大新莊个番薯──自家說 | `tai55 xin24 zong24 ge55 fan24 su11 qid2 ga24 sod2 ` | `tai55 xin24 zong24 ge55 fan24 su11－－qid2 ga24 sod2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16042 | 東片出天弓會晴，西片出天弓會落雨 | `dung24 pien31 cud2 tien24 giung24 voi55 qiang11 xi24 pien31 cud2 tien24 giung24 voi55 log5 i31 ` | `dung24 pien31 cud2 tien24 giung24 voi55 qiang11，xi24 pien31 cud2 tien24 giung24 voi55 log5 i31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16080 | 狐狸莫話貓，話吔貓來牙牙叫 | `fu11 li11 mog5 va55 meu55 va55 e11 meu55 loi11 nga11 nga11 gieu55 ` | `fu11 li11 mog5 va55 meu55，va55 e11 meu55 loi11 nga11 nga11 gieu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16083 | 湖鰍仔搵沙──緊搵緊大條 | `fu11 qiu24 e31 vun55 sa24 gin31 vun55 gin31 tai55 tiau11 ` | `fu11 qiu24 e31 vun55 sa24－－gin31 vun55 gin31 tai55 tiau11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16176 | 過時个月曆仔──無效吔 | `go55 sii11 ge55 ngiad5 lag5 e31 mo11 hau31 e11 ` | `go55 sii11 ge55 ngiad5 lag5 e31－－mo11 hau31 e11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16179 | 棺材項打紙炮仔──嚇死人 | `gon24 coi11 hong55 da31 zii31 pau55 e31 hag2 xi31 ngin11 ` | `gon24 coi11 hong55 da31 zii31 pau55 e31－－hag2 xi31 ngin11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16200 | 客來掃地，賊走閂門 | `kied2 loi11 so55 ti55 ced5 zeu31 con24 mun11 ` | `kied2 loi11 so55 ti55，ced5 zeu31 con24 mun11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16205 | 還生食四兩，當過死後祭豬羊 | `van11 sang24 siid5 xi55 liong24 dong55 go55 xi31 heu55 ji55 zu24 iong11 又讀han11 sang24 siid5 xi55 liong24 dong55 go55 xi31 heu55 ji55 zu24 iong11` | `van11 sang24 siid5 xi55 liong24，dong55 go55 xi31 heu55 ji55 zu24 iong11 又讀han11 sang24 siid5 xi55 liong24，dong55 go55 xi31 heu55 ji55 zu24 iong11` | 標點缺漏 | 詞目有「，」，本調、又讀兩組音讀卻都無對應逗號；依前 5 字、後 6 字補上（自動補丁產生器淨處理單一讀音，這筆有又讀，故手動補）。 |
-| 南 | gip-16223 | 夜路行多吔，總會堵著鬼 | `ia55 lu55 hang11 do24 e11 zung31 voi55 du11 do31 gui31  ` | `ia55 lu55 hang11 do24 e11，zung31 voi55 du11 do31 gui31  ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16240 | 河壩跑馬－－壞蹄吔 | `ho11 ba55 pau24 ma24 fai55 tai11 le24 ` | `ho11 ba55 pau24 ma24－－fai55 tai11 le24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16267 | 一代親、二代表，三代閒了了 | `id2 toi55 qin24 ngi55 toi55 beu31 sam24 toi55 han11 liau31 liau31 ` | `id2 toi55 qin24、ngi55 toi55 beu31，sam24 toi55 han11 liau31 liau31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16329 | 冷湯冷飯好食，冷言冷語難聽 | `lang24 tong24 lang24 fan55 ho31 siid5 lang24 ngian11 lang24 ngi24 nan11 tang24 ` | `lang24 tong24 lang24 fan55 ho31 siid5，lang24 ngian11 lang24 ngi24 nan11 tang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16354 | 老鼠仔舐貓鼻公──毋知死 | `no55 cu31 e31 se24 meu55 pi55 gung24 m11 di24 xi31 ` | `no55 cu31 e31 se24 meu55 pi55 gung24－－m11 di24 xi31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16399 | 無食肚飢，食飽懶尸 | `mo11 siid5 du31 gi24 siid5 bau31 lan24 sii24 ` | `mo11 siid5 du31 gi24，siid5 bau31 lan24 sii24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16400 | 毋曾六十六，毋好笑人大腳目 | `m11 qien11 liug2 siib5 liug2 m11 ho31 seu55 ngin11 tai55 giog2 mug2 ` | `m11 qien11 liug2 siib5 liug2，m11 ho31 seu55 ngin11 tai55 giog2 mug2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16416 | 目瞎仔看戲，聽聲不見影 | `mug2 had2 e31 kon55 hi55 tang24 sang24 bud2 gian55 iang31 ` | `mug2 had2 e31 kon55 hi55，tang24 sang24 bud2 gian55 iang31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16491 | 人靚毋當命靚，跛腳仔嫁先生 | `ngin11 jiang24 m11 dong55 miang55 jiang24 bai24 giog2 e31 ga55 xin24 sang24 ` | `ngin11 jiang24 m11 dong55 miang55 jiang24，bai24 giog2 e31 ga55 xin24 sang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16492 | 人毋曾到，聲先到 | `ngin11 m11 qien11 do55 sang24 xien24 do55 ` | `ngin11 m11 qien11 do55，sang24 xien24 do55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16518 | 棚頂項睡目──高明 | `pang11 dang31 hong55 soi55 mug2 go24 min11 ` | `pang11 dang31 hong55 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16542 | 七坐、八爬、九生牙，十月蹀蹀 | `qid2 co24 bad2 pa11 giu31 sang24 nga11 siib5 ngiad5 dia11 dia55 ` | `qid2 co24、bad2 pa11、giu31 sang24 nga11，siib5 ngiad5 dia11 dia55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16593 | 三隻鼻公空－－閒管 | `sam24 zag2 pi55 gung24 kang24 han11 gon31 ` | `sam24 zag2 pi55 gung24 kang24－－han11 gon31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16620 | 小人報仇三日，君子報仇三年 | `seu31 ngin11 bo55 su11 sam24 ngid2 giun24 zii31 bo55 su11 sam24 ngian11 ` | `seu31 ngin11 bo55 su11 sam24 ngid2，giun24 zii31 bo55 su11 sam24 ngian11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16679 | 田螺取肚飽，毋知屎胐生溜苔 | `tien11 lo11 qi31 du31 bau31 m11 di24 sii55 fud2 sang24 liu24 toi11 ` | `tien11 lo11 qi31 du31 bau31，m11 di24 sii55 fud2 sang24 liu24 toi11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16742 | 朝朝三片薑，餓死賣藥郎 | `zeu24 zeu24 sam24 pien31 giong24 ngo55 xi31 mai55 iog5 long11 ` | `zeu24 zeu24 sam24 pien31 giong24，ngo55 xi31 mai55 iog5 long11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-16762 | 做無一調羹，愛食一碗公－－恁好空 | `zo55 mo11 id2 tiau11 gang24 oi55 siid5 id2 von31 gung24 an31 ho31 kang24 ` | `zo55 mo11 id2 tiau11 gang24，oi55 siid5 id2 von31 gung24－－an31 ho31 kang24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 南 | gip-17962 | 瓦析仔 | `nga31 sag2 ` | `nga31 sag2 e31 ` | 少音節 | 詞目尾「仔」音讀漏標（3 字只有 2 音節）；補上「仔」小稱 e31（教典四縣同詞目音讀 nga31 sag2 e31）。 |
-| 平 | gip-302 | 垃圾 | `特la53 sab2 又俗音3.leb2 seb2` | `特la53 sab2 又俗音leb2 seb2` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 平 | gip-607 | 十字路口 | `shib5 sii24 lu24 ` | `shib5 sii24 lu24 kieu53 ` | 少音節 | 詞目尾「口」音讀漏標（4 字只有 3 音節）；補上饒平（新竹）「口」个音 kieu53（認證 115 平中「路口」lu24 kieu53）。 |
-| 平 | gip-763 | 分數 | `fun11 su53 又讀1.fun11 sii53` | `fun11 su53 又讀fun11 sii53` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 平 | gip-2309 | 伯公 | `bag2 gung11 俗音1.bag2 gung55` | `bag2 gung11 俗音bag2 gung55` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 平 | gip-3192 | 排列 | `pe55 lied5 俗音2.be55 lied5` | `pe55 lied5 俗音be55 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 平 | gip-3404 | 幾下 | `gi53 ha24 合音1.gia24` | `gi53 ha24 合音gia24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 平 | gip-4508 | 學員 | `hog5 vien 55 ` | `hog5 vien55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
-| 平 | gip-6867 | 棟梁 | `dung53 liong 55 ` | `dung53 liong55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
-| 平 | gip-10564 | 六月牛眼－－白咈（核） | `liug2 ngied5 ngiu55 ngan53－－pag5 fud5 ` | `liug2 ngied5 ngiu55 ngan53－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
-| 平 | gip-10654 | 老虎也會啄目睡－－難免 | `lo53 fu53 rhia24 voi24 dug2 mug2 fe24 nan55 mien11 ` | `lo53 fu53 rhia24 voi24 dug2 mug2 fe24－－nan55 mien11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-11835 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin55 lo53 sam11 kien24 vai11 hang55 lu24 teu55 le55 le55 da53 pi53 da53 chud2 shi53 o11 ngiau24 lim55 shib2 he55 ` | `ngin55 lo53 sam11 kien24 vai11，hang55 lu24 teu55 le55 le55；da53 pi53 da53 chud2 shi53，o11 ngiau24 lim55 shib2 he55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-12891 | 三十暗晡个飯甑－－無閒 | `sam11 shib5 am53 bu11 gai53 pon24 zen53 mo55 han55 ` | `sam11 shib5 am53 bu11 gai53 pon24 zen53－－mo55 han55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-13748 | 水牛相打－－各打各 | `fi53 ngiu55 siong11 da53 gog2 da53 gog2 ` | `fi53 ngiu55 siong11 da53－－gog2 da53 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-14707 | 烏鴉無隔夜卵－－性急 | `vu11 a11 mo55 gag2 rhia24 lon53 sin53 gib2 ` | `vu11 a11 mo55 gag2 rhia24 lon53－－sin53 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16113 | 阿嬤嫁孫女－－無主無意 | `a11 ma24 ga53 sun11 ng53 mo55 zhu53 mo55 rhi53 ` | `a11 ma24 ga53 sun11 ng53－－mo55 zhu53 mo55 rhi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16115 | 鴨嫲多，懶生卵；心婦多，懶洗碗 | `ab2 ma55 do11 nan11 sang11 lon53 sim11 pe11 do11 nan11 se53 van53 ` | `ab2 ma55 do11，nan11 sang11 lon53；sim11 pe11 do11，nan11 se53 van53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16119 | 矮牯仔䀴戲－－跈人笑 | `e53 gu53 er53 ngiang53 hi53 ten55 ngin55 siau53 ` | `e53 gu53 er53 ngiang53 hi53－－ten55 ngin55 siau53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16165 | 出門䀴天色，入門䀴面色 | `chud2 mun55 ngiang53 tien11 sed2 ngib5 mun55 ngiang53 mien53 sed2 ` | `chud2 mun55 ngiang53 tien11 sed2，ngib5 mun55 ngiang53 mien53 sed2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16206 | 地豆掊殼－－還有醫 | `ti24 teu24 boi11 kog2 han55 rhiu11 rhi11 ` | `ti24 teu24 boi11 kog2－－han55 rhiu11 rhi11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16256 | 戲棚崠个皇帝－－威風毋久 | `hi53 pang55 dung53 gai53 fong55 di53 vui11 fung11 m55 giu53 ` | `hi53 pang55 dung53 gai53 fong55 di53－－vui11 fung11 m55 giu53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16265 | 溪壩跑馬－－壞蹄 | `kie11 ba53 pau11 ma11 fai24 te55 ` | `kie11 ba53 pau11 ma11－－fai24 te55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16297 | 茄開黃花－－反種 | `kio55 koi11 vong55 fa11 fan53 zhung53 ` | `kio55 koi11 vong55 fa11－－fan53 zhung53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16327 | 䀴戲愛知戲文大意，做人愛識人情義理 | `ngiang53 hi53 oi53 di11 hi53 vun55 tai24 rhi53 zo53 ngin55 oi53 shid2 ngin55 cin55 ngi24 li11 ` | `ngiang53 hi53 oi53 di11 hi53 vun55 tai24 rhi53，zo53 ngin55 oi53 shid2 ngin55 cin55 ngi24 li11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16330 | 倈仔打屁，消痰化氣；心婦打屁，屙膿滑痢 | `lai53 er53 da53 pi53 siau11 tam55 fa53 hi53 sim11 pe11 da53 pi53 o11 nung55 vad5 li24 ` | `lai53 er53 da53 pi53，siau11 tam55 fa53 hi53；sim11 pe11 da53 pi53，o11 nung55 vad5 li24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16342 | 兩公婆懸頸－－死對頭 | `liong53 gung11 po55 vien53 giang53 si53 dui53 teu55 ` | `liong53 gung11 po55 vien53 giang53－－si53 dui53 teu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16345 | 老咧學吹笛，學咧會來鬚就白 | `lo53 le53 hog5 che11 ted5 hog5 le53 voi24 loi55 si11 ciu24 pag5 ` | `lo53 le53 hog5 che11 ted5，hog5 le53 voi24 loi55 si11 ciu24 pag5 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16350 | 麻布做衫－－䀴現現 | `ma55 bu53 zo53 sam11 ngiang53 hien24 hien24 ` | `ma55 bu53 zo53 sam11－－ngiang53 hien24 hien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16352 | 吂種瓜豆先搭棚，吂降倈子先安名 | `mang11 zhung53 gua11 teu24 sien11 dab2 pang55 mang11 giung53 lai53 zii53 sien11 on11 miang55 ` | `mang11 zhung53 gua11 teu24 sien11 dab2 pang55，mang11 giung53 lai53 zii53 sien11 on11 miang55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16356 | 貓死懸樹頭，狗死放水漂 | `ngiau53 si53 vien53 shu24 teu55 gieu53 si53 biong53 fi53 piau11 ` | `ngiau53 si53 vien53 shu24 teu55，gieu53 si53 biong53 fi53 piau11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16363 | 老蟹懸頸－－尋無頭䌈 | `lo53 he53 vien53 giang53 cim55 mo55 teu55 tag2 ` | `lo53 he53 vien53 giang53－－cim55 mo55 teu55 tag2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16364 | 青瞑仔䀴戲－－聽聲無見影 | `ciang11 miang11 er53 ngiang53 hi53 ten11 shang11 mo55 gien53 rhiang53 ` | `ciang11 miang11 er53 ngiang53 hi53－－ten11 shang11 mo55 gien53 rhiang53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16367 | 目珠花花，瓠仔䀴做菜瓜 | `mug2 zhu11 fa11 fa11 pu55 er53 ngiang53 zo53 coi53 gua11 ` | `mug2 zhu11 fa11 fa11，pu55 er53 ngiang53 zo53 coi53 gua11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16373 | 泥伯公過溪－－自身難保 | `ni55 bag2 gung11 go53 kie11 cii24 shin11 nan55 bo53 ` | `ni55 bag2 gung11 go53 kie11－－cii24 shin11 nan55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16374 | 泥菩薩過溪－－自身難保 | `ni55 pu55 sad2 go53 kie11 cii24 shin11 nan55 bo53 ` | `ni55 pu55 sad2 go53 kie11－－cii24 shin11 nan55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16377 | 南蛇鑽壁籬，毋死乜脫層皮 | `nam55 sha55 zon53 biag2 li55 m55 si53 me11 tod2 cen55 pi55 ` | `nam55 sha55 zon53 biag2 li55，m55 si53 me11 tod2 cen55 pi55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16396 | 閻羅王嫁妹仔－－鬼愛 | `rhiam24 lo55 vong55 ga53 moi11 er53 gui53 oi53 ` | `rhiam24 lo55 vong55 ga53 moi11 er53－－gui53 oi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16400 | 日子吂到，毋係天公毋報 | `ngid2 zii53 mang11 do53 m55 he24 tien11 gung11 m55 bo53 ` | `ngid2 zii53 mang11 do53，m55 he24 tien11 gung11 m55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16409 | 人求𠊎，三春風；𠊎求人，六月雪 | `ngin55 kiu55 ngai55 sam11 chun11 fung11 ngai55 kiu55 ngin55 liug2 ngied5 sied2 ` | `ngin55 kiu55 ngai55，sam11 chun11 fung11；ngai55 kiu55 ngin55，liug2 ngied5 sied2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16415 | 牛眼核摒屎窟－－䀴各人个本等 | `ngiu55 ngan53 fud5 bin53 shi55 vud2 ngiang53 gog2 ngin55 gai53 bun53 den53 ` | `ngiu55 ngan53 fud5 bin53 shi55 vud2－－ngiang53 gog2 ngin55 gai53 bun53 den53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16422 | 棚頂高睡－－高明 | `pang55 den53 go11 fe24 go11 min55 ` | `pang55 den53 go11 fe24－－go11 min55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16435 | 七後生，八後生，毋多知轉長山 | `cid2 heu24 sang11 bad2 heu24 sang11 m55 do11 di11 zhan53 cong55 san11 ` | `cid2 heu24 sang11，bad2 heu24 sang11，m55 do11 di11 zhan53 cong55 san11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16436 | 前世無修，倈仔準心婦 | `cien55 she53 mo55 siu11 lai53 er53 zhun53 sim11 pe11 ` | `cien55 she53 mo55 siu11，lai53 er53 zhun53 sim11 pe11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16444 | 三年無洗浴－－慢盡多 | `sam11 ngien55 mo55 se53 rhiug5 man24 cin24 do11 ` | `sam11 ngien55 mo55 se53 rhiug5－－man24 cin24 do11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16457 | 細心婦吂來，毋知大心婦好惜 | `se53 sim11 pe11 mang11 loi55 m55 di11 tai24 sim11 pe11 ho53 siag2 ` | `se53 sim11 pe11 mang11 loi55，m55 di11 tai24 sim11 pe11 ho53 siag2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16479 | 水鬼升城隍，心婦管家娘 | `fi53 gui53 shin11 shang55 fong55 sim11 pe11 guan53 ga11 ngiong55 ` | `fi53 gui53 shin11 shang55 fong55，sim11 pe11 guan53 ga11 ngiong55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16497 | 禾黃雨落，飯熟火著－－忒慢咧 | `vo55 vong55 vu53 log5 pon24 shug5 fo53 chog5 ted2 man24 le53 ` | `vo55 vong55 vu53 log5，pon24 shug5 fo53 chog5－－ted2 man24 le53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16499 | 會算毋會除，糶米換番薯 | `voi24 son53 m55 voi24 chu55 tiau53 mi53 van24 fan11 shu55 ` | `voi24 son53 m55 voi24 chu55，tiau53 mi53 van24 fan11 shu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16502 | 黃蜂腰，鯽魚嘴，十人䀴著九人愛 | `vong55 pung11 rhiau11 zid2 ng55 zhe53 shib5 ngin55 ngiang53 do53 giu53 ngin55 oi53 ` | `vong55 pung11 rhiau11，zid2 ng55 zhe53，shib5 ngin55 ngiang53 do53 giu53 ngin55 oi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16508 | 心婦唩家娘，屙膿滑痢 | `sim11 pe11 vo53 ga11 ngiong55 o11 nung55 vad5 li24 ` | `sim11 pe11 vo53 ga11 ngiong55，o11 nung55 vad5 li24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16515 | 朝朝早跆四垤薑，毋用街項尋藥方 | `zhau11 zhau11 zo53 tai55 si55 de11 giong11 m55 rhiung24 gie11 hong24 cim55 rhiog5 fong11 ` | `zhau11 zhau11 zo53 tai55 si55 de11 giong11，m55 rhiung24 gie11 hong24 cim55 rhiog5 fong11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16522 | 早跆三朝當一工，早跆三年當一冬 | `zo53 tai55 sam11 zhau11 dong53 rhid2 gung11 zo53 tai55 sam11 ngien55 dong53 rhid2 dung11 ` | `zo53 tai55 sam11 zhau11 dong53 rhid2 gung11，zo53 tai55 sam11 ngien55 dong53 rhid2 dung11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16524 | 捉貓子，䀴貓嫲 | `zug2 ngiau53 zii53 ngiang53 ngiau53 ma55 ` | `zug2 ngiau53 zii53，ngiang53 ngiau53 ma55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-16528 | 豬八戒嫁老妹－－毋使䀴 | `zhu11 bad2 gai53 ga53 lo53 moi53 m55 sii53 ngiang53 ` | `zhu11 bad2 gai53 ga53 lo53 moi53－－m55 sii53 ngiang53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 平 | gip-17100 | 講同 | `gong 53 tung55 ` | `gong53 tung55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
-| 平 | gip-17656 | 哽胲哽胲 | `gang 53 goi11 gang53 goi11 ` | `gang53 goi11 gang53 goi11 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
-| 平 | gip-18429 | 信的的 | `特sin 53 dag5 dag5` | `特sin53 dag5 dag5` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
-| 四 | gip-196 | 下手 | `ha55 su31 又讀2.ha24 su31` | `ha55 su31 又讀ha24 su31` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 四 | gip-2299 | 大量 | `tai55 liong55 又讀2.tai55 liong11` | `tai55 liong55 又讀tai55 liong11` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 四 | gip-3261 | 排列 | `pai11 lied5 俗音2.bai11 lied5` | `pai11 lied5 俗音bai11 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 四 | gip-5278 | 畀 | `bi53 合音bun24 gi11 為「分佢」之合音，53為新調值。` | `bi53` | 讀音欄混入合音說明 | 教典原始音讀欄混入「合音bun24 gi11 為「分佢」之合音，53為新調值。」等詞源說明文字，導致 Romaine auto 無法正確解析出單音節讀音 bì。 |
-| 四 | gip-6992 | 番豆掊殼－－還有醫 | `fan24 teu55 boi24 hog2 han11 iu24 i55 ` | `fan24 teu55 boi24 hog2－－han11 iu24 i55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-10627 | 溜上溜下 | `liu55 song24 liu55 ha24 又讀2.liu24 song24 liu24 ha24` | `liu55 song24 liu55 ha24 又讀liu24 song24 liu24 ha24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
-| 四 | gip-10633 | 六月牛眼－－白咈（核） | `liug2 ngied5 ngiu11 ngien31－－pag5 fud5 ` | `liug2 ngied5 ngiu11 ngien31－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
-| 四 | gip-10727 | 老虎也會啄目睡－－難免 | `lo55 fu31 ia55 voi55 dug2 mug2 soi55 nan11 mien24 ` | `lo55 fu31 ia55 voi55 dug2 mug2 soi55－－nan11 mien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-10913 | 麻布做衫－－看現現 | `ma11 bu55 zo55 sam24 kon55 hien55 hien55 ` | `ma11 bu55 zo55 sam24－－kon55 hien55 hien55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-11910 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin11 lo31 sam24 kien55 vai24 hang11 lu55 teu11 lai11 lai11 da31 pi55 da31 cud2 sii31 o24 ngiau55 lim11 siib2 hai11 ` | `ngin11 lo31 sam24 kien55 vai24，hang11 lu55 teu11 lai11 lai11；da31 pi55 da31 cud2 sii31，o24 ngiau55 lim11 siib2 hai11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-11954 | 牛眼核摒屎胐－－看各人个本等 | `ngiu11 ngien31 fud5 bin31 sii55 vud2 kon55 gog2 ngin11 ge55 bun31 den31 ` | `ngiu11 ngien31 fud5 bin31 sii55 vud2－－kon55 gog2 ngin11 ge55 bun31 den31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-12226 | 棚頂高睡目－－高明 | `pang11 dang31 go24 soi55 mug2 go24 min11 ` | `pang11 dang31 go24 soi55 mug2－－go24 min11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-12961 | 三十暗晡个飯甑－－無閒 | `sam24 siib5 am55 bu24 ge55 fan55 zen55 mo11 han11 ` | `sam24 siib5 am55 bu24 ge55 fan55 zen55－－mo11 han11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-13818 | 水牛相打－－各打各 | `sui31 ngiu11 xiong24 da31 gog2 da31 gog2 ` | `sui31 ngiu11 xiong24 da31－－gog2 da31 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-14774 | 烏鴉無隔夜卵－－性急 | `vu24 a24 mo11 gag2 ia55 lon31 xin55 gib2 ` | `vu24 a24 mo11 gag2 ia55 lon31－－xin55 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
-| 四 | gip-16515 | 秤梗 | `ciin guang31 ` | `ciin55 guang31 ` | 缺聲調數字 | 第一個音節漏標聲調數字；補上 55（教典南四縣同詞目 ciin55 guang31，教典四縣單字「秤」ciin55）。 |
-| 四 | gip-17967 | 後生條仔 | `heu sang24 tiau11 e31 ` | `heu55 sang24 tiau11 e31 ` | 缺聲調數字 | 第一個音節漏標聲調數字；補上 55（認證 115 四高同詞目 heu55 sang24 tiau11 e31，教典南四縣亦同）。 |
 | 安 | gip-2395 | 思想 | `su11 siong31 俗音3.su11 siong55` | `su11 siong31 俗音su11 siong55` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
 | 安 | gip-7314 | 鋼筋 | `gong31 gun11 又讀 gong11 gun 11` | `gong31 gun11 又讀 gong11 gun11` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 安 | gip-8145 | 因由 | `rhin11 rhiu53 ` | `rhin11 rhiu53 ` | 少音節 | 兩个音節中央誤用全形空白（讀音分隔符號）隔開，變成兩組單音節讀音；改成一般空白，合成一組讀音。 |
@@ -369,6 +313,62 @@
 | 安 | gip-15492 | 桌崠食飯，桌下屙屎 | `zoo24 dung31 shied43 pon55 zoo24 ha11 oo11 shi31 ` | `zoo24 dung31 shied43 pon55，zoo24 ha11 oo11 shi31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
 | 安 | gip-15498 | 嘴脣兩兜皮－－好䆀由在人 | `zhe31 fin53 liong31 deu11 pi53 hoo31 bbai11 rhiu53 cai55 ngin53 ` | `zhe31 fin53 liong31 deu11 pi53－－hoo31 bbai11 rhiu53 cai55 ngin53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
 | 安 | gip-15520 | 豬八戒嫁阿妹－－毋使䀴 | `zhi11 beed24 goi31 ga31 a11 moi31 m55 su31 ngiang31 ` | `zhi11 beed24 goi31 ga31 a11 moi31－－m55 su31 ngiang31 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-302 | 垃圾 | `特la53 sab2 又俗音3.leb2 seb2` | `特la53 sab2 又俗音leb2 seb2` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 平 | gip-607 | 十字路口 | `shib5 sii24 lu24 ` | `shib5 sii24 lu24 kieu53 ` | 少音節 | 詞目尾「口」音讀漏標（4 字只有 3 音節）；補上饒平（新竹）「口」个音 kieu53（認證 115 平中「路口」lu24 kieu53）。 |
+| 平 | gip-763 | 分數 | `fun11 su53 又讀1.fun11 sii53` | `fun11 su53 又讀fun11 sii53` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 平 | gip-2309 | 伯公 | `bag2 gung11 俗音1.bag2 gung55` | `bag2 gung11 俗音bag2 gung55` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 平 | gip-3192 | 排列 | `pe55 lied5 俗音2.be55 lied5` | `pe55 lied5 俗音be55 lied5` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 平 | gip-3404 | 幾下 | `gi53 ha24 合音1.gia24` | `gi53 ha24 合音gia24` | 序號標籤殘留 | 官方音讀標籤後殘留內部編號序號（如「又讀1.」「俗音2.」）。 |
+| 平 | gip-4508 | 學員 | `hog5 vien 55 ` | `hog5 vien55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
+| 平 | gip-6867 | 棟梁 | `dung53 liong 55 ` | `dung53 liong55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
+| 平 | gip-10564 | 六月牛眼－－白咈（核） | `liug2 ngied5 ngiu55 ngan53－－pag5 fud5 ` | `liug2 ngied5 ngiu55 ngan53－－pag5 fud5 (fud5) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
+| 平 | gip-10654 | 老虎也會啄目睡－－難免 | `lo53 fu53 rhia24 voi24 dug2 mug2 fe24 nan55 mien11 ` | `lo53 fu53 rhia24 voi24 dug2 mug2 fe24－－nan55 mien11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-11835 | 人老三件歪，行路頭犁犁；打屁打出屎，屙尿淋溼鞋 | `ngin55 lo53 sam11 kien24 vai11 hang55 lu24 teu55 le55 le55 da53 pi53 da53 chud2 shi53 o11 ngiau24 lim55 shib2 he55 ` | `ngin55 lo53 sam11 kien24 vai11，hang55 lu24 teu55 le55 le55；da53 pi53 da53 chud2 shi53，o11 ngiau24 lim55 shib2 he55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-12891 | 三十暗晡个飯甑－－無閒 | `sam11 shib5 am53 bu11 gai53 pon24 zen53 mo55 han55 ` | `sam11 shib5 am53 bu11 gai53 pon24 zen53－－mo55 han55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-13748 | 水牛相打－－各打各 | `fi53 ngiu55 siong11 da53 gog2 da53 gog2 ` | `fi53 ngiu55 siong11 da53－－gog2 da53 gog2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-14707 | 烏鴉無隔夜卵－－性急 | `vu11 a11 mo55 gag2 rhia24 lon53 sin53 gib2 ` | `vu11 a11 mo55 gag2 rhia24 lon53－－sin53 gib2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16113 | 阿嬤嫁孫女－－無主無意 | `a11 ma24 ga53 sun11 ng53 mo55 zhu53 mo55 rhi53 ` | `a11 ma24 ga53 sun11 ng53－－mo55 zhu53 mo55 rhi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16115 | 鴨嫲多，懶生卵；心婦多，懶洗碗 | `ab2 ma55 do11 nan11 sang11 lon53 sim11 pe11 do11 nan11 se53 van53 ` | `ab2 ma55 do11，nan11 sang11 lon53；sim11 pe11 do11，nan11 se53 van53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16119 | 矮牯仔䀴戲－－跈人笑 | `e53 gu53 er53 ngiang53 hi53 ten55 ngin55 siau53 ` | `e53 gu53 er53 ngiang53 hi53－－ten55 ngin55 siau53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16165 | 出門䀴天色，入門䀴面色 | `chud2 mun55 ngiang53 tien11 sed2 ngib5 mun55 ngiang53 mien53 sed2 ` | `chud2 mun55 ngiang53 tien11 sed2，ngib5 mun55 ngiang53 mien53 sed2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16206 | 地豆掊殼－－還有醫 | `ti24 teu24 boi11 kog2 han55 rhiu11 rhi11 ` | `ti24 teu24 boi11 kog2－－han55 rhiu11 rhi11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16256 | 戲棚崠个皇帝－－威風毋久 | `hi53 pang55 dung53 gai53 fong55 di53 vui11 fung11 m55 giu53 ` | `hi53 pang55 dung53 gai53 fong55 di53－－vui11 fung11 m55 giu53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16265 | 溪壩跑馬－－壞蹄 | `kie11 ba53 pau11 ma11 fai24 te55 ` | `kie11 ba53 pau11 ma11－－fai24 te55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16297 | 茄開黃花－－反種 | `kio55 koi11 vong55 fa11 fan53 zhung53 ` | `kio55 koi11 vong55 fa11－－fan53 zhung53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16327 | 䀴戲愛知戲文大意，做人愛識人情義理 | `ngiang53 hi53 oi53 di11 hi53 vun55 tai24 rhi53 zo53 ngin55 oi53 shid2 ngin55 cin55 ngi24 li11 ` | `ngiang53 hi53 oi53 di11 hi53 vun55 tai24 rhi53，zo53 ngin55 oi53 shid2 ngin55 cin55 ngi24 li11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16330 | 倈仔打屁，消痰化氣；心婦打屁，屙膿滑痢 | `lai53 er53 da53 pi53 siau11 tam55 fa53 hi53 sim11 pe11 da53 pi53 o11 nung55 vad5 li24 ` | `lai53 er53 da53 pi53，siau11 tam55 fa53 hi53；sim11 pe11 da53 pi53，o11 nung55 vad5 li24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16342 | 兩公婆懸頸－－死對頭 | `liong53 gung11 po55 vien53 giang53 si53 dui53 teu55 ` | `liong53 gung11 po55 vien53 giang53－－si53 dui53 teu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16345 | 老咧學吹笛，學咧會來鬚就白 | `lo53 le53 hog5 che11 ted5 hog5 le53 voi24 loi55 si11 ciu24 pag5 ` | `lo53 le53 hog5 che11 ted5，hog5 le53 voi24 loi55 si11 ciu24 pag5 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16350 | 麻布做衫－－䀴現現 | `ma55 bu53 zo53 sam11 ngiang53 hien24 hien24 ` | `ma55 bu53 zo53 sam11－－ngiang53 hien24 hien24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16352 | 吂種瓜豆先搭棚，吂降倈子先安名 | `mang11 zhung53 gua11 teu24 sien11 dab2 pang55 mang11 giung53 lai53 zii53 sien11 on11 miang55 ` | `mang11 zhung53 gua11 teu24 sien11 dab2 pang55，mang11 giung53 lai53 zii53 sien11 on11 miang55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16356 | 貓死懸樹頭，狗死放水漂 | `ngiau53 si53 vien53 shu24 teu55 gieu53 si53 biong53 fi53 piau11 ` | `ngiau53 si53 vien53 shu24 teu55，gieu53 si53 biong53 fi53 piau11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16363 | 老蟹懸頸－－尋無頭䌈 | `lo53 he53 vien53 giang53 cim55 mo55 teu55 tag2 ` | `lo53 he53 vien53 giang53－－cim55 mo55 teu55 tag2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16364 | 青瞑仔䀴戲－－聽聲無見影 | `ciang11 miang11 er53 ngiang53 hi53 ten11 shang11 mo55 gien53 rhiang53 ` | `ciang11 miang11 er53 ngiang53 hi53－－ten11 shang11 mo55 gien53 rhiang53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16367 | 目珠花花，瓠仔䀴做菜瓜 | `mug2 zhu11 fa11 fa11 pu55 er53 ngiang53 zo53 coi53 gua11 ` | `mug2 zhu11 fa11 fa11，pu55 er53 ngiang53 zo53 coi53 gua11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16373 | 泥伯公過溪－－自身難保 | `ni55 bag2 gung11 go53 kie11 cii24 shin11 nan55 bo53 ` | `ni55 bag2 gung11 go53 kie11－－cii24 shin11 nan55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16374 | 泥菩薩過溪－－自身難保 | `ni55 pu55 sad2 go53 kie11 cii24 shin11 nan55 bo53 ` | `ni55 pu55 sad2 go53 kie11－－cii24 shin11 nan55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16377 | 南蛇鑽壁籬，毋死乜脫層皮 | `nam55 sha55 zon53 biag2 li55 m55 si53 me11 tod2 cen55 pi55 ` | `nam55 sha55 zon53 biag2 li55，m55 si53 me11 tod2 cen55 pi55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16396 | 閻羅王嫁妹仔－－鬼愛 | `rhiam24 lo55 vong55 ga53 moi11 er53 gui53 oi53 ` | `rhiam24 lo55 vong55 ga53 moi11 er53－－gui53 oi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16400 | 日子吂到，毋係天公毋報 | `ngid2 zii53 mang11 do53 m55 he24 tien11 gung11 m55 bo53 ` | `ngid2 zii53 mang11 do53，m55 he24 tien11 gung11 m55 bo53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16409 | 人求𠊎，三春風；𠊎求人，六月雪 | `ngin55 kiu55 ngai55 sam11 chun11 fung11 ngai55 kiu55 ngin55 liug2 ngied5 sied2 ` | `ngin55 kiu55 ngai55，sam11 chun11 fung11；ngai55 kiu55 ngin55，liug2 ngied5 sied2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16415 | 牛眼核摒屎窟－－䀴各人个本等 | `ngiu55 ngan53 fud5 bin53 shi55 vud2 ngiang53 gog2 ngin55 gai53 bun53 den53 ` | `ngiu55 ngan53 fud5 bin53 shi55 vud2－－ngiang53 gog2 ngin55 gai53 bun53 den53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16422 | 棚頂高睡－－高明 | `pang55 den53 go11 fe24 go11 min55 ` | `pang55 den53 go11 fe24－－go11 min55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16435 | 七後生，八後生，毋多知轉長山 | `cid2 heu24 sang11 bad2 heu24 sang11 m55 do11 di11 zhan53 cong55 san11 ` | `cid2 heu24 sang11，bad2 heu24 sang11，m55 do11 di11 zhan53 cong55 san11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16436 | 前世無修，倈仔準心婦 | `cien55 she53 mo55 siu11 lai53 er53 zhun53 sim11 pe11 ` | `cien55 she53 mo55 siu11，lai53 er53 zhun53 sim11 pe11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16444 | 三年無洗浴－－慢盡多 | `sam11 ngien55 mo55 se53 rhiug5 man24 cin24 do11 ` | `sam11 ngien55 mo55 se53 rhiug5－－man24 cin24 do11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16457 | 細心婦吂來，毋知大心婦好惜 | `se53 sim11 pe11 mang11 loi55 m55 di11 tai24 sim11 pe11 ho53 siag2 ` | `se53 sim11 pe11 mang11 loi55，m55 di11 tai24 sim11 pe11 ho53 siag2 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16479 | 水鬼升城隍，心婦管家娘 | `fi53 gui53 shin11 shang55 fong55 sim11 pe11 guan53 ga11 ngiong55 ` | `fi53 gui53 shin11 shang55 fong55，sim11 pe11 guan53 ga11 ngiong55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16497 | 禾黃雨落，飯熟火著－－忒慢咧 | `vo55 vong55 vu53 log5 pon24 shug5 fo53 chog5 ted2 man24 le53 ` | `vo55 vong55 vu53 log5，pon24 shug5 fo53 chog5－－ted2 man24 le53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16499 | 會算毋會除，糶米換番薯 | `voi24 son53 m55 voi24 chu55 tiau53 mi53 van24 fan11 shu55 ` | `voi24 son53 m55 voi24 chu55，tiau53 mi53 van24 fan11 shu55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16502 | 黃蜂腰，鯽魚嘴，十人䀴著九人愛 | `vong55 pung11 rhiau11 zid2 ng55 zhe53 shib5 ngin55 ngiang53 do53 giu53 ngin55 oi53 ` | `vong55 pung11 rhiau11，zid2 ng55 zhe53，shib5 ngin55 ngiang53 do53 giu53 ngin55 oi53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16508 | 心婦唩家娘，屙膿滑痢 | `sim11 pe11 vo53 ga11 ngiong55 o11 nung55 vad5 li24 ` | `sim11 pe11 vo53 ga11 ngiong55，o11 nung55 vad5 li24 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16515 | 朝朝早跆四垤薑，毋用街項尋藥方 | `zhau11 zhau11 zo53 tai55 si55 de11 giong11 m55 rhiung24 gie11 hong24 cim55 rhiog5 fong11 ` | `zhau11 zhau11 zo53 tai55 si55 de11 giong11，m55 rhiung24 gie11 hong24 cim55 rhiog5 fong11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16522 | 早跆三朝當一工，早跆三年當一冬 | `zo53 tai55 sam11 zhau11 dong53 rhid2 gung11 zo53 tai55 sam11 ngien55 dong53 rhid2 dung11 ` | `zo53 tai55 sam11 zhau11 dong53 rhid2 gung11，zo53 tai55 sam11 ngien55 dong53 rhid2 dung11 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16524 | 捉貓子，䀴貓嫲 | `zug2 ngiau53 zii53 ngiang53 ngiau53 ma55 ` | `zug2 ngiau53 zii53，ngiang53 ngiau53 ma55 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-16528 | 豬八戒嫁老妹－－毋使䀴 | `zhu11 bad2 gai53 ga53 lo53 moi53 m55 sii53 ngiang53 ` | `zhu11 bad2 gai53 ga53 lo53 moi53－－m55 sii53 ngiang53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |
+| 平 | gip-17100 | 講同 | `gong 53 tung55 ` | `gong53 tung55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
+| 平 | gip-17656 | 哽胲哽胲 | `gang 53 goi11 gang53 goi11 ` | `gang53 goi11 gang53 goi11 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
+| 平 | gip-18429 | 信的的 | `特sin 53 dag5 dag5` | `特sin53 dag5 dag5` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 海 | gip-9785 | 酒漏仔 | `ziu24 leu 33 er55 ` | `ziu24 leu33 er55 ` | 音節調號分離 | 音節字母與調值數字間誤夾空白或不換行空格（NBSP）。 |
 | 海 | gip-10676 | 六月牛眼－－白咈（核） | `liug5 ngied2 ngiu55 ngan24－－pag2 fud2 ` | `liug5 ngied2 ngiu55 ngan24－－pag2 fud2 (fud2) ` | 少音節 | 歇後語「白核」與「白咈」同音（教典釋義明載），詞目括號內个諧音字「核」音讀漏標；補上摎「咈」共樣个音（核个教典讀音六腔都係 fud）。 |
 | 海 | gip-10765 | 老虎也會啄目睡－－難免 | `lo24 fu24 rha33 voi33 dug5 mug5 shoi33 nan55 mien53 ` | `lo24 fu24 rha33 voi33 dug5 mug5 shoi33－－nan55 mien53 ` | 標點缺漏 | 詞目有分句標點（，；、－－），音讀卻無對應標點；依各分句字數摎音節數對應補上。 |

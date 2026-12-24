@@ -145,7 +145,7 @@ def load_all_sources():
     # 2. 認證單字與所有詞目出處
     cert_singles = {d: {} for d in DIALECTS}
     vocab_words_cert = defaultdict(set)
-    for cf in glob.glob(os.path.join(DATA_DIR, 'cert', '115*.json')):
+    for cf in sorted(glob.glob(os.path.join(DATA_DIR, 'cert', '115*.json'))):
         fname = os.path.basename(cf)
         matched_d = None
         for d in ['四', '海', '大', '平', '安']:
