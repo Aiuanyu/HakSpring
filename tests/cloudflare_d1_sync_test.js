@@ -349,6 +349,64 @@ const readJson = async (resp) => JSON.parse(await resp.text());
     console.log('  ✅ 6b. 戰績加倍：認出、除轉來、留備份、修雲端；中斷个頭擺同步毋再加倍 PASS');
   }
 
+  // ===== 6c. 內容共樣、淨次序無共樣：毋好重複上傳；內容有變就一定愛上傳 =====
+  {
+    const rowOf = (mark) => [...db.rows.values()].find((r) => r.data.includes(mark));
+    const countPosts = (d, log) => {
+      const realFetch = d.fetch;
+      d.fetch = async (url, init) => { if (init.method === 'POST') log.push(d.label); return realFetch(url, init); };
+    };
+    const reversed = (o) => Object.fromEntries(Object.entries(o).reverse());
+    const T = 1790000000000;
+    const cases = [
+      { name: '學習進度个鍵次序', key: 'WWWWVVVVUUUUTTTTSSSSRRRRQQQQ2222', mark: 'g四1|m', storage: 'hakkaLearningProgress',
+        a: { 'g四1|m': [2.5, 1, 1, 9, 3], 'g四2|m': [2.6, 2, 2, 9, 3] }, b: reversed },
+      { name: '音節卡載體字个次序', key: 'WWWWVVVVUUUUTTTTSSSSRRRRQQQQ3333', mark: 's四fug', storage: 'hakkaLearningProgress',
+        a: { 's四fug': [2.5, 1, 1, 9, 3, 0, 0, '福服'] }, b: () => ({ 's四fug': [2.5, 1, 1, 9, 3, 0, 0, '服福'] }) },
+      { name: '收藏同取消收藏个鍵次序', key: 'WWWWVVVVUUUUTTTTSSSSRRRRQQQQ4444', mark: 'c四基1-1:甲', storage: 'hakkaDailyFavs',
+        a: { items: { 'c四基1-1:甲': T, 'c四基1-2:乙': T }, tomb: { 'c四基1-3:丙': T, 'c四基1-4:丁': T } },
+        b: (o) => ({ items: reversed(o.items), tomb: reversed(o.tomb) }) },
+    ];
+    for (const c of cases) {
+      const favs = JSON.stringify({ items: {}, tomb: {} });
+      const A = makeDevice('A', { hakkaDailyFavs: favs, [c.storage]: JSON.stringify(c.a) });
+      const B = makeDevice('B', { hakkaDailyFavs: favs, [c.storage]: JSON.stringify(c.b(c.a)) });
+      A.setSyncKey(c.key); B.setSyncKey(c.key);
+      await A.syncFromCloud(); // 雲端還無資料：頭擺上傳
+      const before = { ...rowOf(c.mark) };
+      const posts = [];
+      countPosts(A, posts); countPosts(B, posts);
+      for (let i = 0; i < 3; i++) { await B.syncFromCloud(); await A.syncFromCloud(); }
+      assert.deepStrictEqual(posts, [], `${c.name}：內容共樣，兩台輪流同步毋好再上傳`);
+      assert.strictEqual(rowOf(c.mark).updated_at, before.updated_at, `${c.name}：雲端版本毋變`);
+      assert.strictEqual(rowOf(c.mark).data, before.data, `${c.name}：雲端資料毋變`);
+    }
+
+    // 內容真有變：一定愛上傳，別台也愛收著
+    const key = cases[0].key;
+    const A = makeDevice('A', { hakkaLearningProgress: JSON.stringify(cases[0].a) });
+    const B = makeDevice('B', { hakkaLearningProgress: JSON.stringify({ ...reversed(cases[0].a), 'g四2|m': [2.7, 5, 3, 20, 2] }) });
+    A.setSyncKey(key); B.setSyncKey(key);
+    const posts = [];
+    countPosts(A, posts); countPosts(B, posts);
+    await B.syncFromCloud();
+    assert.deepStrictEqual(posts, ['B'], '進度有變：上傳一擺');
+    await A.syncFromCloud();
+    assert.deepStrictEqual(posts, ['B'], 'A 收著了後，毋使再推轉去');
+    assert.deepStrictEqual(JSON.parse(A.store.get('hakkaLearningProgress')), { 'g四1|m': [2.5, 1, 1, 9, 3], 'g四2|m': [2.7, 5, 3, 20, 2] });
+    // 載體字多一隻、取消收藏多一筆，也係真變動
+    const C = makeDevice('C', { hakkaLearningProgress: JSON.stringify({ 's四fug': [2.5, 1, 1, 9, 3, 0, 0, '服福伏'] }) });
+    C.setSyncKey(cases[1].key);
+    await C.syncFromCloud();
+    assert.deepStrictEqual([...JSON.parse(rowOf('s四fug').data).learning_progress['s四fug'][7]].sort(), [...'服福伏'].sort(), '多出來个載體字有上傳');
+    const D = makeDevice('D', { hakkaDailyFavs: JSON.stringify({ items: {}, tomb: { 'c四基1-1:甲': T + 1 } }) });
+    D.setSyncKey(cases[2].key);
+    await D.syncFromCloud();
+    const favs = JSON.parse(rowOf('c四基1-1:甲').data).daily_favs;
+    assert.ok(!favs.items['c四基1-1:甲'] && favs.tomb['c四基1-1:甲'] === T + 1, '取消收藏有上傳');
+    console.log('  ✅ 6c. 淨次序無共樣毋重複上傳；內容有變照樣上傳 PASS');
+  }
+
   // ===== 7. 接線：殘留个舊路徑愛清掉 =====
   {
     const src = fs.readFileSync(path.join(root, 'js/cloud-sync.js'), 'utf8');
