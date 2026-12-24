@@ -2075,16 +2075,18 @@ function bumpDailyStat(isCorrect, isNew, qType, dataVarName, errorCats = []) {
 }
 
 // 這一題个腔碼清單（給學習事件層記名產碎片用，毋影響主站統計 hakkaDailyStats*）：
-// 資料名（例 '四基'）第一个字對 main.js 个 ACCENT_INFO 得著檔腔；題目詞个詞目含【】（四縣認證詞个南四縣詞／音）且係四縣，再加 na。
+// 資料名（例 '四基'）第一个字對 main.js 个 ACCENT_INFO 得著檔腔；教典（例 '教典海'）腔字在第三个字。
+// 認證四縣詞个詞目含【】（南四縣詞／音）再加 na；教典有獨立个南四縣詞庫，毋加（摎 main.js 个 getWordAudioDialectAttrs 共樣）。
 // 對毋著腔就回空陣列（答題照常，毋給名產）。
 function getQuestionDialects(question) {
   try {
     const varName = getQuestionDataVarName(question) || '';
-    const accent = (typeof ACCENT_INFO !== 'undefined') ? ACCENT_INFO[varName.charAt(0)] : null;
+    const isGip = varName.startsWith('教典');
+    const accent = (typeof ACCENT_INFO !== 'undefined') ? ACCENT_INFO[varName.charAt(isGip ? 2 : 0)] : null;
     if (!accent || !accent.檔腔) return [];
     const list = [accent.檔腔];
     const word = (question && question.targetWord && question.targetWord.客家語) || '';
-    if (accent.檔腔 === 'si' && word.indexOf('【') >= 0) list.push('na');
+    if (!isGip && accent.檔腔 === 'si' && word.indexOf('【') >= 0) list.push('na');
     return list;
   } catch (e) { return []; }
 }
