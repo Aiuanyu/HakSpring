@@ -50,7 +50,7 @@
       href="android-chrome-512x512.png"
     />
     <link rel="shortcut icon" href="favicon.ico" />
-    <link rel="stylesheet" href="style.css?v=4.8.33" />
+    <link rel="stylesheet" href="style.css?v=4.8.35" />
     <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet" />
 
     <!-- 先載入外部 SDK -->
@@ -75,7 +75,7 @@
     ></script>
     <script type="text/javascript" src="js/md-dynamic.js?v=1.0.0" defer></script>
     <script type="text/javascript" src="js/audio-breaker.js?v=1.1.0" defer></script>
-    <script type="text/javascript" src="main.js?v=4.5.152" defer></script>
+    <script type="text/javascript" src="main.js?v=4.5.155" defer></script>
     <script type="text/javascript" src="js/sync-survey.js?v=1.1.1" defer></script>
     <script
       type="text/javascript"
@@ -128,12 +128,12 @@
     <script type="text/javascript" src="js/guarden/shell.js?v=1.0.1" defer></script>
     <script
       type="text/javascript"
-      src="js/game/game-ui.js?v=4.14.2"
+      src="js/game/game-ui.js?v=4.14.5"
       defer
     ></script>
     <script
       type="text/javascript"
-      src="js/cloud-sync.js?v=4.8.8"
+      src="js/cloud-sync.js?v=4.8.9"
       defer
     ></script>
     <script
@@ -148,7 +148,7 @@
       href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"
     />
     <script src="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.js.iife.js"></script>
-    <script type="text/javascript" src="js/onboarding.js?v=1.0.1" defer></script>
+    <script type="text/javascript" src="js/onboarding.js?v=1.0.2" defer></script>
 
     <script
       src="https://kit.fontawesome.com/6741caa77f.js"
@@ -305,6 +305,7 @@
             </button>
           </div>
         </div>
+        <button id="showcaseBackBtn" type="button" class="header-pill-btn" title="離開變調標示範例，轉去查詞" hidden>← 回查詞</button>
       </h3>
 
       <!-- 五腔連讀變調靜態展示 (供截圖宣傳) -->
@@ -946,7 +947,7 @@
                           value="reviewFirst"
                           checked
                         />
-                        複習優先</label
+                        復習優先</label
                       >
                       <label
                         ><input
@@ -1092,11 +1093,11 @@
                     <select id="gameSelectDialect" class="form-select">
                       <option value="" selected disabled>擇腔調</option>
                       <option value="四">四縣</option>
+                      <option value="南">南四縣</option>
                       <option value="海">海陸</option>
                       <option value="大">大埔</option>
                       <option value="平">饒平</option>
                       <option value="安">詔安</option>
-                      <option value="南">南四縣</option>
                     </select>
                     <select id="gameSelectLevel" class="form-select">
                       <option value="" selected disabled>擇級別</option>

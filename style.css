@@ -3288,6 +3288,17 @@ input:checked+.slider:before {
   gap: 15px;
 }
 
+/* 窄螢幕：說明視窗標頭圖示多，毋縮間隔个話關閉鈕會分裁忒一半 */
+@media (max-width: 480px) {
+  #infoModal .modal-header {
+    padding: 12px;
+  }
+  #infoModal .modal-header-buttons {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+}
+
 #infoModal .modal-title,
 #whatsNewModal .modal-title,
 #settingsModal .modal-title,
@@ -7759,6 +7770,36 @@ ruby.ruby-multi-reading .phonetic-note-label {
   color: #ffffff;
   border-color: #15803d;
 }
+/* 變調標示範例个「回查詞」：放在頁首（sticky）查詞框个位所，捲到哪都撳得著。
+   色同「句 Lo」：淺色 #fff/#15803d 5.02:1；暗色 #052e16/#4ade80 9.0:1 */
+#showcaseBackBtn {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #15803d;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#showcaseBackBtn[hidden] {
+  display: none;
+}
+#showcaseBackBtn:focus-visible {
+  outline: 3px solid var(--main-text-color);
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  #showcaseBackBtn {
+    border-color: #4ade80;
+    background: #4ade80;
+    color: #052e16;
+  }
+}
 .romaine-interleaved {
   display: block;
 }
@@ -8056,6 +8097,15 @@ tr.romaine-row-editing td[data-label="例句"] {
   }
   body.romaine-workbench-open .romaine-workbench-pane.is-expanded {
     max-height: 85vh;
+  }
+}
+/* 窄螢幕工作台貼等底下，浮動鈕會蓋著書寫選單摎輸入框，開等時收起來。
+   導覽（driver-active）愛指搖桿鈕，該時就放轉來。 */
+@media (max-width: 1023px) {
+  body.romaine-workbench-open:not(.driver-active) .floating-game-btn,
+  body.romaine-workbench-open:not(.driver-active) .floating-daily-btn,
+  body.romaine-workbench-open:not(.driver-active) .hg-dock-btn {
+    display: none;
   }
 }
 .wb-header {
