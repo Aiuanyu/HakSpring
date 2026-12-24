@@ -26,6 +26,8 @@
 2.  **處理腳本 (Processing)**: 執行 `python process_all_data.py`。此腳本會將 CSV 轉換、統一格式，並產生 JSON 檔案。
 3.  **產出檔案 (Output)**: 腳本會在原始檔旁產生對應的 `.json` 檔案。**請勿直接編輯 .json 檔**。
 
+4.  **加新詞个通則**：新詞先入客源翠（人工判斷過个放 `data/curated/加詞.csv`，逐字推音、還無人聽過个放 `data/curated/推音待審.csv`），緊接等更新企盤詞庫，確保客源翠查得著个，企盤也打得出。步驟、待審仰般轉正、兩邊 PR 个合併順序看 `data/curated/README.md`。
+
 ### 客戶端資料管理 (Client-Side Data Management)
 
 - **資料庫 (Database)**: 前端會將處理過的 `.json` 檔案載入並儲存到瀏覽器的 **IndexedDB** (`HakkaDataDB`) 中。

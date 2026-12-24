@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-愛灣語加詞：data/curated/加詞.csv（人工維護）→ data/curated/加詞-{腔}.csv／.json。
+愛灣語加詞：data/curated/加詞.csv（人工維護）＋推音待審.csv（逐字推音、還無人聽過）
+→ data/curated/加詞-{腔}.csv／.json。兩種同一隻產出檔，用「分類」摎釋義分開（見 data/curated/README.md）。
 
 格式同客源翠補字典（JSON 个 content 係統一 schema 个 CSV），網站、企盤兩邊用同款方式讀。
 六腔都輸出檔案；無資料个腔寫淨表頭个空檔，毋靠「檔案毋存在就略過」。
@@ -21,6 +22,8 @@ from process_all_data import UNIFIED_SCHEMA_HEADERS  # noqa: E402
 DIALECTS = ['四', '海', '大', '平', '安', '南']
 DEFINITION = '（教典、認證未收；愛灣語依例句出現情形與個人語感收錄，歡迎審查）'
 CATEGORY = '個人加詞'
+PENDING_DEFINITION = '（教典、認證未收；照教典、認證个字音逐字推，還無人聽過，待審，歡迎指正）'
+PENDING_CATEGORY = '推音待審'
 SOURCE_TYPE = 'curated'
 REQUIRED = ['腔', '字', '客語標音_顯示', '客語標音_查詢']
 
@@ -70,10 +73,10 @@ def build_ground_truth_char_readings():
     return valid
 
 
-def verify_against_ground_truth(rows, ground_truth=None):
+def verify_against_ground_truth(rows, ground_truth=None, filename='加詞.csv'):
     """
     單字音合法性阻斷檢查（Linter）：
-    加詞.csv 內的多字詞，每個單字配音必須存在於該腔教典／認證／補字典真值庫中。
+    加詞.csv、推音待審.csv 內的多字詞，每個單字配音必須存在於該腔教典／認證／補字典真值庫中。
     若屬特殊造詞或特例，需於「判斷說明」標註「【特例免檢】」始予放行。
     """
     if ground_truth is None:
@@ -105,16 +108,16 @@ def verify_against_ground_truth(rows, ground_truth=None):
                     if not query_matched:
                         valid_readings_str = ' ； '.join(f'{vd} ({vq})' for vd, vq in sorted(valid_set))
                         raise ValueError(
-                            f"data/curated/加詞.csv 第 {i} 列 [{lect}腔] 詞彙「{word}」中的單字「{ch}」"
+                            f"data/curated/{filename} 第 {i} 列 [{lect}腔] 詞彙「{word}」中的單字「{ch}」"
                             f"配音 ({d} / {q}) 不在官方教典／認證／補字典真值庫中！\n"
                             f"該字合法讀音為：{valid_readings_str}\n"
                             f"（若為合音或特例，請在「判斷說明」欄位填入「【特例免檢】」以放行）"
                         )
 
 
-def load_curated():
-    """data/curated/加詞.csv → [{腔, 字, 客語標音_顯示, 客語標音_查詢, 依據, 判斷說明}]；欄位缺就報錯。"""
-    path = os.path.join(ROOT, 'data', 'curated', '加詞.csv')
+def load_rows(filename):
+    """data/curated/ 底下个來源 CSV → 列；欄位缺、腔毋著、重複、音毋合真值就報錯。"""
+    path = os.path.join(ROOT, 'data', 'curated', filename)
     with open(path, encoding='utf-8-sig') as f:
         rows = list(csv.DictReader(f))
     for i, r in enumerate(rows, start=2):
@@ -131,16 +134,38 @@ def load_curated():
         seen[key] = i
 
     # 執行音韻真值 Linter 防呆阻斷
-    verify_against_ground_truth(rows)
+    verify_against_ground_truth(rows, filename=filename)
+    return rows
+
+
+def load_curated():
+    """data/curated/加詞.csv → [{腔, 字, 客語標音_顯示, 客語標音_查詢, 依據, 判斷說明}]；淨人工加詞，無包含待審。"""
+    return load_rows('加詞.csv')
+
+
+def load_pending(curated_rows):
+    """data/curated/推音待審.csv → 列（欄位同加詞.csv）。同腔同字已經有人工加詞就報錯：轉正愛搬過去，毋係抄過去。"""
+    rows = load_rows('推音待審.csv')
+    reviewed = {(r['腔'], r['字']) for r in curated_rows}
+    for i, r in enumerate(rows, start=2):
+        if len(r['字']) < 2:
+            raise ValueError(f'推音待審.csv 第 {i} 列「{r["字"]}」係單字：單字愛人工審過正收')
+        if not (r.get('依據') or '').strip():
+            raise ValueError(f'推音待審.csv 第 {i} 列「{r["字"]}」無寫依據')
+        if (r['腔'], r['字']) in reviewed:
+            raise ValueError(f'推音待審.csv 第 {i} 列「{r["腔"]}／{r["字"]}」加詞.csv 已經有，愛刪忒待審這列')
     return rows
 
 
 def main():
-    rows = load_curated()
+    curated = load_curated()
+    # 待審个排後背：人工加詞个 cur-N 毋會因為待審加減就位移
+    sources = [(r, CATEGORY, DEFINITION) for r in curated]
+    sources += [(r, PENDING_CATEGORY, PENDING_DEFINITION) for r in load_pending(curated)]
     out_dir = os.path.join(ROOT, 'data', 'curated')
     for d in DIALECTS:
         items = []
-        for r in rows:
+        for r, category, definition in sources:
             if r['腔'] != d:
                 continue
             note = '；'.join(x for x in (r.get('依據', ''), r.get('判斷說明', '')) if x)
@@ -150,9 +175,9 @@ def main():
                 '客家語': r['字'],
                 '客語標音_顯示': r['客語標音_顯示'],
                 '客語標音_查詢': r['客語標音_查詢'],
-                '華語詞義': DEFINITION,
+                '華語詞義': definition,
                 '備註': note,
-                '分類': CATEGORY,
+                '分類': category,
                 'sourceName': f'愛灣語加詞{d}',
                 'sourceType': SOURCE_TYPE,
             })
@@ -166,7 +191,8 @@ def main():
             f.write(buf.getvalue())
         with open(base + '.json', 'w', encoding='utf-8') as f:
             json.dump({'name': f'愛灣語加詞{d}', 'content': buf.getvalue()}, f, ensure_ascii=False, indent=2)
-        print(f'  愛灣語加詞{d}：{len(items)} 筆')
+        pending = sum(item['分類'] == PENDING_CATEGORY for item in items)
+        print(f'  愛灣語加詞{d}：{len(items)} 筆（內底待審 {pending} 筆）')
 
 
 if __name__ == '__main__':
