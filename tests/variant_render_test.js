@@ -87,6 +87,7 @@ global.NodeFilter = { SHOW_TEXT: 4 };
 // 載入 main.js 中的渲染函式
 const {
   buildVariantsElement,
+  buildVariantsCompactHTML,
   renderVocabWithVariants,
   createVariantBlock,
   getVariantDialectType
@@ -215,7 +216,7 @@ it('Pattern 5 (Meinong): Sixian with Meinong variant', () => {
   assert.strictEqual(container.children.length, 2);
 
   // 主音 (北)
-  assert.strictEqual(container.children[0].children[0].textContent, '北');
+  assert.strictEqual(container.children[0].children[0].textContent, '北南');
   assert.strictEqual(container.children[0].children[1].textContent, '阿姆');
 
   // 變體 (美)
@@ -392,10 +393,50 @@ it('美濃腔關等：無北南，照原本顯示', () => {
   });
 });
 
-it('認證自家有標【美】（毋係推導）：照舊係北', () => {
-  withMeinung(true, MEI, () => {
-    const el = buildVariantsElement(certLine('零（0）', 'lǎng【(nǎng)】'), '四縣', false);
-    assert.deepStrictEqual(labelsOf(el), ['北', '美']);
+it('認證自家有標美濃音、無【南】：美濃腔開、關攏用北南', () => {
+  const line = { ...certLine('國家', 'guèd gá【(gièd gá)】'), 編號: '10-1', sourceName: '四初' };
+  for (const on of [true, false]) {
+    withMeinung(on, {}, () => {
+      const el = buildVariantsElement(line, '四縣', false);
+      assert.deepStrictEqual(labelsOf(el), ['北南', '美']);
+      assert.strictEqual(el.children[0].children[0].title, '北四縣、南四縣');
+    });
+  }
+});
+
+it('認證自家有標美濃音、另有推導南四縣音（懶）：主體照舊係北', () => {
+  withMeinung(true, { 南: { '四基|5-35': ['lán', '教典南四縣'] } }, () => {
+    const line = { ...certLine('懶', 'lán/nán【(nán)】'), 編號: '5-35' };
+    assert.deepStrictEqual(labelsOf(buildVariantsElement(line, '四縣', false)), ['北', '美', '擬南']);
+  });
+});
+
+it('精簡版（遊戲、每日一詞）：有美無南用北南，有南照舊係北', () => {
+  const labels = (html) => [...html.matchAll(/class="variant-label [^"]*">([^<]+)</g)].map((m) => m[1]);
+  assert.deepStrictEqual(labels(buildVariantsCompactHTML('國家', 'guèd gá【(gièd gá)】', '四縣', { part: 'phonetic' })), ['北南', '美']);
+  assert.deepStrictEqual(labels(buildVariantsCompactHTML('醫院', 'í ien【í ian】', '四縣', { part: 'phonetic' })), ['北', '南']);
+});
+
+it('教典四縣同教典南四縣標音無共樣：標北；共樣抑係尋無同詞目：標北南', () => {
+  const nan = [['打卵見黃', 'dà lòn gian vǒng'], ['美術', 'mí sud 又讀mí siid'], ['冷水', 'láng sùi']];
+  const cases = [
+    ['打卵見黃', 'dà lòn gien vǒng', '北'], // 主音有差
+    ['美術', 'mí sud', '北'],               // 南四縣加列又讀
+    ['冷水', 'láng sùi', '北南'],           // 共樣
+    ['卵包', 'lòn báu', '北南'],            // 教典南四縣無這條
+  ];
+  const fill = { 美: Object.fromEntries(cases.map(([w]) => [`教典|${w}`, 'x'])) };
+  const label = ([w, p]) => labelsOf(buildVariantsElement({ 客家語: w, 客語標音_顯示: p, sourceName: '教典四', sourceType: 'gip' }, '四縣', true))[0];
+  const old = global.window['教典南'];
+  withMeinung(true, fill, () => {
+    global.window['教典南'] = undefined;
+    assert.strictEqual(label(cases[0]), '北南', '教典南還無載入：毋好出錯');
+    global.window['教典南'] = { content: nan.map(([w, p]) => ({ 客家語: w, 客語標音_顯示: p })) };
+    try {
+      for (const c of cases) assert.strictEqual(label(c), c[2], c[0]);
+    } finally {
+      global.window['教典南'] = old;
+    }
   });
 });
 
