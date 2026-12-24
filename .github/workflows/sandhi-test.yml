@@ -20,6 +20,7 @@ on:
       - 'tests/romaine_join_test.js'
       - 'tests/pfs_to_hpp_test.js'
       - 'tests/meinung_tone_test.js'
+      - 'tests/variant_render_test.js'
       - 'tests/sync_survey_test.js'
       - 'tests/cloudflare_d1_sync_test.js'
       - 'tests/garden_data_test.js'
@@ -87,6 +88,7 @@ on:
       - 'tests/romaine_join_test.js'
       - 'tests/pfs_to_hpp_test.js'
       - 'tests/meinung_tone_test.js'
+      - 'tests/variant_render_test.js'
       - 'tests/sync_survey_test.js'
       - 'tests/cloudflare_d1_sync_test.js'
       - 'tests/garden_data_test.js'
@@ -189,6 +191,8 @@ jobs:
         run: node tests/sync_survey_test.js
       - name: Meinung tone tests
         run: node tests/meinung_tone_test.js
+      - name: Variant badge rendering tests
+        run: node tests/variant_render_test.js
       - name: Meinung cloud-sync tests
         run: node tests/cloud_sync_meinung_test.js
       - name: Sub-dialect fill build tests

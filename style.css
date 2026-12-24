@@ -6772,6 +6772,8 @@ mark {
 .variant-label-北 { background: #3b82f6; color: white; }
 .variant-label-南 { background: #f59e0b; color: white; }
 .variant-label-美 { background: #ec4899; color: white; }
+/* 北、南四縣共用：北藍漸層到南橘。白字對兩頭摎中間都愛 ≥ 4.5:1（WCAG AA），故用較深个藍、橘；深色模式共用 */
+.variant-label-北南 { background: linear-gradient(135deg, #1d4ed8, #b45309); color: white; }
 .variant-label.variant-derived {
   background: transparent !important;
   border: 1px dashed currentColor;

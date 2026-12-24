@@ -331,5 +331,71 @@ it('buildVariantsElement works without explicit dialectName using line informati
   assert.strictEqual(el.children.length, 2); // main (竹) + sub (卓桃)
 });
 
+// ==========================================
+// 5. 推導美濃音時，主體 badge 用「北南」
+// ==========================================
+console.log('--- 5. 北南 badge ---');
+
+const labelsOf = (el) => el.children.map((v) => v.children[0].textContent);
+const withMeinung = (on, fill, fn) => {
+  const oldFill = global.window.SUB_DIALECT_FILL;
+  const oldStorage = global.localStorage;
+  global.window.SUB_DIALECT_FILL = fill;
+  global.localStorage = { getItem: (k) => (k === 'showMeinungFill' ? String(on) : null) };
+  try { fn(); } finally {
+    global.window.SUB_DIALECT_FILL = oldFill;
+    global.localStorage = oldStorage;
+  }
+};
+const certLine = (word, phonetic) => ({ 客家語: word, 客語標音_顯示: phonetic, 編號: '1-1', sourceName: '四基', sourceType: 'cert' });
+const gipLine = (sourceName) => ({ 客家語: '冷水', 客語標音_顯示: 'lâng súi', sourceName, sourceType: 'gip' });
+const MEI = { 美: { '四基|1-1': 'nāng sùi', '教典|冷水': 'nāng sùi' } };
+
+it('認證四縣無南變體，有推導美濃音：北南／擬美', () => {
+  withMeinung(true, MEI, () => {
+    const el = buildVariantsElement(certLine('冷水', 'lâng súi'), '四縣', false);
+    assert.deepStrictEqual(labelsOf(el), ['北南', '擬美']);
+    const badge = el.children[0].children[0];
+    assert.strictEqual(badge.title, '北四縣、南四縣');
+    assert.ok(badge.className.split(' ').includes('variant-label-北南'));
+  });
+});
+
+it('認證四縣有官方【南】變體：主體照舊係北', () => {
+  withMeinung(true, MEI, () => {
+    const el = buildVariantsElement(certLine('醫院', 'í ien【í ian】'), '四縣', false);
+    assert.deepStrictEqual(labelsOf(el), ['北', '南', '擬美']);
+  });
+});
+
+it('認證四縣有推導南四縣音：主體照舊係北', () => {
+  withMeinung(true, { ...MEI, 南: { '四基|1-1': ['lâng súi', '系統規則'] } }, () => {
+    const el = buildVariantsElement(certLine('冷水', 'lâng súi'), '四縣', false);
+    assert.deepStrictEqual(labelsOf(el), ['北', '擬南', '擬美']);
+  });
+});
+
+it('教典四縣用北南，教典南四縣照舊係南', () => {
+  withMeinung(true, MEI, () => {
+    assert.deepStrictEqual(labelsOf(buildVariantsElement(gipLine('教典四'), '四縣', true)), ['北南', '擬美']);
+    assert.deepStrictEqual(labelsOf(buildVariantsElement(gipLine('教典南'), '南四縣', true)), ['南', '擬美']);
+  });
+});
+
+it('美濃腔關等：無北南，照原本顯示', () => {
+  withMeinung(false, MEI, () => {
+    assert.strictEqual(buildVariantsElement(certLine('冷水', 'lâng súi'), '四縣', false), null);
+    assert.strictEqual(buildVariantsElement(gipLine('教典四'), '四縣', true), null);
+    assert.deepStrictEqual(labelsOf(buildVariantsElement(certLine('醫院', 'í ien【í ian】'), '四縣', false)), ['北', '南']);
+  });
+});
+
+it('認證自家有標【美】（毋係推導）：照舊係北', () => {
+  withMeinung(true, MEI, () => {
+    const el = buildVariantsElement(certLine('零（0）', 'lǎng【(nǎng)】'), '四縣', false);
+    assert.deepStrictEqual(labelsOf(el), ['北', '美']);
+  });
+});
+
 console.log(`\n🎉 All ${passedTests} DOM rendering tests passed cleanly!\n`);
 

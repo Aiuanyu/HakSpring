@@ -2174,7 +2174,8 @@ function buildGipFillVariantsElement(line, dialectName, highlightOptions) {
   container.className = 'vocab-variants';
   container.appendChild(
     createVariantBlock(
-      { label: src === '教典南' ? '南' : '北', title: src === '教典南' ? '南四縣' : '北四縣',
+      // 教典四縣（非南四縣）个音係北、南四縣共用，主體標「北南」
+      { label: src === '教典南' ? '南' : '北南', title: src === '教典南' ? '南四縣' : '北四縣、南四縣',
         word, phonetic: line['客語標音_顯示'] || '', phoneticOnly: false },
       dialectName, /* isGipData */ true, /* isMain */ true, highlightOptions, word,
     ),
@@ -2242,6 +2243,12 @@ function buildVariantsElement(line, dialectInfo, isGipData, highlightOptions) {
 
   if (!v || !v.hasVariants) {
     return null;
+  }
+
+  // 有推導美濃音、詞條又無【南】變體：主音係北、南四縣共用，標「北南」（毋改著原本个 v.main）
+  const hasDerivedMeinung = v.variants.some((x) => x.label === '美' && x.derived);
+  if (hasDerivedMeinung && v.main.label === '北' && !v.variants.some((x) => x.label === '南')) {
+    v = { ...v, main: { ...v.main, label: '北南', title: '北四縣、南四縣' } };
   }
 
   // 決定傳入 createVariantBlock 的 dialectName
@@ -2920,6 +2927,7 @@ function showPronunciationPopup(
         const LABEL_TITLE_MAP = {
           '北': '北四縣',
           '南': '南四縣',
+          '北南': '北四縣、南四縣',
           '美': '美濃',
           '竹': '新竹',
           '卓': '卓蘭',
