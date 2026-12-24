@@ -2,7 +2,7 @@
 // Handles question generation, distractor selection, and session setup
 
 // 載入版本 banner：在 Console 看到這行＝新版 JS 有載到（cache 驗證用）
-const QUESTION_GEN_VERSION = '4.13.1';
+const QUESTION_GEN_VERSION = '4.13.2';
 console.info(`[HakSpring Game] question-gen.js v${QUESTION_GEN_VERSION} loaded`);
 
 // Node.js 測試環境相容引入
@@ -1178,6 +1178,9 @@ function pickLeastPracticedType(candidateTypes, wordProgress) {
   return worstGraded[Math.floor(Math.random() * worstGraded.length)];
 }
 
+// 聽力題揀干擾項時，最多抽幾多個候選來算拼音相似度
+const LISTENING_CANDIDATE_SAMPLE = 300;
+
 /**
  * 依題型組四個選項（含正解），並洗牌。
  */
@@ -1231,31 +1234,29 @@ function buildOptionsForType(target, type, allWords) {
     const targetPinyin = target.客語標音_查詢 || '';
     const cleanTarget = cleanClozeWord(target.客家語);
 
-    const validPool = allWords.filter(w => {
+    const pTarget = (targetPinyin).replace(/[\s-]+/g, '');
+    const isValidCandidate = (w) => {
       if (w.progressKey === target.progressKey) return false;
       const cleanW = cleanClozeWord(w.客家語);
       if (cleanW === cleanTarget) return false;
       
       const pW = (w.客語標音_查詢 || '').replace(/[\s-]+/g, '');
-      const pTarget = (targetPinyin).replace(/[\s-]+/g, '');
       if (pW === pTarget) return false;
       
       return true;
-    });
-    // Sort by similarity
-    validPool.sort((a, b) => {
-      const pA = a.客語標音_查詢 || '';
-      const pB = b.客語標音_查詢 || '';
-      const sylA = countSyllables(a);
-      const sylB = countSyllables(b);
-      
-      const aSameSyl = sylA === targetSyllables;
-      const bSameSyl = sylB === targetSyllables;
-      if (aSameSyl && !bSameSyl) return -1;
-      if (!aSameSyl && bSameSyl) return 1;
-      
-      return levenshteinDistance(targetPinyin, pA) - levenshteinDistance(targetPinyin, pB);
-    });
+    };
+    // 音節數共樣个優先；教典一腔有一萬過詞，對歸个詞庫算相似度會卡，所以先隨機抽
+    // LISTENING_CANDIDATE_SAMPLE 個再排序。同音節數个毋夠 7 個，正用其他音節數个補。
+    const sameSyllable = [];
+    const otherSyllable = [];
+    allWords.forEach(w => (countSyllables(w) === targetSyllables ? sameSyllable : otherSyllable).push(w));
+    const rankBySimilarity = (words) => getRandomItems(words, LISTENING_CANDIDATE_SAMPLE)
+      .filter(isValidCandidate)
+      .map(word => ({ word, distance: levenshteinDistance(targetPinyin, word.客語標音_查詢 || '') }))
+      .sort((a, b) => a.distance - b.distance)
+      .map(item => item.word);
+    let validPool = rankBySimilarity(sameSyllable);
+    if (validPool.length < 7) validPool = validPool.concat(rankBySimilarity(otherSyllable));
 
     // 取前 7 名隨機抽 3 個
     const topCandidates = validPool.slice(0, 7);
