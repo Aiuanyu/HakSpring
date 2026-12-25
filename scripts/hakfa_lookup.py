@@ -114,6 +114,21 @@ def load_all_lexicon():
                         'trans': r.get('翻譯', '').strip(),
                     })
 
+        # 5. 補詞 CSV (data/supp/補詞-{l}.csv)：程式對例句收个詞，排最尾
+        words_path = os.path.join(DATA_DIR, 'supp', f'補詞-{l}.csv')
+        if os.path.exists(words_path):
+            with open(words_path, encoding='utf-8-sig') as f:
+                for r in csv.DictReader(f):
+                    records[l].append({
+                        'src': '補詞',
+                        'word': r.get('客家語', '').strip(),
+                        'disp': r.get('客語標音_顯示', '').strip(),
+                        'query': r.get('客語標音_查詢', '').strip(),
+                        'gloss': r.get('華語詞義', '').strip(),
+                        'example': r.get('例句', '').strip(),
+                        'trans': r.get('翻譯', '').strip(),
+                    })
+
     _CACHE = records
     return _CACHE
 
@@ -227,7 +242,7 @@ def reverse_lookup_zh(zh_word, records):
 
 
 def get_src_tier(src):
-    """CERT 分級與來源優先序：基礎(0) > 初級(1) > 中級(2) > 中高(3) > 高級(4) > 愛灣語加詞(5) > 教典(6) > 補字典、愛灣語加詞待審(7)"""
+    """CERT 分級與來源優先序：基礎(0) > 初級(1) > 中級(2) > 中高(3) > 高級(4) > 愛灣語加詞(5) > 教典(6) > 補字典、愛灣語加詞待審(7) > 補詞(8)"""
     if src.endswith('基'):
         return 0
     if src.endswith('初'):
@@ -242,6 +257,8 @@ def get_src_tier(src):
         return 5
     if src == '教典':
         return 6
+    if src == '補詞':
+        return 8
     return 7
 
 

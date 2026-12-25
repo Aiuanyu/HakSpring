@@ -1041,6 +1041,13 @@ const DATA_FILES_TO_CACHE = [
   'data/supp/補字典-大.json',
   'data/supp/補字典-平.json',
   'data/supp/補字典-安.json',
+  // 客源翠補詞（例句有用、各詞庫都無收个詞，見 data/supp/README.md〈補詞〉）
+  'data/supp/補詞-四.json',
+  'data/supp/補詞-南.json',
+  'data/supp/補詞-海.json',
+  'data/supp/補詞-大.json',
+  'data/supp/補詞-平.json',
+  'data/supp/補詞-安.json',
   // 愛灣語加詞（教典、認證未收、人工加个字詞，見 data/curated/README.md）
   'data/curated/加詞-四.json',
   'data/curated/加詞-南.json',
@@ -1752,7 +1759,7 @@ function findPronunciationsInAllData(searchText) {
 function constructWordAudioUrl(lineData, fullSourceName) {
   if (!fullSourceName) return null;
   // 補字典係程式自動補个音，無音檔
-  if (fullSourceName.startsWith('supp') || fullSourceName.includes('補字典')) return null;
+  if (fullSourceName.startsWith('supp') || fullSourceName.includes('補字典') || fullSourceName.includes('補詞')) return null;
   // 愛灣語加詞係人工加个字詞，嗄無音檔
   if (fullSourceName.startsWith('curated') || fullSourceName.includes('愛灣語加詞')) return null;
   // 客委會外來語（LW）無認證音檔
@@ -3612,7 +3619,7 @@ function getKeyNameFromPath(filePath) {
   }
 
   if (filePath.includes('/supp/')) {
-    // 補字典檔：'補字典-四' → '補字典四'
+    // 補字典檔：'補字典-四' → '補字典四'；補詞檔：'補詞-四' → '補詞四'
     return fileName.replace('-', '');
   }
 
@@ -3647,6 +3654,10 @@ function getFullLevelName(varName) {
   if (varName.startsWith('補字典')) {
     const accent = ACCENT_INFO[varName.substring(3)];
     return accent ? `${accent.腔名}補字典` : varName;
+  }
+  if (varName.startsWith('補詞')) {
+    const accent = ACCENT_INFO[varName.substring(2)];
+    return accent ? `${accent.腔名}補詞` : varName;
   }
   if (varName.startsWith('教典')) {
     const gipNameMap = {
@@ -5047,6 +5058,16 @@ function initializeAppUI() {
     南四縣: window['補字典南'],
   };
 
+  // --- 客源翠補詞（程式對例句收个詞） ---
+  const suppWordData = {
+    四縣: window['補詞四'],
+    海陸: window['補詞海'],
+    大埔: window['補詞大'],
+    饒平: window['補詞平'],
+    詔安: window['補詞安'],
+    南四縣: window['補詞南'],
+  };
+
   // --- 愛灣語加詞（人工加个字詞，教典、認證未收） ---
   const curatedData = {
     四縣: window['愛灣語加詞四'],
@@ -5521,6 +5542,22 @@ function initializeAppUI() {
       combinedData = combinedData.concat(curatedParsedData);
     }
 
+    // 客源翠補詞也無釋義，淨用客文查詞；排在加詞後背
+    const suppWordDialectData = suppWordData[selectedDialect];
+    if (
+      searchMode === '客話' &&
+      suppWordDialectData &&
+      suppWordDialectData.content &&
+      Array.isArray(suppWordDialectData.content)
+    ) {
+      const suppWordParsedData = suppWordDialectData.content;
+      suppWordParsedData.forEach((item) => {
+        item.sourceName = suppWordDialectData.name;
+        item.sourceType = 'supp';
+      });
+      combinedData = combinedData.concat(suppWordParsedData);
+    }
+
     // 客委會《客語外來語》（LW）：需於設定開啟「顯示客委會外來語資料」才納入查詞
     const lwDialectData = lwData[selectedDialect];
     if (
@@ -5821,7 +5858,7 @@ function initializeAppUI() {
       const isSupp = line.sourceType === 'supp' || isCurated;
 
       if (isSupp) {
-         const suppLabel = isCurated ? '愛灣語加詞' : '補字典';
+         const suppLabel = isCurated ? '愛灣語加詞' : line.分類 === '例句補詞' ? '補詞' : '補字典';
          腔 = line.sourceName.replace(suppLabel, '');
          const accentObj = ACCENT_INFO[腔] || { 腔名: '' };
          originalDialectInfo = { 腔: 腔, 腔名: accentObj.腔名, 級: '', fullLvlName: accentObj.腔名 + suppLabel };
@@ -6006,7 +6043,8 @@ function initializeAppUI() {
       if (line.備註 && line.備註.trim() !== '') {
         const notesP = document.createElement('p');
         notesP.className = 'notes';
-        notesP.textContent = `（${line.備註}）`;
+        if (line.分類 === '例句補詞') appendSuppWordNote(notesP, line.備註, selectedDialect);
+        else notesP.textContent = `（${line.備註}）`;
         td2.appendChild(notesP);
       }
       item.appendChild(td2);
@@ -10223,6 +10261,35 @@ function initializeAppUI() {
   }
 
   // 複製教典詞專屬連結：文字格式「客源翠腔教典：詞目」換行後接查詞定位網址
+  /**
+   * 補詞个備註：「例句 N 條：」後背个詞目做成查詞連結，點落去就看得著該條例句。
+   * 詞目用「」包等（scripts/build_supp_words.py 產生）；前半段个推音依據照文字顯示。
+   */
+  function appendSuppWordNote(el, note, selectedDialect) {
+    const at = note.search(/例句 \d+ 條：/);
+    el.append(`（${at < 0 ? note : note.slice(0, at)}`);
+    if (at >= 0) {
+      note.slice(at).split(/「([^」]+)」/).forEach((part, i) => {
+        if (i % 2 === 0) {
+          el.append(part);
+          return;
+        }
+        const url = getBaseUrlWithoutIndex();
+        url.search = new URLSearchParams({
+          musiid: 'hak',
+          ca: part,
+          kiong: DIALECT_NAME_TO_CODE[selectedDialect] || '',
+        }).toString();
+        const link = document.createElement('a');
+        link.href = url.toString();
+        link.textContent = `「${part}」`;
+        link.style.color = 'inherit'; // 備註框係深色底，照連結色看毋清楚
+        el.append(link);
+      });
+    }
+    el.append('）');
+  }
+
   function copyGipWordLink(btn, line, selectedDialect, fullSourceName) {
     if (!btn || btn.disabled || !line || !line.編號 || !line.客家語) return;
     const kiongCode = DIALECT_NAME_TO_CODE[selectedDialect];

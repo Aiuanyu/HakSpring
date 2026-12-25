@@ -973,6 +973,10 @@ if __name__ == '__main__':
     import build_subdialect_fill
     build_subdialect_fill.main()
 
+    # 補詞：例句有用、頂背各詞庫都無收个詞，所以愛排在該兜後背做，見 data/supp/README.md〈補詞〉
+    import build_supp_words
+    build_supp_words.main()
+
     # 審音佇列（review-readings.html 讀），見 data/sub-dialects-fill/README.md
     import build_review_queue
     build_review_queue.main()
