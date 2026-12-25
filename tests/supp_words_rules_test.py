@@ -66,6 +66,55 @@ class InferTest(unittest.TestCase):
         self.assertEqual(self.infer(words, '四', '棉被單', seg=('棉被', '單'))[:2], (None, '多音'))
 
 
+class ClashTest(unittest.TestCase):
+    def test_suffix_needs_evidence_as_suffix(self):
+        # 大埔詞典淨有「仔細」「牛仔褲」，毋好拿來標「狗仔」
+        words = lexicon(大='仔細 zîi sè、牛仔褲 ngiǔ zîi kù、狗 giêu、狗肉 giêu ngiûg')
+        r = bw.Readings(words)
+        self.assertEqual(r.infer_all('狗仔', ['大'])['大'][1:], ('異讀', '仔'))
+        words = lexicon(四='狗肉 gèu ngiùg、瘦狗 ceu gèu、貓仔 meu è、凳仔 den è')
+        self.assertEqual(bw.Readings(words).infer_all('狗仔', ['四'])['四'][0], ('gèu', 'è'))
+
+    def test_only_known_reading_belongs_to_another_use(self):
+        # 析：別腔「瓦析」sag、「分析」sid 分開；詔安淨收「分析」「解析」，毋好拿 síd 標「瓦析」
+        others = '分析 fun sid、解析 gie sid、瓦析 nga sag、瓦窯 nga ieu、瓦片 nga pien'
+        words = lexicon(安='分析 fǔn síd、解析 gêe síd、瓦窯 nguâ rhièo、瓦片 nguâ piên', 四=others, 海=others)
+        r = bw.Readings(words)
+        self.assertEqual(r.infer(d='安', w='瓦析')[:2], (('nguâ', 'síd'), '逐字'))
+        self.assertEqual(r.infer_all('瓦析', ['安'])['安'][1:], ('異讀', '析'))
+
+    def test_word_in_own_dictionary_is_trusted(self):
+        others = '禮拜 li bai、禮數 li su、失禮 sid li、禮拜一 li bai id'
+        words = lexicon(安='禮拜 lê bâi、禮數 lî sû、失禮 shíd lî、一月 rhíd ngièd、一日 rhíd ngíd', 四=others, 海=others)
+        r = bw.Readings(words)
+        self.assertEqual(r.infer_all('禮拜一', ['安'], seg=('禮拜', '一'))['安'][0], ('lê', 'bâi', 'rhíd'))
+
+
+class EmbeddedTest(unittest.TestCase):
+    def check(self, word, runs, lexicon=(), lists=()):
+        kept = {d: set() for d in bw.DIALECTS}
+        kept['四'].add(word)
+        return bw.embedded(kept, [('四', i, [r]) for i, r in enumerate(runs)], list(lists), {word, *lexicon})
+
+    def test_always_inside_a_longer_word(self):
+        self.assertEqual(self.check('毛蟲', [['虐', '毛蟲', '廿廿趖']], ['虐毛蟲']), {('四', '毛蟲'): '虐毛蟲'})
+
+    def test_same_neighbour_most_of_the_time(self):
+        runs = [['好食', '个', '鹹', '酸甜'], ['買', '鹹', '酸甜'], ['鹹', '酸甜']]
+        self.assertEqual(self.check('酸甜', runs), {('四', '酸甜'): '鹹酸甜'})
+
+    def test_free_use_is_fine(self):
+        self.assertFalse(self.check('毛蟲', [['虐', '毛蟲'], ['一', '尾', '毛蟲']], ['虐毛蟲']))
+        self.assertFalse(self.check('毛蟲', [['虐', '毛蟲']], ['虐毛蟲'], [('四', 9, '毛蟲')]))
+
+
+class OutputTest(unittest.TestCase):
+    def test_dabu_has_no_suffix_reading(self):
+        words = [r['客家語'] for r in bw.csv_rows(os.path.join(bw.SUPP_DIR, '補詞-大.csv'))]
+        self.assertTrue(words)
+        self.assertEqual([w for w in words if w.endswith('仔')], [])
+
+
 class MandarinTest(unittest.TestCase):
     def test_translation_lines_are_not_examples(self):
         for text in ('腐爛的', '大家選他擔任隊長', '這間房子聽說有鬧鬼沒人敢住'):

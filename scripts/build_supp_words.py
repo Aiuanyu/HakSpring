@@ -7,6 +7,7 @@
 用法：
   python3 scripts/build_supp_words.py                         # 照判斷表重做（process_all_data.py 最尾會呼叫）
   python3 scripts/build_supp_words.py --list-new 候選.csv      # 另外列出還無判過个候選（毋入正式資料）
+  python3 scripts/build_supp_words.py --list-embedded 重判.csv  # 列出例句全部在較長个詞肚、還無重判過个詞
   python3 scripts/build_supp_words.py --eval                  # 拿詞典本來就有音个詞，驗推音準無
 
 步驟：
@@ -304,6 +305,44 @@ class Readings:
         """該字平常毋係讀這隻音，淨這兜長詞恁樣讀（牛仔褲个「仔」、早點仔个「點」），毋敢拆出來用。"""
         return any(len(self.chars[d][c]) > 1 and self.chars[d][c][x] <= hosts for c, x in zip(w, r))
 
+    def clash(self, d, w, r, others, hide=None):
+        """揣著怪个字就回傳該字，無就回傳空字串。others＝{別腔: 該詞个音}。
+
+        有兜字別腔分兩種讀法（析：分析、瓦析；仔：仔細、狗仔），該腔詞典堵堵淨收著其中一種，
+        看起來就像「淨有一隻音」，硬套落另一種用法就會毋著。別腔恁樣讀个時節，該腔對應个詞毋係這隻音，就係怪。
+        """
+        if w[-1] == '仔' and len(w) > 1:
+            # 詞尾「仔」愛該腔本成就有用正算（大埔詞典淨有「仔細」「牛仔褲」，無詞尾用法）
+            if not any(len(x) > 1 and x[-1] == '仔' for x in self._visible(self.chars[d]['仔'].get(r[-1], set()), w, hide)):
+                return '仔'
+        for i, c in enumerate(w):
+            if hide is None and self._covered(d, w, r, i):
+                continue
+            good = bad = 0
+            for e, other in others.items():
+                if e == d:
+                    continue
+                same, rest = collections.Counter(), 0
+                for q in self.chars[e].get(c, ()):
+                    for k, ws in self.across.get((d, e, c, q), {}).items():
+                        n = len(self._visible(ws, w, hide))
+                        if q == other[i]:
+                            same[k] += n
+                        else:
+                            rest += n
+                total = sum(same.values())
+                if total:
+                    good, bad = (good + 1, bad) if same[r[i]] * 2 >= total else (good, bad + 1)
+                elif rest:
+                    bad += 1
+            if bad > good:
+                return c
+        return ''
+
+    def _covered(self, d, w, r, i):
+        """第 i 字係毋係在一隻該腔詞典收過、讀音共樣个詞肚（禮拜一个「禮」）。"""
+        return any(r[a:z] in self.words[d].get(w[a:z], ()) for a in range(i + 1) for z in range(max(i + 1, a + 2), len(w) + 1))
+
     @staticmethod
     def _visible(ws, w, hide):
         if hide is None:
@@ -338,6 +377,13 @@ class Readings:
                 again = self.infer(d, w, others=sure)
                 if again[0] and again[1] in ACCEPTED_LEVELS:
                     res[d] = again
+        read = {e: self.words[e][w][0] for e in DIALECTS if len(self.words[e].get(w, ())) == 1}
+        read.update({d: v[0] for d, v in res.items() if v[0] and v[1] in ACCEPTED_LEVELS})
+        for d, v in list(res.items()):
+            if v[0] and v[1] in ACCEPTED_LEVELS:
+                c = self.clash(d, w, v[0], read)
+                if c:
+                    res[d] = None, '異讀', c
         return res
 
 
@@ -389,6 +435,42 @@ def collect(wanted, known, sentences, lists):
     return found, {w: min(c, key=lambda s: (-c[s], s)) for w, c in segs.items()}
 
 
+def embedded(kept, sentences, lists, lexicon):
+    """該腔个例句全部落在較長个詞抑係固定講法肚个詞 → {(腔, 詞): 長个寫法}。
+
+    kept＝{腔: {詞}}，lexicon＝各腔詞庫摎「收」个詞。兩種情形：
+      1. 逐條例句都有 lexicon 裡肚較長个詞包等（毛蟲：虐毛蟲）。
+      2. 有兩句以上，八成以上緊接等共樣个字（酸甜：鹹酸甜），長詞無收著也看得出。
+    這淨係提醒人重判：「新正」後背常常接「年」，本身還係詞。
+    """
+    seen, longer = collections.defaultdict(list), collections.defaultdict(list)
+    for d, key, runs in sentences:
+        for run in runs:
+            text, cuts = ''.join(run), [0]
+            for t in run:
+                cuts.append(cuts[-1] + len(t))
+            for i in cuts:
+                for j in cuts:
+                    if 2 <= j - i <= MAX_LEN and text[i:j] in kept[d]:
+                        seen[(d, text[i:j])].append((text, i, j))
+    alone = {(d, w) for d, _, w in lists}
+    for (d, w), uses in seen.items():
+        if (d, w) in alone:
+            continue
+        hosts = [[text[a:z] for a in range(max(0, i - 6), i + 1) for z in range(j, min(len(text), j + 6) + 1)
+                  if z - a > j - i and text[a:z] in lexicon] for text, i, j in uses]
+        if all(hosts):
+            longer[(d, w)] = hosts[0][0]
+            continue
+        if len({text for text, _, _ in uses}) < 2:
+            continue
+        for near in (lambda t, i, j: t[i - 1:i] + w if i else '', lambda t, i, j: w + t[j] if j < len(t) else ''):
+            most, n = collections.Counter(near(*u) for u in uses).most_common(1)[0]
+            if most and n / len(uses) >= 0.8:
+                longer[(d, w)] = most
+    return dict(longer)
+
+
 def numeric_converter():
     with open(os.path.join(ROOT, 'reverse_tone_mapping.json'), encoding='utf-8') as f:
         reverse = json.load(f)
@@ -419,7 +501,7 @@ def write_output(d, items):
         json.dump({'name': f'補詞{d}', 'content': buf.getvalue()}, f, ensure_ascii=False, indent=2)
 
 
-def build(list_new=None):
+def build(list_new=None, list_embedded=None):
     print('--- 補詞（例句有用、詞庫無收个詞） ---')
     known, words = load_official()
     add_other_sources(known)
@@ -458,6 +540,18 @@ def build(list_new=None):
         write_output(d, items[d])
         left = '、'.join(f'{lv} {n}' for (x, lv), n in sorted(skipped.items()) if x == d)
         print(f'  補詞{d}：{len(items[d])} 筆' + (f'（例句有用，音推毋定無收：{left}）' if left else ''))
+    # 例句全部在長詞肚、又還無人重判過个（判斷表「收」个理由空空），列出來分人看
+    reviewed = {r['詞'] for r in csv_rows(JUDGED) if r['理由']}
+    lexicon = set().union(*known.values()) | wanted
+    kept = {d: {x['客家語'] for x in items[d]} for d in DIALECTS}
+    doubt = {k: v for k, v in embedded(kept, sentences, lists, lexicon).items() if k[1] not in reviewed}
+    if doubt:
+        print(f'  ⚠️ {len(doubt)} 筆个例句全部在較長个詞肚，還無重判過（--list-embedded 做得列出來）')
+    if list_embedded:
+        with open(list_embedded, 'w', encoding='utf-8-sig', newline='') as f:
+            writer = csv.writer(f, lineterminator='\n')
+            writer.writerow(['腔', '詞', '長个寫法', '別腔詞典有收'])
+            writer.writerows([d, w, v, ''.join(e for e in DIALECTS if w in known[e])] for (d, w), v in sorted(doubt.items()))
     if list_new:
         write_candidates(list_new, known, judged, excluded, sentences, lists, refs, trans)
 
@@ -539,6 +633,8 @@ def evaluate(sample=2500, seed=1):
             # 主音：別腔乜無這隻詞正會用著，所以遮忒跨腔來驗，正有夠多樣本
             for cross in (True, False):
                 r, level, _ = readings.infer(d, w, hide=True, cross=cross)
+                if r and readings.clash(d, w, r, {e: words[e][w][0] for e in DIALECTS if len(words[e].get(w, ())) == 1}, True):
+                    continue
                 if r and (level == '主音') != cross:
                     n[level] += 1
                     ok[level] += r in words[d][w]
@@ -563,9 +659,10 @@ def main():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--list-new', metavar='CSV', help='列出還無判過个候選')
+    parser.add_argument('--list-embedded', metavar='CSV', help='列出例句全部在較長个詞肚、還無重判過个詞')
     parser.add_argument('--eval', action='store_true', help='驗推音準確率')
     args = parser.parse_args()
     if args.eval:
         evaluate()
     else:
-        build(args.list_new)
+        build(args.list_new, args.list_embedded)
