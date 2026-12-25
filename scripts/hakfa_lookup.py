@@ -105,7 +105,7 @@ def load_all_lexicon():
             with open(curated_path, encoding='utf-8-sig') as f:
                 for r in csv.DictReader(f):
                     records[l].append({
-                        'src': '愛灣語加詞',
+                        'src': '愛灣語加詞待審' if r.get('分類') == '推音待審' else '愛灣語加詞',
                         'word': r.get('客家語', '').strip(),
                         'disp': r.get('客語標音_顯示', '').strip(),
                         'query': r.get('客語標音_查詢', '').strip(),
@@ -227,7 +227,7 @@ def reverse_lookup_zh(zh_word, records):
 
 
 def get_src_tier(src):
-    """CERT 分級與來源優先序：基礎(0) > 初級(1) > 中級(2) > 中高(3) > 高級(4) > 愛灣語加詞(5) > 教典(6) > 補字典(7)"""
+    """CERT 分級與來源優先序：基礎(0) > 初級(1) > 中級(2) > 中高(3) > 高級(4) > 愛灣語加詞(5) > 教典(6) > 補字典、愛灣語加詞待審(7)"""
     if src.endswith('基'):
         return 0
     if src.endswith('初'):

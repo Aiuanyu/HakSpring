@@ -39,7 +39,7 @@ DIALECTS.forEach((d) => {
   rows.forEach((r) => {
     assert.strictEqual(r.sourceType, 'curated');
     assert.strictEqual(r.sourceName, `愛灣語加詞${d}`);
-    assert.strictEqual(r['分類'], '個人加詞');
+    assert.ok(['個人加詞', '推音待審'].includes(r['分類']), `無這種分類：${r['分類']}`);
     assert.ok(!r['華語詞義'].includes('程式自動'), '加詞釋義毋好寫「程式自動」');
   });
   curated[d] = rows;
@@ -68,4 +68,51 @@ DIALECTS.forEach((d) => {
 });
 console.log('  ✅ 3. 人工加詞優先過擬音 PASS');
 
-console.log('🎉 All curated tests passed!');
+// 4. 推音待審：分類、釋義愛摎人工加詞分得出，照實寫無人聽過，排在人工加詞後背
+let pendingTotal = 0;
+DIALECTS.forEach((d) => {
+  const firstPending = curated[d].findIndex((r) => r['分類'] === '推音待審');
+  const reviewed = firstPending < 0 ? curated[d] : curated[d].slice(0, firstPending);
+  const pending = firstPending < 0 ? [] : curated[d].slice(firstPending);
+  assert.ok(reviewed.length > 0, `${d} 个人工加詞毋見吔`);
+  pending.forEach((r) => {
+    assert.strictEqual(r['分類'], '推音待審', `${d}「${r['客家語']}」人工加詞愛排在待審前背`);
+    assert.ok(r['華語詞義'].includes('待審') && r['華語詞義'].includes('無人聽過'));
+    assert.ok(!r['華語詞義'].includes('語感'), '待審無經過人工判斷，釋義毋好寫語感');
+    assert.ok(r['備註'], `${d}「${r['客家語']}」待審愛寫依據`);
+    // 待審个詞毋收單字，所以毋會影響補字典个擬音
+    assert.ok([...r['客家語']].length > 1, `${d}「${r['客家語']}」單字毋做得放待審`);
+    assert.strictEqual([...r['客家語']].length, r['客語標音_顯示'].split(' ').length);
+    assert.strictEqual(r['客語標音_顯示'].split(' ').length, r['客語標音_查詢'].split(' ').length);
+  });
+  reviewed.forEach((r) => assert.ok(r['華語詞義'].includes('個人語感')));
+  pendingTotal += pending.length;
+});
+console.log(`  ✅ 4. 推音待審 ${pendingTotal} 筆，摎人工加詞分開 PASS`);
+
+// 5. Romaine：待審个詞讀得出，信賴度淨同補字典共樣；人工加詞照舊係 official
+async function testRomaine() {
+  global.window = global;
+  global.fetch = (url) => {
+    const file = path.join(root, String(url).replace(/^\.\//, '').replace(/\?.*$/, ''));
+    if (!fs.existsSync(file)) return Promise.resolve({ ok: false, status: 404, json: () => Promise.reject(new Error(url)) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(fs.readFileSync(file, 'utf8'))) });
+  };
+  require('../js/romaine-auto.js');
+  const Engine = global.RomaineAutoEngine;
+  const engine = new Engine();
+  await engine.init('.', 'xiien');
+  const reviewed = curated['四'].find((r) => r['客家語'] === '介面');
+  const cand = (r) => (engine.lexicon.get(r['客家語']) || []).find((c) => c.hpp === r['客語標音_顯示']);
+  assert.strictEqual(cand(reviewed).trust, 'official');
+  curated['四'].filter((r) => r['分類'] === '推音待審').forEach((r) => {
+    assert.strictEqual(cand(r).trust, 'supp-derived', `「${r['客家語']}」還無審，毋做得當 official`);
+    assert.strictEqual(cand(r).label, '愛灣語加詞·待審');
+  });
+  console.log('  ✅ 5. Romaine 分得出待審 PASS');
+}
+
+testRomaine().then(() => console.log('🎉 All curated tests passed!')).catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

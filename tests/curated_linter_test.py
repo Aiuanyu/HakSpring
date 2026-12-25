@@ -38,5 +38,41 @@ class LinterTest(unittest.TestCase):
         self.check(row('南', '介面', 'giai mian', 'giai55 mian55', '【特例免檢】合音'))
 
 
+class PendingTest(unittest.TestCase):
+    """推音待審.csv：摎人工加詞分開，轉正時毋好兩邊都留。"""
+
+    def load(self, rows, curated=()):
+        original = bc.load_rows
+        bc.load_rows = lambda filename: rows
+        try:
+            return bc.load_pending(list(curated))
+        finally:
+            bc.load_rows = original
+
+    def pending(self, word='介面', basis='介（介紹）＋面（面前）'):
+        r = row('四', word, 'gie mien', 'gie55 mien55')
+        r['依據'] = basis
+        return r
+
+    def test_pending_passes(self):
+        self.assertEqual(len(self.load([self.pending()])), 1)
+
+    def test_reviewed_word_left_in_pending_blocked(self):
+        with self.assertRaises(ValueError):
+            self.load([self.pending()], [row('四', '介面', 'gie mien', 'gie55 mien55')])
+
+    def test_single_character_blocked(self):
+        with self.assertRaises(ValueError):
+            self.load([self.pending(word='介')])
+
+    def test_missing_basis_blocked(self):
+        with self.assertRaises(ValueError):
+            self.load([self.pending(basis='')])
+
+    def test_supplement_priority_ignores_pending(self):
+        # 補字典个「人工優先過擬音」淨看 load_curated()，待審个字毋算人工
+        self.assertFalse({r['字'] for r in bc.load_curated()} & {r['字'] for r in bc.load_rows('推音待審.csv')})
+
+
 if __name__ == '__main__':
     unittest.main()

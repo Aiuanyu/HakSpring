@@ -5900,6 +5900,8 @@ function initializeAppUI() {
       const sourceSpan = document.createElement('span');
       sourceSpan.className = `source-tag ${line.sourceType}-source`;
       let fullSourceName = getFullLevelName(line.sourceName);
+      // 推音待審个詞還無人聽過，來源標籤愛摎人工加詞分開
+      if (isCurated && line.分類 === '推音待審') fullSourceName += '・待審';
       sourceSpan.textContent = `(${fullSourceName})`;
       td1.appendChild(sourceSpan);
 

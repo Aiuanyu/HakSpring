@@ -822,13 +822,16 @@
       if (curatedJson && curatedJson.content) {
         const curatedRows = parseCsv(curatedJson.content || '');
         for (const r of curatedRows) {
+          // 「推音待審」還無人聽過，信賴度同補字典共樣，毋好當做人工加詞
+          const pending = r.category === '推音待審';
           const hans = cleanHanVariants(r.han);
           const hpps = cleanHppVariants((r.hpp || '').replace(/^--/, ''));
           for (const h of hans) {
             const hLen = Array.from(h).length;
             for (const item of hpps) {
               if (item.hpp.split(' ').length === hLen) {
-                this._addCandidate(h, item.hpp, 'official', '愛灣語加詞', seen, '愛灣語加詞');
+                if (pending) this._addCandidate(h, item.hpp, 'supp-derived', '愛灣語加詞·待審', seen);
+                else this._addCandidate(h, item.hpp, 'official', '愛灣語加詞', seen, '愛灣語加詞');
               }
             }
           }
